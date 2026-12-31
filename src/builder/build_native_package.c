@@ -144,8 +144,8 @@ static bool tb_build_stage(tb_build_native *native, const tb_build_layout_paths 
         char *const to = tb_build_join(session->dist_folder, place);
         found = found || program;
         good = tb_build_make_parent(session, to) &&
-               (tb_fs_rename((tb_path_view){from, tb_str_length(from)},
-                             (tb_path_view){to, tb_str_length(to)}) == TB_FS_OK ||
+               (tb_fs_rename(TB_LITERAL(tb_path_view){from, tb_str_length(from)},
+                             TB_LITERAL(tb_path_view){to, tb_str_length(to)}) == TB_FS_OK ||
                 tb_build_unwritten(session, to));
         tb_str_free(NULL, to);
         tb_str_free(NULL, place);
@@ -475,7 +475,7 @@ static bool tb_build_package_native(tb_build_native *native, bool check)
 
 int tb_project_package(const tb_project_package_options *options, char **archive)
 {
-    tb_build_native native = {0};
+    tb_build_native native = TB_ZERO;
 
     TB_ASSERT(options != NULL && options->directory != NULL);
     const tb_project_build_options build = {.directory = options->directory,

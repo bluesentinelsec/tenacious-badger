@@ -18,7 +18,7 @@
 
 static tb_path_view tb_log_path_view(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 /* Opens the state's path, emptied or to be written after what it holds. */
@@ -55,7 +55,7 @@ static void tb_log_file_shut(tb_log_file *state)
     }
     (void)tb_file_flush(&state->file);
     (void)tb_file_close(&state->file);
-    state->file = (tb_file){0};
+    state->file = TB_LITERAL(tb_file){0};
     state->is_open = false;
     state->size = 0;
 }
@@ -66,7 +66,7 @@ tb_log_result tb_log_file_open(tb_log_file *state, const char *path,
     const tb_log_file_options defaults = {0};
     const tb_log_file_options *const chosen = options != NULL ? options : &defaults;
     TB_ASSERT(state != NULL && path != NULL);
-    *state = (tb_log_file){0};
+    *state = TB_LITERAL(tb_log_file) TB_ZERO;
     if (chosen->kept_files > TB_LOG_KEPT_FILES_MOST)
     {
         return TB_LOG_TOO_LARGE;
@@ -77,7 +77,7 @@ tb_log_result tb_log_file_open(tb_log_file *state, const char *path,
     if (!tb_log_file_reopen(state, chosen->truncate))
     {
         tb_str_free(NULL, state->path);
-        *state = (tb_log_file){0};
+        *state = TB_LITERAL(tb_log_file) TB_ZERO;
         return TB_LOG_OS_ERROR;
     }
     return TB_LOG_OK;
@@ -202,6 +202,6 @@ bool tb_log_file_close(tb_log_file *state)
         closed = tb_file_close(&state->file) == TB_FS_OK;
     }
     tb_str_free(NULL, state->path);
-    *state = (tb_log_file){0};
+    *state = TB_LITERAL(tb_log_file) TB_ZERO;
     return closed;
 }

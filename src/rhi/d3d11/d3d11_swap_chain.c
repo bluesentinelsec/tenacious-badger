@@ -64,7 +64,7 @@ static tb_rhi_result tb_d3d11_chain_images(tb_d3d11_chain *chain, tb_rhi_swap_ch
     for (uint32_t index = 0; SUCCEEDED(result) && index < chain->count; index++)
     {
         tb_d3d11_texture *const image = &chain->images[index];
-        *image = (tb_d3d11_texture){0};
+        *image = TB_LITERAL(tb_d3d11_texture){0};
         image->target_format = tb_dxgi_format(chain->format);
         image->resource_format = desc.Format;
         image->swap_chain = true;
@@ -76,7 +76,7 @@ static tb_rhi_result tb_d3d11_chain_images(tb_d3d11_chain *chain, tb_rhi_swap_ch
         image->desc.mips = 1;
         image->desc.samples = 1;
         image->desc.usage = TB_RHI_TEXTURE_RENDER_TARGET;
-        image->indices = (tb_rhi_indices){TB_RHI_NO_INDEX, TB_RHI_NO_INDEX, {0}, 0};
+        image->indices = TB_LITERAL(tb_rhi_indices){TB_RHI_NO_INDEX, TB_RHI_NO_INDEX, {0}, 0};
         result = IDXGISwapChain1_GetBuffer(chain->chain, 0, TB_COM_ID(IID_ID3D11Texture2D),
                                            (void **)&image->texture);
         images->objects[index] = image;

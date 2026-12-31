@@ -145,7 +145,7 @@ void tb_gui_locate(const char *text, size_t length, size_t offset, size_t *line,
 static tb_gui_file_result tb_gui_fail_plain(tb_gui_file_error *error, tb_gui_file_result result,
                                             const char *file_name, const char *reason)
 {
-    *error = (tb_gui_file_error){.result = result, .reason = reason};
+    *error = TB_LITERAL(tb_gui_file_error){.result = result, .reason = reason};
     tb_gui_error_message(error, file_name, NULL);
     return result;
 }
@@ -201,7 +201,7 @@ static bool tb_gui_fail(tb_gui_loader *loader, const tb_json_value *value, const
 {
     tb_gui_file_error *const error = loader->error;
 
-    *error = (tb_gui_file_error){.result = TB_GUI_FILE_INVALID, .reason = reason};
+    *error = TB_LITERAL(tb_gui_file_error){.result = TB_GUI_FILE_INVALID, .reason = reason};
     memcpy(error->path, loader->path, loader->path_length + 1);
     tb_gui_locate(loader->text, loader->length, tb_json_offset_of(value), &error->line,
                   &error->column);
@@ -312,7 +312,7 @@ static void tb_gui_save_fail(tb_gui_saver *saver, tb_gui_file_result result, con
         return;
     }
     saver->result = result;
-    *saver->error = (tb_gui_file_error){.result = result, .reason = reason};
+    *saver->error = TB_LITERAL(tb_gui_file_error){.result = result, .reason = reason};
     memcpy(saver->error->path, saver->path, saver->path_length + 1);
     tb_gui_error_message(saver->error, NULL, detail);
 }
@@ -524,7 +524,7 @@ static bool tb_gui_read_vec2(tb_gui_loader *loader, const tb_gui_property *prope
     {
         return false;
     }
-    *value = tb_gui_vec2((tb_vec2){read[0], read[1]});
+    *value = tb_gui_vec2(TB_LITERAL(tb_vec2){read[0], read[1]});
     return true;
 }
 
@@ -553,7 +553,7 @@ static bool tb_gui_read_color(tb_gui_loader *loader, const tb_gui_property *prop
     {
         return false;
     }
-    *value = tb_gui_color((tb_vec4){read[0], read[1], read[2], read[3]});
+    *value = tb_gui_color(TB_LITERAL(tb_vec4){read[0], read[1], read[2], read[3]});
     return true;
 }
 
@@ -870,17 +870,17 @@ static bool tb_gui_equal_command(const tb_gui_value *a, const tb_gui_value *b)
 
 /* A type with no codec here is neither read nor written. */
 static const tb_gui_codec tb_gui_codecs[TB_GUI_TYPE_COUNT] = {
-    [TB_GUI_TYPE_BOOL] = {tb_gui_read_bool, tb_gui_write_bool, tb_gui_equal_bool},
-    [TB_GUI_TYPE_INT] = {tb_gui_read_int, tb_gui_write_int, tb_gui_equal_int},
-    [TB_GUI_TYPE_FLOAT] = {tb_gui_read_float, tb_gui_write_number, tb_gui_equal_float},
-    [TB_GUI_TYPE_VEC2] = {tb_gui_read_vec2, tb_gui_write_vec2, tb_gui_equal_vec2},
-    [TB_GUI_TYPE_COLOR] = {tb_gui_read_color, tb_gui_write_color, tb_gui_equal_color},
-    [TB_GUI_TYPE_TEXT] = {tb_gui_read_text, tb_gui_write_text, tb_gui_equal_text},
-    [TB_GUI_TYPE_ENUM] = {tb_gui_read_enum, tb_gui_write_enum, tb_gui_equal_int},
-    [TB_GUI_TYPE_FLAGS] = {tb_gui_read_flags, tb_gui_write_flags, tb_gui_equal_flags},
-    [TB_GUI_TYPE_FONT] = {tb_gui_read_font, tb_gui_write_font, tb_gui_equal_font},
-    [TB_GUI_TYPE_COMMAND] = {tb_gui_read_named, tb_gui_write_named, tb_gui_equal_command},
-    [TB_GUI_TYPE_VARIABLE] = {tb_gui_read_named, tb_gui_write_named, tb_gui_equal_variable},
+    TB_ENTRY(TB_GUI_TYPE_BOOL, {tb_gui_read_bool, tb_gui_write_bool, tb_gui_equal_bool}),
+    TB_ENTRY(TB_GUI_TYPE_INT, {tb_gui_read_int, tb_gui_write_int, tb_gui_equal_int}),
+    TB_ENTRY(TB_GUI_TYPE_FLOAT, {tb_gui_read_float, tb_gui_write_number, tb_gui_equal_float}),
+    TB_ENTRY(TB_GUI_TYPE_VEC2, {tb_gui_read_vec2, tb_gui_write_vec2, tb_gui_equal_vec2}),
+    TB_ENTRY(TB_GUI_TYPE_COLOR, {tb_gui_read_color, tb_gui_write_color, tb_gui_equal_color}),
+    TB_ENTRY(TB_GUI_TYPE_TEXT, {tb_gui_read_text, tb_gui_write_text, tb_gui_equal_text}),
+    TB_ENTRY(TB_GUI_TYPE_ENUM, {tb_gui_read_enum, tb_gui_write_enum, tb_gui_equal_int}),
+    TB_ENTRY(TB_GUI_TYPE_FLAGS, {tb_gui_read_flags, tb_gui_write_flags, tb_gui_equal_flags}),
+    TB_ENTRY(TB_GUI_TYPE_FONT, {tb_gui_read_font, tb_gui_write_font, tb_gui_equal_font}),
+    TB_ENTRY(TB_GUI_TYPE_COMMAND, {tb_gui_read_named, tb_gui_write_named, tb_gui_equal_command}),
+    TB_ENTRY(TB_GUI_TYPE_VARIABLE, {tb_gui_read_named, tb_gui_write_named, tb_gui_equal_variable}),
 };
 
 static const tb_gui_codec *tb_gui_codec_of(tb_gui_type type)
@@ -1458,7 +1458,7 @@ static bool tb_gui_load_variable(tb_gui_loader *loader, const tb_json_value *obj
         tb_gui_path_back(loader, back);
         return false;
     }
-    value = (tb_gui_value){.type = type};
+    value = TB_LITERAL(tb_gui_value){.type = type};
     if (type == TB_GUI_TYPE_TEXT)
     {
         value.text = tb_text_make("", 0);
@@ -1587,7 +1587,7 @@ tb_gui_file_result tb_gui_load(tb_widget parent, const char *text, size_t length
     TB_ASSERT(widget != NULL);
     *widget = TB_WIDGET_NONE;
     loader.error = error != NULL ? error : &ignored;
-    *loader.error = (tb_gui_file_error){.reason = ""};
+    *loader.error = TB_LITERAL(tb_gui_file_error){.reason = ""};
     if (!tb_widget_alive(parent))
     {
         return tb_gui_fail_plain(loader.error, TB_GUI_FILE_INVALID, name,
@@ -1601,10 +1601,10 @@ tb_gui_file_result tb_gui_load(tb_widget parent, const char *text, size_t length
     arena = tb_arena_create(0);
     if (tb_json_parse(text, length, &options, arena, &document, &json_error) != TB_JSON_OK)
     {
-        *loader.error = (tb_gui_file_error){.result = TB_GUI_FILE_MALFORMED,
-                                            .line = json_error.line,
-                                            .column = json_error.column,
-                                            .reason = json_error.reason};
+        *loader.error = TB_LITERAL(tb_gui_file_error){.result = TB_GUI_FILE_MALFORMED,
+                                                      .line = json_error.line,
+                                                      .column = json_error.column,
+                                                      .reason = json_error.reason};
         tb_gui_error_message(loader.error, name, NULL);
         result = TB_GUI_FILE_MALFORMED;
         goto cleanup;
@@ -2132,7 +2132,7 @@ tb_gui_file_result tb_gui_save(tb_widget widget, tb_stream *sink, tb_gui_file_er
 
     TB_ASSERT(sink != NULL);
     saver.error = error != NULL ? error : &ignored;
-    *saver.error = (tb_gui_file_error){.reason = ""};
+    *saver.error = TB_LITERAL(tb_gui_file_error){.reason = ""};
     if (!tb_widget_alive(widget))
     {
         return tb_gui_fail_plain(saver.error, TB_GUI_FILE_INVALID, NULL,

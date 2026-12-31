@@ -513,8 +513,8 @@ static tb_doc_result tb_doc_walk(const char *directory, const char *relative, si
     {
         return TB_DOC_OK;
     }
-    if (tb_directory_open((tb_path_view){directory, tb_str_length(directory)}, &iterator) !=
-        TB_FS_OK)
+    if (tb_directory_open(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                          &iterator) != TB_FS_OK)
     {
         return TB_DOC_OS_ERROR;
     }
@@ -540,9 +540,10 @@ static tb_doc_result tb_doc_walk(const char *directory, const char *relative, si
             continue;
         }
         tb_path_result joined = TB_PATH_OK;
-        char *child = tb_path_join_new(NULL, tb_fs_native_style(),
-                                       (tb_path_view){directory, tb_str_length(directory)},
-                                       (tb_path_view){name, tb_str_length(name)}, &joined);
+        char *child =
+            tb_path_join_new(NULL, tb_fs_native_style(),
+                             TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                             TB_LITERAL(tb_path_view){name, tb_str_length(name)}, &joined);
         if (child == NULL)
         {
             continue;
@@ -550,7 +551,7 @@ static tb_doc_result tb_doc_walk(const char *directory, const char *relative, si
         char *child_relative = relative[0] == '\0' ? tb_str_dup(NULL, name)
                                                    : tb_fmt_string(NULL, "%s/%s", relative, name);
         tb_fs_info info = TB_ZERO;
-        if (tb_fs_query((tb_path_view){child, tb_str_length(child)}, &info) == TB_FS_OK)
+        if (tb_fs_query(TB_LITERAL(tb_path_view){child, tb_str_length(child)}, &info) == TB_FS_OK)
         {
             if (info.kind == TB_FS_DIRECTORY)
             {
@@ -610,13 +611,13 @@ static tb_doc_result tb_doc_read_manifest(tb_doc_index *index, const char *direc
     char namespace_name[TB_NAME_CAPACITY] = {0};
     tb_path_result joined = TB_PATH_OK;
     char *path = tb_path_join_new(NULL, tb_fs_native_style(),
-                                  (tb_path_view){directory, tb_str_length(directory)},
-                                  (tb_path_view){"project.json", 12}, &joined);
+                                  TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                                  TB_LITERAL(tb_path_view){"project.json", 12}, &joined);
     if (path == NULL)
     {
         return TB_DOC_OS_ERROR;
     }
-    tb_fs_result read = tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL,
+    tb_fs_result read = tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, NULL,
                                         TB_DOC_MAX_MANIFEST_BYTES, &buffer);
     if (read == TB_FS_NOT_FOUND)
     {
@@ -665,15 +666,15 @@ static void tb_doc_read_source(tb_doc_index *index, const char *directory, const
 {
     tb_fs_buffer buffer = {0};
     tb_path_result joined = TB_PATH_OK;
-    char *path = tb_path_join_new(NULL, tb_fs_native_style(),
-                                  (tb_path_view){directory, tb_str_length(directory)},
-                                  (tb_path_view){relative, tb_str_length(relative)}, &joined);
+    char *path = tb_path_join_new(
+        NULL, tb_fs_native_style(), TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+        TB_LITERAL(tb_path_view){relative, tb_str_length(relative)}, &joined);
     if (path == NULL)
     {
         tb_doc_index_add_problem(index, relative, 0, "the path is too long");
         return;
     }
-    tb_fs_result read = tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL,
+    tb_fs_result read = tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, NULL,
                                         TB_DOC_MAX_FILE_BYTES, &buffer);
     if (read == TB_FS_OK)
     {
@@ -694,7 +695,8 @@ tb_doc_result tb_doc_index_load_project(tb_doc_index *index, const char *directo
     TB_ASSERT(index != NULL);
     TB_ASSERT(directory != NULL);
     tb_fs_info info = TB_ZERO;
-    tb_fs_result queried = tb_fs_query((tb_path_view){directory, tb_str_length(directory)}, &info);
+    tb_fs_result queried =
+        tb_fs_query(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)}, &info);
     if (queried == TB_FS_NOT_FOUND || (queried == TB_FS_OK && info.kind != TB_FS_DIRECTORY))
     {
         return TB_DOC_NOT_FOUND;

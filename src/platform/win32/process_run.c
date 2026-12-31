@@ -847,7 +847,7 @@ tb_process_status tb_process_run(const tb_process_command *command, tb_process_o
     TB_ASSERT(command->input != TB_PROCESS_PIPE_CAPTURE);
     TB_ASSERT(command->arguments != NULL || command->argument_count == 0);
     TB_ASSERT(command->environment != NULL || command->environment_count == 0);
-    *outcome = (tb_process_outcome)TB_PROCESS_OUTCOME_INIT;
+    *outcome = TB_LITERAL(tb_process_outcome) TB_PROCESS_OUTCOME_INIT;
     status = tb_win32_convert(command, &converted);
     for (size_t index = 0; status == TB_PROCESS_EXITED && index < 3; index++)
     {

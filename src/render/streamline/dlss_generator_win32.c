@@ -124,13 +124,14 @@ static bool tb_dlss_generator_create(tb_rhi_device *device, struct tb_log *log, 
     tb_dlss_generator *const generator = (tb_dlss_generator *)tb_calloc(1, sizeof(*generator));
     generator->device = device;
     generator->session = session;
-    generator->viewport =
-        (tb_sl_viewport){.base = TB_SL_VIEWPORT_BASE, .value = TB_DLSS_GENERATOR_VIEWPORT};
-    generator->options = (tb_sl_generation_options){.base = TB_SL_GENERATION_OPTIONS_BASE,
-                                                    .generated = 1,
-                                                    .flags = TB_SL_GENERATION_KEEP_RESOURCES,
-                                                    .reserved = TB_SL_NOT_SET,
-                                                    .recompose_interface = TB_SL_TRUE};
+    generator->viewport = TB_LITERAL(tb_sl_viewport){.base = TB_SL_VIEWPORT_BASE,
+                                                     .value = TB_DLSS_GENERATOR_VIEWPORT};
+    generator->options =
+        TB_LITERAL(tb_sl_generation_options){.base = TB_SL_GENERATION_OPTIONS_BASE,
+                                             .generated = 1,
+                                             .flags = TB_SL_GENERATION_KEEP_RESOURCES,
+                                             .reserved = TB_SL_NOT_SET,
+                                             .recompose_interface = TB_SL_TRUE};
     if (!tb_dlss_generator_start(generator, error))
     {
         tb_dlss_generator_destroy(generator);
@@ -204,7 +205,8 @@ static int tb_dlss_generator_describe(const tb_dlss_generator *generator,
             generator->device, given[index].texture, TB_RHI_STATE_SHADER_READ,
             drawn ? frame->render_width : frame->output_width,
             drawn ? frame->render_height : frame->output_height);
-        tags[index] = (tb_sl_tag){.base = TB_SL_TAG_BASE,
+        tags[index] =
+            TB_LITERAL(tb_sl_tag){.base = TB_SL_TAG_BASE,
                                   .resource = &resources[index],
                                   .buffer = given[index].buffer,
                                   .lifecycle = TB_SL_UNTIL_PRESENTED,
@@ -213,13 +215,13 @@ static int tb_dlss_generator_describe(const tb_dlss_generator *generator,
                                   .width = drawn ? frame->render_width : frame->rect.width,
                                   .height = drawn ? frame->render_height : frame->rect.height};
     }
-    tags[GIVEN] = (tb_sl_tag){.base = TB_SL_TAG_BASE,
-                              .buffer = TB_SL_BUFFER_SHOWN,
-                              .lifecycle = TB_SL_UNTIL_PRESENTED,
-                              .top = (uint32_t)frame->rect.y,
-                              .left = (uint32_t)frame->rect.x,
-                              .width = frame->rect.width,
-                              .height = frame->rect.height};
+    tags[GIVEN] = TB_LITERAL(tb_sl_tag){.base = TB_SL_TAG_BASE,
+                                        .buffer = TB_SL_BUFFER_SHOWN,
+                                        .lifecycle = TB_SL_UNTIL_PRESENTED,
+                                        .top = (uint32_t)frame->rect.y,
+                                        .left = (uint32_t)frame->rect.x,
+                                        .width = frame->rect.width,
+                                        .height = frame->rect.height};
     *what = "slSetConstants";
     const int result = generator->functions->set_constants(&constants, token, &generator->viewport);
     if (result != TB_SL_OK)

@@ -9,7 +9,7 @@
 bool tb_rhi_native_device_of(tb_rhi_device *device, tb_rhi_native_device *native)
 {
     TB_ASSERT(device != NULL && native != NULL);
-    *native = (tb_rhi_native_device){0};
+    *native = TB_LITERAL(tb_rhi_native_device){0};
     if (device->table->native == NULL)
     {
         return false;

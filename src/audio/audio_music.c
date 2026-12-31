@@ -434,7 +434,8 @@ static tb_audio_result tb_audio_track_open_stream(tb_audio *audio, tb_audio_trac
 tb_audio_result tb_audio_play_music(tb_audio *audio, const char *path,
                                     const tb_audio_music_options *options)
 {
-    const tb_audio_music_options chosen = options != NULL ? *options : (tb_audio_music_options){0};
+    const tb_audio_music_options chosen =
+        options != NULL ? *options : TB_LITERAL(tb_audio_music_options){0};
     const float gain = chosen.gain != 0.0f ? chosen.gain : 1.0f;
     tb_mixer_play_desc desc = {.bus = TB_MIXER_MUSIC, .gain = gain, .pitch = 1.0f, .loop = false};
     tb_mixer_voice voice = {0};
@@ -448,7 +449,8 @@ tb_audio_result tb_audio_play_music(tb_audio *audio, const char *path,
                              "a path is required, a gain above 0 to 1, and a time of 0 or more");
     }
     const size_t fade = tb_audio_frames_of(audio, chosen.crossfade_seconds);
-    const tb_mixer_voice old = audio->music != NULL ? audio->music->voice : (tb_mixer_voice){0};
+    const tb_mixer_voice old =
+        audio->music != NULL ? audio->music->voice : TB_LITERAL(tb_mixer_voice){0};
     tb_audio_track *const track =
         (tb_audio_track *)tb_blocks_calloc(&audio->blocks, 1, sizeof(*track));
     track->audio = audio;
@@ -535,5 +537,5 @@ tb_audio_result tb_audio_pause_music(tb_audio *audio, bool paused)
 tb_mixer_voice tb_audio_music_voice(const tb_audio *audio)
 {
     TB_ASSERT(audio != NULL);
-    return audio->music != NULL ? audio->music->voice : (tb_mixer_voice){0};
+    return audio->music != NULL ? audio->music->voice : TB_LITERAL(tb_mixer_voice){0};
 }

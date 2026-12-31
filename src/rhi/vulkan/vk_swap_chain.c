@@ -107,7 +107,7 @@ static tb_rhi_result tb_vk_surface_format(vk_device *device, VkSurfaceKHR surfac
                                           const tb_rhi_swap_chain_desc *desc,
                                           VkSurfaceFormatKHR *chosen, tb_rhi_error *error)
 {
-    VkSurfaceFormatKHR formats[TB_VK_MAX_SURFACE_FORMATS] = {0};
+    VkSurfaceFormatKHR formats[TB_VK_MAX_SURFACE_FORMATS] = TB_ZERO;
     const uint32_t count = tb_vk_surface_formats(device, surface, formats);
     /* coverage-off: only a driver that refuses a call it takes on every device tested reaches this
      */
@@ -155,7 +155,7 @@ static tb_rhi_result tb_vk_surface_format(vk_device *device, VkSurfaceKHR surfac
  * a second surface for the window's new one; or one made to ask, where it has none. */
 static bool tb_vk_offers_hdr10(vk_device *device, struct tb_window *window)
 {
-    VkSurfaceFormatKHR formats[TB_VK_MAX_SURFACE_FORMATS] = {0};
+    VkSurfaceFormatKHR formats[TB_VK_MAX_SURFACE_FORMATS] = TB_ZERO;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     VkSurfaceKHR own = VK_NULL_HANDLE;
     bool offers = false;
@@ -188,7 +188,7 @@ void tb_vk_display_of(void *state, struct tb_window *window, tb_rhi_display *dis
     const uint64_t now = tb_platform_clock_nanoseconds();
     tb_rhi_display told = {0};
 
-    *display = (tb_rhi_display){0};
+    *display = TB_LITERAL(tb_rhi_display){0};
     if (!device->surfaces || !device->swapchains)
     {
         return;
@@ -205,7 +205,7 @@ void tb_vk_display_of(void *state, struct tb_window *window, tb_rhi_display *dis
         device->display_asked = now;
     }
     told.hdr = device->display_hdr10;
-    *display = told.hdr ? told : (tb_rhi_display){0};
+    *display = told.hdr ? told : TB_LITERAL(tb_rhi_display){0};
 }
 
 /* Make the Vulkan swap chain for the surface's size, or the window's where
@@ -580,10 +580,10 @@ tb_rhi_result tb_vk_device_copy(void *source, void *destination, const tb_rhi_de
         staged->format = chain->format;
         staged->vsync = chain->vsync;
         staged->current = chain->current;
-        staged->targets = (tb_rhi_swap_chain_images){.count = chain->targets.count,
-                                                     .width = chain->targets.width,
-                                                     .height = chain->targets.height,
-                                                     .format = chain->targets.format};
+        staged->targets = TB_LITERAL(tb_rhi_swap_chain_images){.count = chain->targets.count,
+                                                               .width = chain->targets.width,
+                                                               .height = chain->targets.height,
+                                                               .format = chain->targets.format};
         result = tb_vk_chain_frames(staged, error);
         if (result == TB_RHI_OK)
         {
@@ -682,14 +682,14 @@ static void tb_vk_record_present(vk_chain *chain, VkCommandBuffer buffer, uint32
                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
                         VK_ACCESS_2_NONE, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
                         VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    VkImageBlit blit = {0};
+    VkImageBlit blit = TB_ZERO;
     blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     blit.srcSubresource.layerCount = 1;
     blit.srcOffsets[1] =
-        (VkOffset3D){(int32_t)chain->targets.width, (int32_t)chain->targets.height, 1};
+        TB_LITERAL(VkOffset3D){(int32_t)chain->targets.width, (int32_t)chain->targets.height, 1};
     blit.dstSubresource = blit.srcSubresource;
     blit.dstOffsets[1] =
-        (VkOffset3D){(int32_t)chain->extent.width, (int32_t)chain->extent.height, 1};
+        TB_LITERAL(VkOffset3D){(int32_t)chain->extent.width, (int32_t)chain->extent.height, 1};
     device->api.vkCmdBlitImage(buffer, source->image, VK_IMAGE_LAYOUT_GENERAL, chain->images[index],
                                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
     tb_vk_image_barrier(device, buffer, chain->images[index], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,

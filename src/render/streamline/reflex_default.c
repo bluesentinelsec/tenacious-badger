@@ -48,7 +48,7 @@ static void tb_reflex_mark(void *state, uint64_t frame, tb_latency_marker marker
 static bool tb_reflex_report(void *state, tb_latency_report *report)
 {
     (void)state;
-    *report = (tb_latency_report){0};
+    *report = TB_LITERAL(tb_latency_report){0};
     return false;
 }
 /* coverage-on */

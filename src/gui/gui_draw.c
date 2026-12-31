@@ -31,10 +31,11 @@ static bool tb_gui_run_of(tb_widget widget, const tb_gui_text_block *block, tb_u
     {
         return false;
     }
-    *run = (tb_ui_text_run){.font = font,
-                            .size = resolved.size,
-                            .wrap_width = block->wrap_length > 0.0f ? block->wrap_length : 0.0f,
-                            .align = block->justify};
+    *run = TB_LITERAL(tb_ui_text_run){.font = font,
+                                      .size = resolved.size,
+                                      .wrap_width =
+                                          block->wrap_length > 0.0f ? block->wrap_length : 0.0f,
+                                      .align = block->justify};
     return true;
 }
 
@@ -65,7 +66,7 @@ tb_vec2 tb_gui_measure_run(tb_gui *gui, const tb_ui_text_run *run, tb_text text)
     {
         return place->size;
     }
-    *place = (tb_gui_measured){
+    *place = TB_LITERAL(tb_gui_measured){
         .key = key, .length = (uint32_t)text.length, .size = tb_ui_measure_text(run, scale, text)};
     return place->size;
 }
@@ -77,7 +78,7 @@ tb_vec2 tb_widget_measure_text(tb_widget widget, const tb_gui_text_block *block)
     TB_ASSERT(block != NULL);
     if (block->text.length == 0 || !tb_widget_alive(widget) || !tb_gui_run_of(widget, block, &run))
     {
-        return (tb_vec2){0};
+        return TB_LITERAL(tb_vec2){0};
     }
     return tb_gui_measure_run(widget.gui, &run, block->text);
 }
@@ -112,8 +113,8 @@ static tb_vec2 tb_gui_viewed_point(const tb_gui_paint *paint, tb_vec2 point)
     {
         return point;
     }
-    return (tb_vec2){paint->rect.x + (point.x - paint->view_origin.x) * paint->view_zoom,
-                     paint->rect.y + (point.y - paint->view_origin.y) * paint->view_zoom};
+    return TB_LITERAL(tb_vec2){paint->rect.x + (point.x - paint->view_origin.x) * paint->view_zoom,
+                               paint->rect.y + (point.y - paint->view_origin.y) * paint->view_zoom};
 }
 
 static float tb_gui_viewed_length(const tb_gui_paint *paint, float length)
@@ -123,10 +124,10 @@ static float tb_gui_viewed_length(const tb_gui_paint *paint, float length)
 
 static tb_canvas_rect tb_gui_viewed_rect(const tb_gui_paint *paint, tb_canvas_rect rect)
 {
-    const tb_vec2 corner = tb_gui_viewed_point(paint, (tb_vec2){rect.x, rect.y});
+    const tb_vec2 corner = tb_gui_viewed_point(paint, TB_LITERAL(tb_vec2){rect.x, rect.y});
 
-    return (tb_canvas_rect){corner.x, corner.y, tb_gui_viewed_length(paint, rect.width),
-                            tb_gui_viewed_length(paint, rect.height)};
+    return TB_LITERAL(tb_canvas_rect){corner.x, corner.y, tb_gui_viewed_length(paint, rect.width),
+                                      tb_gui_viewed_length(paint, rect.height)};
 }
 
 void tb_gui_paint_set_view(tb_gui_paint *paint, const tb_paint_view *view)
@@ -147,7 +148,7 @@ tb_canvas_rect tb_gui_paint_view_bounds(const tb_gui_paint *paint)
     {
         return paint->clip;
     }
-    return (tb_canvas_rect){
+    return TB_LITERAL(tb_canvas_rect){
         paint->view_origin.x + (paint->clip.x - paint->rect.x) / paint->view_zoom,
         paint->view_origin.y + (paint->clip.y - paint->rect.y) / paint->view_zoom,
         paint->clip.width / paint->view_zoom, paint->clip.height / paint->view_zoom};
@@ -158,8 +159,8 @@ tb_vec2 tb_paint_view_point(const tb_paint_view *view, tb_canvas_rect rect, tb_v
     TB_ASSERT(view != NULL);
     const float zoom = view->zoom > 0.0f ? view->zoom : 1.0f;
 
-    return (tb_vec2){view->origin.x + (point.x - rect.x) / zoom,
-                     view->origin.y + (point.y - rect.y) / zoom};
+    return TB_LITERAL(tb_vec2){view->origin.x + (point.x - rect.x) / zoom,
+                               view->origin.y + (point.y - rect.y) / zoom};
 }
 
 tb_vec2 tb_paint_view_place(const tb_paint_view *view, tb_canvas_rect rect, tb_vec2 point)
@@ -167,8 +168,8 @@ tb_vec2 tb_paint_view_place(const tb_paint_view *view, tb_canvas_rect rect, tb_v
     TB_ASSERT(view != NULL);
     const float zoom = view->zoom > 0.0f ? view->zoom : 1.0f;
 
-    return (tb_vec2){rect.x + (point.x - view->origin.x) * zoom,
-                     rect.y + (point.y - view->origin.y) * zoom};
+    return TB_LITERAL(tb_vec2){rect.x + (point.x - view->origin.x) * zoom,
+                               rect.y + (point.y - view->origin.y) * zoom};
 }
 
 void tb_paint_view_zoom_about(tb_paint_view *view, tb_canvas_rect rect, tb_vec2 point, float factor,
@@ -183,7 +184,7 @@ void tb_paint_view_zoom_about(tb_paint_view *view, tb_canvas_rect rect, tb_vec2 
     /* What was under the point is under it still. */
     view->zoom = zoom;
     view->origin =
-        (tb_vec2){held.x - (point.x - rect.x) / zoom, held.y - (point.y - rect.y) / zoom};
+        TB_LITERAL(tb_vec2){held.x - (point.x - rect.x) / zoom, held.y - (point.y - rect.y) / zoom};
 }
 
 void tb_gui_paint_text(tb_gui_paint *paint, const tb_gui_text_block *block, tb_canvas_rect rect,
@@ -226,7 +227,7 @@ void tb_gui_paint_text(tb_gui_paint *paint, const tb_gui_text_block *block, tb_c
         top = rect.y + rect.height * 0.5f + measures.cap_height * 0.5f - measures.ascent;
     }
     tb_ui_paint_text_sized(&gui->paint, paint->layer, tb_ui_rect_intersect(paint->clip, rect), &run,
-                           block->text, (tb_vec2){left, top}, size, color,
+                           block->text, TB_LITERAL(tb_vec2){left, top}, size, color,
                            tb_gui_id_of(paint->widget));
 }
 
@@ -535,7 +536,8 @@ void tb_gui_draw(const tb_gui *gui, tb_renderer *renderer)
 
     if (gui->view.target == TB_CANVAS_TARGET_VIEWPORT)
     {
-        base.clip = (tb_rhi_rect){0, 0, gui->viewport.target_width, gui->viewport.target_height};
+        base.clip =
+            TB_LITERAL(tb_rhi_rect){0, 0, gui->viewport.target_width, gui->viewport.target_height};
     }
     tb_ui_paint_submit(renderer, gui->paint.commands, gui->paint.count, &base);
 }

@@ -4,6 +4,7 @@
 #include "build_native.h"
 
 #include "badger/assert.h"
+#include "badger/environment.h"
 #include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/process.h"
@@ -66,13 +67,23 @@ static char *tb_build_installed_package(void)
     return package;
 }
 
+/* What the user names as where to find the engine, to be released with tb_str_free(), or NULL. */
+static char *tb_build_named_prefixes(void)
+{
+    char *prefixes = NULL;
+    (void)tb_environment_get_string(NULL, TB_BUILD_PREFIX_VARIABLE, &prefixes);
+    return prefixes;
+}
+
 /* Finds the engine to link; false, said. */
 static bool tb_build_find_engine(tb_build_native *native)
 {
-    const char *const prefixes = getenv(TB_BUILD_PREFIX_VARIABLE);
+    char *const prefixes = tb_build_named_prefixes();
+    const bool named = prefixes != NULL && prefixes[0] != '\0';
 
+    tb_str_free(NULL, prefixes);
     native->package = tb_build_installed_package();
-    if (native->package != NULL || (prefixes != NULL && prefixes[0] != '\0'))
+    if (native->package != NULL || named)
     {
         return true;
     }
@@ -89,15 +100,17 @@ static bool tb_build_find_engine(tb_build_native *native)
 static char *tb_build_configuration_key(const tb_build_native *native)
 {
     const tb_build_toolchain *const toolchain = &native->session.toolchain;
-    const char *const prefixes = getenv(TB_BUILD_PREFIX_VARIABLE);
-    return tb_fmt_string(NULL, "%s\n%s\n%s\n%s\n%s\n%s\n", TB_VERSION_STRING,
-                         native->session.directory,
-                         native->package != NULL ? native->package
-                         : prefixes != NULL      ? prefixes
-                                                 : "",
-                         toolchain->generator != NULL ? toolchain->generator : "",
-                         toolchain->platform != NULL ? toolchain->platform : "",
-                         toolchain->identity != NULL ? toolchain->identity : "");
+    char *const prefixes = tb_build_named_prefixes();
+    char *const key = tb_fmt_string(NULL, "%s\n%s\n%s\n%s\n%s\n%s\n", TB_VERSION_STRING,
+                                    native->session.directory,
+                                    native->package != NULL ? native->package
+                                    : prefixes != NULL      ? prefixes
+                                                            : "",
+                                    toolchain->generator != NULL ? toolchain->generator : "",
+                                    toolchain->platform != NULL ? toolchain->platform : "",
+                                    toolchain->identity != NULL ? toolchain->identity : "");
+    tb_str_free(NULL, prefixes);
+    return key;
 }
 
 /* Configures the tree, unless it is as this build would configure it: CMake
@@ -311,7 +324,7 @@ static int tb_build_run_inherited(const tb_build_session *session, const char *p
 
 int tb_project_build(const tb_project_build_options *options, char **program)
 {
-    tb_build_native native = {0};
+    tb_build_native native = TB_ZERO;
     const bool built = tb_build_native_run(&native, options);
 
     if (program != NULL)
@@ -325,7 +338,7 @@ int tb_project_build(const tb_project_build_options *options, char **program)
 int tb_project_run(const tb_project_build_options *options, const char *const *arguments,
                    size_t argument_count)
 {
-    tb_build_native native = {0};
+    tb_build_native native = TB_ZERO;
     int code = TB_BUILD_EXIT_FAILURE;
 
     TB_ASSERT(arguments != NULL || argument_count == 0);
@@ -371,7 +384,7 @@ static char *tb_build_literal_pattern(const char *text)
 
 int tb_project_test(const tb_project_build_options *options, const char *text)
 {
-    tb_build_native native = {0};
+    tb_build_native native = TB_ZERO;
     int code = TB_BUILD_EXIT_FAILURE;
 
     if (tb_build_native_run(&native, options))

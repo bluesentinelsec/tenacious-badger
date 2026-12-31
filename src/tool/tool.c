@@ -82,8 +82,8 @@ void tb_tool_begin(tb_tool_session *session, const tb_script_console *given, tb_
     TB_ASSERT(session != NULL);
     session->script_console = given == NULL ? tb_script_standard_console() : given;
     session->color_error = tb_tool_colors(session->script_console, when, TB_PROCESS_ERROR);
-    session->colored = (tb_script_console){tb_tool_colored_write, tb_tool_colored_read,
-                                           tb_tool_colored_flush, session};
+    session->colored = TB_LITERAL(tb_script_console){tb_tool_colored_write, tb_tool_colored_read,
+                                                     tb_tool_colored_flush, session};
     session->console = &session->colored;
 }
 
@@ -239,7 +239,7 @@ void tb_tool_close(tb_tool_session *session)
     tb_project_destroy(session->project);
     tb_data_diagnostics_destroy(session->diagnostics);
     tb_data_registry_destroy(session->registry);
-    *session = (tb_tool_session){0};
+    *session = TB_LITERAL(tb_tool_session){0};
 }
 
 void tb_tool_say_raised(const tb_script_console *console, const tb_script_error *error)

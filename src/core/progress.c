@@ -225,7 +225,7 @@ static void tb_progress_draw(tb_progress *progress, uint64_t now)
     const size_t label_length = options->label != NULL ? tb_str_length(options->label) : 0;
     char tail[TB_PROGRESS_TAIL_CAPACITY] = {0};
     const size_t tail_length = tb_progress_format_tail(progress, now, tail, sizeof(tail));
-    tb_progress_line line = {0};
+    tb_progress_line line = TB_ZERO;
 
     line.room = tb_progress_width(progress);
     if (options->mode == TB_PROGRESS_LINE)

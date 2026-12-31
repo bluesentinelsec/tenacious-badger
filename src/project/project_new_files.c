@@ -709,19 +709,20 @@ static bool tb_project_write_file(const char *root, const char *name, const char
     char parent[TB_PROJECT_PATH_CAPACITY] = {0};
     size_t needed = 0;
 
-    if (tb_path_join(tb_fs_native_style(), (tb_path_view){root, tb_str_length(root)},
-                     (tb_path_view){name, tb_str_length(name)}, path, sizeof(path),
+    if (tb_path_join(tb_fs_native_style(), TB_LITERAL(tb_path_view){root, tb_str_length(root)},
+                     TB_LITERAL(tb_path_view){name, tb_str_length(name)}, path, sizeof(path),
                      &needed) != TB_PATH_OK ||
-        tb_path_parent(tb_fs_native_style(), (tb_path_view){path, tb_str_length(path)}, parent,
-                       sizeof(parent), &needed) != TB_PATH_OK)
+        tb_path_parent(tb_fs_native_style(), TB_LITERAL(tb_path_view){path, tb_str_length(path)},
+                       parent, sizeof(parent), &needed) != TB_PATH_OK)
     {
         return false;
     }
-    if (tb_fs_make_directories((tb_path_view){parent, tb_str_length(parent)}) != TB_FS_OK)
+    if (tb_fs_make_directories(TB_LITERAL(tb_path_view){parent, tb_str_length(parent)}) != TB_FS_OK)
     {
         return false;
     }
-    return tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, length) == TB_FS_OK;
+    return tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text, length) ==
+           TB_FS_OK;
 }
 
 bool tb_project_write_files(tb_project_plan *plan, const char *root)

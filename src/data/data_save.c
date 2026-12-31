@@ -396,7 +396,7 @@ tb_data_result tb_data_save(const tb_data_document *document, tb_stream *sink)
     root_type = document->root->type != NULL
                     ? document->root->type
                     : tb_data_find_type(document->registry, format->info.root_type);
-    saver = (tb_data_saver){
+    saver = TB_LITERAL(tb_data_saver){
         .registry = document->registry,
         .blocks = &document->blocks,
         .writer = tb_json_writer_create(sink, TB_JSON_INDENTED, &document->blocks.allocator)};

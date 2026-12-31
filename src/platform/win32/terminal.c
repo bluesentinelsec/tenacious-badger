@@ -674,7 +674,7 @@ tb_terminal_result tb_win32_terminal_open_handles(HANDLE input, HANDLE output,
     *terminal = tb_terminal_create(&tb_win32_terminal_driver, native, options);
     if (error != NULL)
     {
-        *error = (tb_terminal_error)TB_TERMINAL_ERROR_INIT;
+        *error = TB_LITERAL(tb_terminal_error) TB_TERMINAL_ERROR_INIT;
     }
     return TB_TERMINAL_OK;
 }

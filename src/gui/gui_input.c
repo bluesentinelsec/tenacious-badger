@@ -113,11 +113,11 @@ static bool tb_gui_reaches_disabled(tb_gui_event_kind kind)
 
 static tb_gui_event tb_gui_event_of(const tb_gui *gui, tb_gui_event_kind kind, tb_widget target)
 {
-    return (tb_gui_event){.kind = kind,
-                          .widget = target,
-                          .target = target,
-                          .position = gui->mouse,
-                          .modifiers = gui->modifiers};
+    return TB_LITERAL(tb_gui_event){.kind = kind,
+                                    .widget = target,
+                                    .target = target,
+                                    .position = gui->mouse,
+                                    .modifiers = gui->modifiers};
 }
 
 /* Drop the bindings removed while events were given. */
@@ -176,7 +176,8 @@ static bool tb_gui_deliver_to(tb_gui *gui, tb_widget widget, tb_gui_event *event
          * compares it with its rectangle whatever it is drawn moved by. */
         event->position = tb_gui_point_in(gui, widget.index, gui->mouse);
     }
-    event->local = (tb_vec2){event->position.x - node->rect.x, event->position.y - node->rect.y};
+    event->local =
+        TB_LITERAL(tb_vec2){event->position.x - node->rect.x, event->position.y - node->rect.y};
     gui->dispatch_depth++;
     gui->event_accepted = false;
     const size_t count = node->binding_count;
@@ -305,7 +306,7 @@ bool tb_bind(tb_widget widget, tb_gui_event_kind kind, tb_gui_callback *callback
             &widget.gui->blocks, node->bindings, node->binding_capacity, sizeof(*node->bindings));
     }
     node->bindings[node->binding_count] =
-        (tb_gui_binding){.kind = kind, .callback = callback, .user = user};
+        TB_LITERAL(tb_gui_binding){.kind = kind, .callback = callback, .user = user};
     node->binding_count++;
     return true;
 }
@@ -773,14 +774,14 @@ static void tb_gui_move_mouse(tb_gui *gui, const tb_window_event *event)
     const tb_vec2 pixel = {(float)event->pixel_x, (float)event->pixel_y};
     const bool sized = gui->viewport.width > 0 && gui->viewport.height > 0;
 
-    gui->mouse =
-        (tb_vec2){(pixel.x - view.origin.x) / view.scale, (pixel.y - view.origin.y) / view.scale};
+    gui->mouse = TB_LITERAL(tb_vec2){(pixel.x - view.origin.x) / view.scale,
+                                     (pixel.y - view.origin.y) / view.scale};
     if (view.target == TB_CANVAS_TARGET_VIEWPORT)
     {
         /* The view is of the viewport's target, a pixel a unit of the
          * viewport's: the mouse is placed by the viewport itself. */
         const tb_vec2 units = tb_viewport_from_pixels(&gui->viewport, pixel);
-        gui->mouse = (tb_vec2){units.x / view.scale, units.y / view.scale};
+        gui->mouse = TB_LITERAL(tb_vec2){units.x / view.scale, units.y / view.scale};
     }
     gui->mouse_inside = true;
     /* The bars beside the viewport are not the GUI's: a press there reaches
@@ -1270,7 +1271,7 @@ static void tb_gui_handle_event(tb_gui *gui, const tb_window_event *event)
     case TB_WINDOW_EVENT_MOUSE_WHEEL: {
         tb_gui_move_mouse(gui, event);
         tb_gui_event wheel = tb_gui_event_of(gui, TB_GUI_EVENT_WHEEL, gui->hovered);
-        wheel.wheel = (tb_vec2){(float)event->delta_x, (float)event->delta_y};
+        wheel.wheel = TB_LITERAL(tb_vec2){(float)event->delta_x, (float)event->delta_y};
         tb_gui_bubble(gui, gui->hovered, &wheel);
         break;
     }

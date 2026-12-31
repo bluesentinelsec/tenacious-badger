@@ -59,9 +59,10 @@ void tb_metal_display_of(void *state, tb_window *window, tb_rhi_display *display
         const double now = get_number(d, screen, "maximumExtendedDynamicRangeColorComponentValue");
         if (most > 1.0)
         {
-            *display = (tb_rhi_display){.hdr = true,
-                                        .peak = (float)(METAL_WHITE * (now > 1.0 ? now : most)),
-                                        .sdr_white = (float)METAL_WHITE};
+            *display =
+                TB_LITERAL(tb_rhi_display){.hdr = true,
+                                           .peak = (float)(METAL_WHITE * (now > 1.0 ? now : most)),
+                                           .sdr_white = (float)METAL_WHITE};
         }
     }
     d->pool_pop(pool);
@@ -128,7 +129,7 @@ tb_rhi_result tb_metal_swap_chain_resize(void *state, void *object, uint32_t wid
     for (uint32_t i = 0; i < next.count; i++)
     {
         const tb_rhi_result result = tb_metal_texture_create(
-            d, &desc, (tb_rhi_indices){.read = TB_RHI_NO_INDEX, .write = TB_RHI_NO_INDEX},
+            d, &desc, TB_LITERAL(tb_rhi_indices){.read = TB_RHI_NO_INDEX, .write = TB_RHI_NO_INDEX},
             &next.objects[i], error);
         if (result != TB_RHI_OK)
         {

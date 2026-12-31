@@ -544,7 +544,7 @@ static tb_vec3 shares_of(tb_vec3 a, tb_vec3 b, tb_vec3 c, tb_vec3 point)
     const float of_a = tb_vec3_dot(triangle_span(point, b, c), span) / square;
     const float of_b = tb_vec3_dot(triangle_span(point, c, a), span) / square;
 
-    return (tb_vec3){of_a, of_b, 1.0f - of_a - of_b};
+    return TB_LITERAL(tb_vec3){of_a, of_b, 1.0f - of_a - of_b};
 }
 
 static float least_share(tb_vec3 shares)
@@ -803,8 +803,8 @@ static void collapse_place(tb_simplifier *simplifier, const tb_around *around,
     /* One that could not go may be able to now. */
     for (uint32_t index = 0; index < around->neighbor_count; index++)
     {
-        heap_put(simplifier,
-                 (tb_heap_entry){.cost = collapse->cost, .place = around->neighbors[index]});
+        heap_put(simplifier, TB_LITERAL(tb_heap_entry){.cost = collapse->cost,
+                                                       .place = around->neighbors[index]});
     }
 }
 
@@ -837,7 +837,7 @@ tb_simplifier *tb_simplifier_create(const tb_mesh_vertex *vertices, size_t verte
         const tb_collapse best = best_collapse(made, &around);
         if (best.onto != NONE)
         {
-            heap_put(made, (tb_heap_entry){.cost = best.cost, .place = (uint32_t)index});
+            heap_put(made, TB_LITERAL(tb_heap_entry){.cost = best.cost, .place = (uint32_t)index});
         }
     }
     return made;
@@ -858,7 +858,7 @@ void tb_simplifier_run(tb_simplifier *simplifier, size_t wanted)
         }
         if (best.cost > next.cost)
         {
-            heap_put(simplifier, (tb_heap_entry){.cost = best.cost, .place = next.place});
+            heap_put(simplifier, TB_LITERAL(tb_heap_entry){.cost = best.cost, .place = next.place});
             continue;
         }
         collapse_place(simplifier, &around, &best);
@@ -919,7 +919,7 @@ static tb_vec3 nearest_shares(tb_vec3 a, tb_vec3 b, tb_vec3 c, tb_vec3 point)
             best[(side + 2) % 3] = 0.0f;
         }
     }
-    return (tb_vec3){best[0], best[1], best[2]};
+    return TB_LITERAL(tb_vec3){best[0], best[1], best[2]};
 }
 
 typedef struct tb_nearest
@@ -958,7 +958,7 @@ static bool look_nearer(const tb_simplifier *simplifier, uint32_t place, tb_vec3
         const float away = tb_vec3_length_squared(tb_vec3_sub(point, found));
         if (away < nearest->away)
         {
-            *nearest = (tb_nearest){.away = away, .corner = at, .shares = shares};
+            *nearest = TB_LITERAL(tb_nearest){.away = away, .corner = at, .shares = shares};
             nearer = true;
         }
     }

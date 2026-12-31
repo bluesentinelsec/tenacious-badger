@@ -249,7 +249,7 @@ static tb_module_result tb_module_take(tb_module_registry *registry, const tb_mo
         registry->entries = (tb_module_entry *)tb_realloc(
             registry->entries, registry->capacity * sizeof(*registry->entries));
     }
-    registry->entries[registry->count] = (tb_module_entry){
+    registry->entries[registry->count] = TB_LITERAL(tb_module_entry){
         .module = module,
         .library = library,
         .file = file != NULL ? tb_str_dup(NULL, file) : NULL,

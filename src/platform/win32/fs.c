@@ -669,7 +669,7 @@ tb_fs_result tb_fs_rename(tb_path_view source, tb_path_view destination)
         result = TB_FS_NO_MEMORY;
         goto cleanup;
     }
-    *information = (FILE_RENAME_INFO){0};
+    *information = TB_LITERAL(FILE_RENAME_INFO){0};
     information->Flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
     information->FileNameLength = (DWORD)(length * sizeof(WCHAR));
     memcpy(information->FileName, to, (length + 1) * sizeof(WCHAR));
@@ -779,7 +779,7 @@ tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory)
         result = TB_FS_NO_MEMORY;
         goto cleanup;
     }
-    *state = (tb_native_directory){0};
+    *state = TB_LITERAL(tb_native_directory){0};
     memcpy(pattern, name, length * sizeof(WCHAR));
     pattern[length] = L'\\';
     pattern[length + 1] = L'*';

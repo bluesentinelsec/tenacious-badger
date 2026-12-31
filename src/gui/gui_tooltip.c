@@ -26,11 +26,11 @@ static const tb_widget_style_desc tb_gui_tooltip_style = {.name = "Tooltip"};
 
 static tb_gui_text_block tb_gui_tooltip_block(tb_widget widget, const tb_gui_tooltip *tooltip)
 {
-    const float em = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO).size;
+    const float em = tb_gui_widget_font(widget, TB_LITERAL(tb_font_spec) TB_ZERO).size;
 
-    return (tb_gui_text_block){.text = tb_gui_string_text(&tooltip->text),
-                               .wrap_length = em * TB_GUI_TOOLTIP_WRAP_EMS,
-                               .anchor = TB_GUI_ANCHOR_NW};
+    return TB_LITERAL(tb_gui_text_block){.text = tb_gui_string_text(&tooltip->text),
+                                         .wrap_length = em * TB_GUI_TOOLTIP_WRAP_EMS,
+                                         .anchor = TB_GUI_ANCHOR_NW};
 }
 
 /* Whether it holds a card: widgets of the application's own, gridded in it. */
@@ -58,7 +58,7 @@ static tb_vec2 tb_gui_tooltip_measure(tb_widget widget, const void *data)
     const tb_vec2 text = tb_gui_measure_block(widget, &block);
 
     /* Over a card, its text's height is part of its insets. */
-    return tb_gui_tooltip_has_card(widget) ? (tb_vec2){text.x, 0.0f} : text;
+    return tb_gui_tooltip_has_card(widget) ? TB_LITERAL(tb_vec2){text.x, 0.0f} : text;
 }
 
 static tb_gui_edges tb_gui_tooltip_insets(tb_widget widget, const void *data)
@@ -66,10 +66,10 @@ static tb_gui_edges tb_gui_tooltip_insets(tb_widget widget, const void *data)
     const tb_style *const style = tb_style_in(widget, 0);
     const float border = style->border_width;
 
-    return (tb_gui_edges){style->padding.left + border,
-                          style->padding.top + border +
-                              tb_gui_tooltip_heading(widget, (const tb_gui_tooltip *)data),
-                          style->padding.right + border, style->padding.bottom + border};
+    return TB_LITERAL(tb_gui_edges){
+        style->padding.left + border,
+        style->padding.top + border + tb_gui_tooltip_heading(widget, (const tb_gui_tooltip *)data),
+        style->padding.right + border, style->padding.bottom + border};
 }
 
 static void tb_gui_tooltip_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -140,7 +140,7 @@ const tb_widget_class *tb_tooltip_class(void)
 
 tb_widget tb_tooltip(tb_widget widget, const tb_tooltip_desc *desc)
 {
-    const tb_tooltip_desc chosen = desc != NULL ? *desc : (tb_tooltip_desc){0};
+    const tb_tooltip_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_tooltip_desc){0};
     const tb_widget tooltip = tb_widget_create(widget, &tb_gui_tooltip_kind);
     const tb_gui_value text =
         tb_gui_text(tb_text_from_cstr(chosen.text != NULL ? chosen.text : ""));

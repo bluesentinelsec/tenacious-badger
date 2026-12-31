@@ -109,7 +109,7 @@ tb_shape2d tb_shape2d_circle(tb_vec2 center, float radius)
                   "a finite circle of a radius of 0 or more");
     tb_shape2d shape = {.type = TB_SHAPE2D_CIRCLE};
 
-    shape.as.circle = (tb_circle2d){center, radius};
+    shape.as.circle = TB_LITERAL(tb_circle2d){center, radius};
     return shape;
 }
 
@@ -120,7 +120,7 @@ tb_shape2d tb_shape2d_capsule(tb_vec2 a, tb_vec2 b, float radius)
                   "a finite capsule of a radius of 0 or more");
     tb_shape2d shape = {.type = TB_SHAPE2D_CAPSULE};
 
-    shape.as.capsule = (tb_capsule2d){a, b, radius};
+    shape.as.capsule = TB_LITERAL(tb_capsule2d){a, b, radius};
     return shape;
 }
 
@@ -129,7 +129,7 @@ tb_shape2d tb_shape2d_polygon(const tb_vec2 *points, size_t count)
     TB_ASSERT_MSG(points != NULL && count >= 3, "a polygon of three corners or more");
     tb_shape2d shape = {.type = TB_SHAPE2D_POLYGON};
 
-    shape.as.polygon = (tb_polygon2d){points, count};
+    shape.as.polygon = TB_LITERAL(tb_polygon2d){points, count};
     return shape;
 }
 
@@ -184,7 +184,7 @@ static float tb_collision2d_winding_of(const tb_vec2 *points, size_t count)
 static void tb_collision2d_core_of(const tb_shape2d *shape, tb_collision2d_core *core)
 {
     TB_ASSERT(shape != NULL);
-    *core = (tb_collision2d_core){.winding = 1.0f};
+    *core = TB_LITERAL(tb_collision2d_core){.winding = 1.0f};
     core->points = core->storage;
     switch (shape->type)
     {
@@ -192,9 +192,9 @@ static void tb_collision2d_core_of(const tb_shape2d *shape, tb_collision2d_core 
         TB_ASSERT_MSG(tb_collision2d_box_valid(shape->as.box),
                       "a finite box, its minimum at most its maximum");
         core->storage[0] = shape->as.box.minimum;
-        core->storage[1] = (tb_vec2){shape->as.box.maximum.x, shape->as.box.minimum.y};
+        core->storage[1] = TB_LITERAL(tb_vec2){shape->as.box.maximum.x, shape->as.box.minimum.y};
         core->storage[2] = shape->as.box.maximum;
-        core->storage[3] = (tb_vec2){shape->as.box.minimum.x, shape->as.box.maximum.y};
+        core->storage[3] = TB_LITERAL(tb_vec2){shape->as.box.minimum.x, shape->as.box.maximum.y};
         core->count = TB_COLLISION2D_BOX_POINTS;
         core->is_box = true;
         return;
@@ -466,7 +466,7 @@ static bool tb_collision2d_contact_of(const tb_collision2d_core *a, const tb_col
     else if (!any)
     {
         /* Two points in one place: no direction parts them sooner. */
-        axis = (tb_vec2){1.0f, 0.0f};
+        axis = TB_LITERAL(tb_vec2){1.0f, 0.0f};
     }
     contact->normal = axis;
     contact->depth = radii - distance;
@@ -480,13 +480,13 @@ static bool tb_collision2d_contact_of(const tb_collision2d_core *a, const tb_col
 
 tb_aabb2d tb_shape2d_bounds(const tb_shape2d *shape)
 {
-    tb_collision2d_core core = {0};
+    tb_collision2d_core core = TB_ZERO;
 
     tb_collision2d_core_of(shape, &core);
     if (core.points == NULL || core.count == 0)
     {
         /* A shape that broke its contract, in a build without assertions. */
-        return (tb_aabb2d){0};
+        return TB_LITERAL(tb_aabb2d) TB_ZERO;
     }
     tb_aabb2d bounds = {.minimum = core.points[0], .maximum = core.points[0]};
     for (size_t index = 1; index < core.count; index++)
@@ -494,16 +494,16 @@ tb_aabb2d tb_shape2d_bounds(const tb_shape2d *shape)
         bounds.minimum = tb_vec2_min(bounds.minimum, core.points[index]);
         bounds.maximum = tb_vec2_max(bounds.maximum, core.points[index]);
     }
-    bounds.minimum = tb_vec2_sub(bounds.minimum, (tb_vec2){core.radius, core.radius});
-    bounds.maximum = tb_vec2_add(bounds.maximum, (tb_vec2){core.radius, core.radius});
+    bounds.minimum = tb_vec2_sub(bounds.minimum, TB_LITERAL(tb_vec2){core.radius, core.radius});
+    bounds.maximum = tb_vec2_add(bounds.maximum, TB_LITERAL(tb_vec2){core.radius, core.radius});
     return bounds;
 }
 
 bool tb_shape2d_contact(const tb_shape2d *a, const tb_shape2d *b, tb_contact2d *contact)
 {
-    tb_collision2d_core core_a = {0};
-    tb_collision2d_core core_b = {0};
-    tb_contact2d found = {0};
+    tb_collision2d_core core_a = TB_ZERO;
+    tb_collision2d_core core_b = TB_ZERO;
+    tb_contact2d found = TB_ZERO;
 
     TB_ASSERT(contact != NULL);
     tb_collision2d_core_of(a, &core_a);
@@ -518,7 +518,7 @@ bool tb_shape2d_contact(const tb_shape2d *a, const tb_shape2d *b, tb_contact2d *
 
 bool tb_shape2d_overlaps(const tb_shape2d *a, const tb_shape2d *b)
 {
-    tb_contact2d ignored = {0};
+    tb_contact2d ignored = TB_ZERO;
 
     return tb_shape2d_contact(a, b, &ignored);
 }
@@ -571,7 +571,7 @@ static void tb_collision2d_ray_box(tb_aabb2d box, tb_ray2d ray, tb_collision2d_m
         if (near_t > enter)
         {
             enter = near_t;
-            normal = (tb_vec2){0};
+            normal = TB_LITERAL(tb_vec2){0};
             if (axis == 0)
             {
                 normal.x = forward ? -1.0f : 1.0f;
@@ -592,7 +592,7 @@ static void tb_collision2d_ray_box(tb_aabb2d box, tb_ray2d ray, tb_collision2d_m
     }
     if (enter < 0.0f)
     {
-        tb_collision2d_meet(meeting, 0.0f, (tb_vec2){0});
+        tb_collision2d_meet(meeting, 0.0f, TB_LITERAL(tb_vec2){0});
         return;
     }
     tb_collision2d_meet(meeting, enter, normal);
@@ -608,7 +608,7 @@ static void tb_collision2d_ray_circle(tb_vec2 center, float radius, tb_ray2d ray
 
     if (c <= 0.0f)
     {
-        tb_collision2d_meet(meeting, 0.0f, (tb_vec2){0});
+        tb_collision2d_meet(meeting, 0.0f, TB_LITERAL(tb_vec2){0});
         return;
     }
     const float discriminant = b * b - a * c;
@@ -665,7 +665,7 @@ static void tb_collision2d_ray_capsule(tb_capsule2d capsule, tb_ray2d ray,
 
     if (tb_vec2_length_squared(tb_vec2_sub(ray.origin, nearest)) <= capsule.radius * capsule.radius)
     {
-        tb_collision2d_meet(meeting, 0.0f, (tb_vec2){0});
+        tb_collision2d_meet(meeting, 0.0f, TB_LITERAL(tb_vec2){0});
         return;
     }
     tb_collision2d_ray_circle(capsule.a, capsule.radius, ray, meeting);
@@ -726,7 +726,7 @@ static void tb_collision2d_ray_polygon(const tb_collision2d_core *core, tb_ray2d
     }
     if (enter < 0.0f)
     {
-        tb_collision2d_meet(meeting, 0.0f, (tb_vec2){0});
+        tb_collision2d_meet(meeting, 0.0f, TB_LITERAL(tb_vec2){0});
         return;
     }
     tb_collision2d_meet(meeting, enter, entered);
@@ -735,7 +735,7 @@ static void tb_collision2d_ray_polygon(const tb_collision2d_core *core, tb_ray2d
 bool tb_shape2d_raycast(const tb_shape2d *shape, tb_ray2d ray, float max_t, tb_ray2d_hit *hit)
 {
     tb_collision2d_meeting meeting = {0};
-    tb_collision2d_core core = {0};
+    tb_collision2d_core core = TB_ZERO;
 
     TB_ASSERT(shape != NULL && hit != NULL);
     TB_ASSERT_MSG(tb_collision2d_finite(ray.origin) && tb_collision2d_finite(ray.direction) &&
@@ -831,7 +831,7 @@ static bool tb_collision2d_sweep_inside(tb_aabb2d box, tb_vec2 motion, tb_aabb2d
     {
         return false;
     }
-    *hit = (tb_sweep2d_hit){.t = 0.0f, .normal = normal, .depth = depth};
+    *hit = TB_LITERAL(tb_sweep2d_hit){.t = 0.0f, .normal = normal, .depth = depth};
     return true;
 }
 
@@ -872,6 +872,6 @@ bool tb_aabb2d_sweep(tb_aabb2d box, tb_vec2 motion, tb_aabb2d target, tb_sweep2d
     {
         normal.y = motion.y > 0.0f ? -1.0f : 1.0f;
     }
-    *hit = (tb_sweep2d_hit){.t = enter, .normal = normal, .depth = 0.0f};
+    *hit = TB_LITERAL(tb_sweep2d_hit){.t = enter, .normal = normal, .depth = 0.0f};
     return true;
 }

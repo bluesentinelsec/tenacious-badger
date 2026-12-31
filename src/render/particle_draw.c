@@ -92,7 +92,7 @@ void tb_renderer_draw_particles(tb_renderer *renderer, const tb_particle_look *l
         }
         held->all = (tb_particle *)tb_realloc_array(held->all, held->capacity, sizeof(*held->all));
     }
-    held->groups[held->group_count] = (tb_particle_group){
+    held->groups[held->group_count] = TB_LITERAL(tb_particle_group){
         .look = *look, .first = held->count, .count = count, .offset = UINT64_MAX};
     held->group_count++;
     memcpy(&held->all[held->count], particles, count * sizeof(*particles));
@@ -148,9 +148,9 @@ static void tb_particle_pack(const tb_renderer *renderer, const tb_renderer_view
     const tb_particle_look *const look = &group->look;
     const tb_particle *const all = &renderer->particles.all[group->first];
     const tb_quat orientation = renderer->camera.orientation;
-    const tb_vec3 ahead = tb_quat_rotate(orientation, (tb_vec3){0, 0, -1});
-    const tb_vec3 right = tb_quat_rotate(orientation, (tb_vec3){1, 0, 0});
-    const tb_vec3 up = tb_quat_rotate(orientation, (tb_vec3){0, 1, 0});
+    const tb_vec3 ahead = tb_quat_rotate(orientation, TB_LITERAL(tb_vec3){0, 0, -1});
+    const tb_vec3 right = tb_quat_rotate(orientation, TB_LITERAL(tb_vec3){1, 0, 0});
+    const tb_vec3 up = tb_quat_rotate(orientation, TB_LITERAL(tb_vec3){0, 1, 0});
     const bool pictured = look->texture != NULL;
     tb_packed_particle_group head = {
         .right = {right.x, right.y, right.z, pictured ? (float)look->columns : 0.0f},
@@ -265,11 +265,11 @@ tb_rhi_result tb_renderer_particles_create(tb_renderer *renderer, tb_rhi_error *
     desc.colors[1] = TB_RENDERER_MOTION_FORMAT;
     desc.colors[2] = TB_RENDERER_SEEN_THROUGH_FORMAT;
     /* Light is added, and what is behind is hidden by the alpha alone. */
-    desc.blend[0] = (tb_rhi_blend){.enabled = true,
-                                   .color_source = TB_RHI_BLEND_ONE,
-                                   .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
-                                   .alpha_source = TB_RHI_BLEND_ONE,
-                                   .alpha_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA};
+    desc.blend[0] = TB_LITERAL(tb_rhi_blend){.enabled = true,
+                                             .color_source = TB_RHI_BLEND_ONE,
+                                             .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
+                                             .alpha_source = TB_RHI_BLEND_ONE,
+                                             .alpha_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA};
     desc.blend[1] = over;
     desc.blend[2] = over;
     return tb_renderer_pipeline(renderer, "/Engine/Private/Particles.hlsl", NULL, &desc,
@@ -280,6 +280,6 @@ void tb_renderer_particles_destroy(tb_renderer *renderer)
 {
     tb_free(renderer->particles.all);
     tb_free(renderer->particles.groups);
-    renderer->particles = (tb_frame_particles){0};
+    renderer->particles = TB_LITERAL(tb_frame_particles){0};
     tb_rhi_pipeline_destroy(renderer->device, renderer->particle_pipeline);
 }

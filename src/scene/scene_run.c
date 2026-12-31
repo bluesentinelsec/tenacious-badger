@@ -165,7 +165,7 @@ static void tb_scene_attach_actor(tb_scene *scene, uint32_t index)
                     sizeof(tb_scene_attachment));
             }
             scene->attachments[scene->attachment_count] =
-                (tb_scene_attachment){actor, key, which, state, false, true};
+                TB_LITERAL(tb_scene_attachment){actor, key, which, state, false, true};
             scene->attachment_count++;
         }
     }

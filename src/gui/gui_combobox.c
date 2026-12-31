@@ -171,7 +171,7 @@ enum
 };
 
 static const tb_style_element tb_gui_combo_elements[TB_GUI_COMBO_ELEMENTS] = {
-    [TB_GUI_COMBO_MARK_WIDTH] = {"mark_width", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_COMBO_MARK_WIDTH, {"mark_width", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_combo_style = {.name = "Combobox",
                                                         .states = TB_GUI_VALUES_STATES,
@@ -187,9 +187,9 @@ enum
 };
 
 static const tb_style_element tb_gui_combo_list_elements[TB_GUI_COMBO_LIST_ELEMENTS] = {
-    [TB_GUI_COMBO_LIST_HOT] = {"hot_color", TB_STYLE_COLOR},
-    [TB_GUI_COMBO_LIST_SELECTION] = {"selection", TB_STYLE_COLOR},
-    [TB_GUI_COMBO_LIST_THUMB] = {"thumb_color", TB_STYLE_COLOR}};
+    TB_ENTRY(TB_GUI_COMBO_LIST_HOT, {"hot_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_COMBO_LIST_SELECTION, {"selection", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_COMBO_LIST_THUMB, {"thumb_color", TB_STYLE_COLOR})};
 
 static const tb_widget_style_desc tb_gui_combo_list_style = {.name = "ComboboxList",
                                                              .states = 0,
@@ -321,7 +321,7 @@ static const tb_widget_class *tb_gui_combo_list_class(void);
 static tb_gui_popup_options tb_gui_combo_popup_options(tb_widget widget)
 {
     const tb_canvas_rect rect = tb_widget_rect(widget);
-    return (tb_gui_popup_options){
+    return TB_LITERAL(tb_gui_popup_options){
         .anchor = rect, .placement = TB_GUI_POPUP_BELOW, .min_size = {rect.width, 0.0f}};
 }
 
@@ -389,7 +389,7 @@ static tb_vec2 tb_gui_combo_measure(tb_widget widget, const void *data)
             width = fmaxf(width, tb_widget_measure_text(widget, &block).x);
         }
     }
-    return (tb_vec2){width + tb_style_in(widget, 0)->padding.right + line, line};
+    return TB_LITERAL(tb_vec2){width + tb_style_in(widget, 0)->padding.right + line, line};
 }
 
 static void tb_gui_combo_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -419,10 +419,10 @@ static void tb_gui_combo_draw(tb_widget widget, const void *data, tb_gui_paint *
     const float middle_y = arrow.y + arrow.height * 0.5f;
     const float tip = open ? middle_y - half_height : middle_y + half_height;
     const float base = open ? middle_y + half_height : middle_y - half_height;
-    tb_gui_paint_line(paint, (tb_vec2){middle_x - half_width, base}, (tb_vec2){middle_x, tip},
-                      mark_width, mark);
-    tb_gui_paint_line(paint, (tb_vec2){middle_x, tip}, (tb_vec2){middle_x + half_width, base},
-                      mark_width, mark);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle_x - half_width, base},
+                      TB_LITERAL(tb_vec2){middle_x, tip}, mark_width, mark);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle_x, tip},
+                      TB_LITERAL(tb_vec2){middle_x + half_width, base}, mark_width, mark);
 }
 
 /* Its list follows it when it is laid out again: the popups are placed
@@ -597,8 +597,8 @@ static tb_vec2 tb_gui_combo_list_measure(tb_widget widget, const void *data)
     const float border = tb_style_in(widget, 0)->border_width;
 
     (void)data;
-    return (tb_vec2){0.0f, (float)tb_gui_combo_rows(box) * tb_gui_combo_item_height(widget) +
-                               2.0f * border};
+    return TB_LITERAL(tb_vec2){
+        0.0f, (float)tb_gui_combo_rows(box) * tb_gui_combo_item_height(widget) + 2.0f * border};
 }
 
 static void tb_gui_combo_list_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -864,7 +864,7 @@ static char *tb_gui_combo_join(const tb_blocks *blocks, const char *const *value
 
 tb_widget tb_combobox(tb_widget parent, const tb_combobox_desc *desc)
 {
-    const tb_combobox_desc chosen = desc != NULL ? *desc : (tb_combobox_desc){0};
+    const tb_combobox_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_combobox_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_combo_kind);
     /* A parent that is no widget makes none, and has no GUI to take the
      * joined values' memory from. */

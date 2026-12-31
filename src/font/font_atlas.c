@@ -369,7 +369,7 @@ static void tb_font_atlas_copy(tb_font_atlas *atlas, const tb_font_glyph_image *
 static tb_font_result tb_font_atlas_store(tb_font_atlas *atlas, const tb_font_glyph_image *image,
                                           tb_font_atlas_rect *rect, tb_font_error *error)
 {
-    *rect = (tb_font_atlas_rect){0};
+    *rect = TB_LITERAL(tb_font_atlas_rect){0};
     if (image->width == 0)
     {
         return TB_FONT_OK;
@@ -389,8 +389,8 @@ static tb_font_result tb_font_atlas_store(tb_font_atlas *atlas, const tb_font_gl
         TB_ASSERT(packed);
         (void)packed;
     }
-    *rect =
-        (tb_font_atlas_rect){x + atlas->padding, y + atlas->padding, image->width, image->height};
+    *rect = TB_LITERAL(tb_font_atlas_rect){x + atlas->padding, y + atlas->padding, image->width,
+                                           image->height};
     tb_font_atlas_copy(atlas, image, *rect);
     tb_font_atlas_mark_dirty(atlas, *rect);
     return TB_FONT_OK;
@@ -441,7 +441,7 @@ tb_font_result tb_font_atlas_get_glyph(tb_font_atlas *atlas, const tb_font *font
     TB_ASSERT(font != NULL);
     TB_ASSERT(options != NULL);
     TB_ASSERT(placed != NULL);
-    *placed = (tb_font_atlas_glyph){0};
+    *placed = TB_LITERAL(tb_font_atlas_glyph) TB_ZERO;
     tb_font_error local_error = {TB_FONT_OK, "", ""};
 
     /* The pen's fraction, to the nearest bin; the last rounds up to the

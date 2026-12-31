@@ -98,6 +98,7 @@
 #define TB_MODULE_H
 
 #include "badger/api.h"
+#include "badger/language.h"
 #include "badger/library.h"
 #include "badger/runtime.h"
 
@@ -185,9 +186,10 @@ TB_API const void *tb_module_runtime(void);
 
 /**
  * @brief Declare a module linked into the program, so that its descriptor
- * is had by name: `tb_module_<identifier>()`.
+ * is had by name: `tb_module_<identifier>()`. The module and the program may each be in
+ * C or in C++. It is written at file scope.
  */
-#define TB_MODULE_DECLARE(identifier) const tb_module *tb_module_##identifier(void)
+#define TB_MODULE_DECLARE(identifier) TB_EXTERN_C const tb_module *tb_module_##identifier(void)
 
 /** @brief The name of a module's entry: `tb_module_entry` where the module
  * is built as a shared library, which `badger_add_module(... SHARED)` says
@@ -198,7 +200,7 @@ TB_API const void *tb_module_runtime(void);
 #define TB_MODULE_ENTRY_LINKAGE TB_EXPORT
 #else
 #define TB_MODULE_ENTRY_NAME(identifier) tb_module_##identifier
-#define TB_MODULE_ENTRY_LINKAGE
+#define TB_MODULE_ENTRY_LINKAGE TB_EXTERN_C
 #endif
 
 /**

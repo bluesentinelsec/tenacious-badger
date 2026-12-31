@@ -492,7 +492,7 @@ typedef struct tb_command_root
 static tb_command_root tb_command_root_make(const tb_command_registry *registry,
                                             const tb_command_program *program)
 {
-    tb_command_root root = {0};
+    tb_command_root root = TB_ZERO;
 
     TB_ASSERT(program != NULL && program->name != NULL);
     /* One element at least, so that an empty registry has a table too. */
@@ -746,7 +746,7 @@ int tb_command_main(const tb_command_registry *registry, const tb_command_progra
                     size_t count, const char *const *arguments, const tb_command_io *io)
 {
     const tb_command_io streams = tb_command_streams(io);
-    tb_command_root root = {0};
+    tb_command_root root = TB_ZERO;
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
     size_t first = 0;
     int status = EXIT_FAILURE;

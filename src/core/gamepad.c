@@ -21,33 +21,33 @@ const char *tb_gamepad_result_name(tb_gamepad_result result)
 }
 
 static const char *const tb_gamepad_button_names[TB_GAMEPAD_BUTTON_COUNT] = {
-    [TB_GAMEPAD_BUTTON_SOUTH] = "south",
-    [TB_GAMEPAD_BUTTON_EAST] = "east",
-    [TB_GAMEPAD_BUTTON_WEST] = "west",
-    [TB_GAMEPAD_BUTTON_NORTH] = "north",
-    [TB_GAMEPAD_BUTTON_LEFT_SHOULDER] = "left_shoulder",
-    [TB_GAMEPAD_BUTTON_RIGHT_SHOULDER] = "right_shoulder",
-    [TB_GAMEPAD_BUTTON_LEFT_STICK] = "left_stick",
-    [TB_GAMEPAD_BUTTON_RIGHT_STICK] = "right_stick",
-    [TB_GAMEPAD_BUTTON_DPAD_UP] = "dpad_up",
-    [TB_GAMEPAD_BUTTON_DPAD_DOWN] = "dpad_down",
-    [TB_GAMEPAD_BUTTON_DPAD_LEFT] = "dpad_left",
-    [TB_GAMEPAD_BUTTON_DPAD_RIGHT] = "dpad_right",
-    [TB_GAMEPAD_BUTTON_START] = "start",
-    [TB_GAMEPAD_BUTTON_BACK] = "back",
-    [TB_GAMEPAD_BUTTON_LEFT_PADDLE_1] = "left_paddle_1",
-    [TB_GAMEPAD_BUTTON_LEFT_PADDLE_2] = "left_paddle_2",
-    [TB_GAMEPAD_BUTTON_RIGHT_PADDLE_1] = "right_paddle_1",
-    [TB_GAMEPAD_BUTTON_RIGHT_PADDLE_2] = "right_paddle_2",
+    TB_ENTRY(TB_GAMEPAD_BUTTON_SOUTH, "south"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_EAST, "east"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_WEST, "west"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_NORTH, "north"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_LEFT_SHOULDER, "left_shoulder"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_RIGHT_SHOULDER, "right_shoulder"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_LEFT_STICK, "left_stick"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_RIGHT_STICK, "right_stick"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_DPAD_UP, "dpad_up"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_DPAD_DOWN, "dpad_down"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_DPAD_LEFT, "dpad_left"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_DPAD_RIGHT, "dpad_right"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_START, "start"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_BACK, "back"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_LEFT_PADDLE_1, "left_paddle_1"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_LEFT_PADDLE_2, "left_paddle_2"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_RIGHT_PADDLE_1, "right_paddle_1"),
+    TB_ENTRY(TB_GAMEPAD_BUTTON_RIGHT_PADDLE_2, "right_paddle_2"),
 };
 
 static const char *const tb_gamepad_axis_names[TB_GAMEPAD_AXIS_COUNT] = {
-    [TB_GAMEPAD_AXIS_LEFT_X] = "left_x",
-    [TB_GAMEPAD_AXIS_LEFT_Y] = "left_y",
-    [TB_GAMEPAD_AXIS_RIGHT_X] = "right_x",
-    [TB_GAMEPAD_AXIS_RIGHT_Y] = "right_y",
-    [TB_GAMEPAD_AXIS_LEFT_TRIGGER] = "left_trigger",
-    [TB_GAMEPAD_AXIS_RIGHT_TRIGGER] = "right_trigger",
+    TB_ENTRY(TB_GAMEPAD_AXIS_LEFT_X, "left_x"),
+    TB_ENTRY(TB_GAMEPAD_AXIS_LEFT_Y, "left_y"),
+    TB_ENTRY(TB_GAMEPAD_AXIS_RIGHT_X, "right_x"),
+    TB_ENTRY(TB_GAMEPAD_AXIS_RIGHT_Y, "right_y"),
+    TB_ENTRY(TB_GAMEPAD_AXIS_LEFT_TRIGGER, "left_trigger"),
+    TB_ENTRY(TB_GAMEPAD_AXIS_RIGHT_TRIGGER, "right_trigger"),
 };
 
 TB_STATIC_ASSERT(TB_GAMEPAD_BUTTON_COUNT <= 32, "every button has a bit of a state's buttons");
@@ -72,16 +72,18 @@ const char *tb_gamepad_axis_name(tb_gamepad_axis axis)
 }
 
 static const char *const tb_gamepad_family_names[TB_GAMEPAD_FAMILY_COUNT] = {
-    [TB_GAMEPAD_FAMILY_GENERIC] = "generic",         [TB_GAMEPAD_FAMILY_XBOX] = "xbox",
-    [TB_GAMEPAD_FAMILY_PLAYSTATION] = "playstation", [TB_GAMEPAD_FAMILY_NINTENDO] = "nintendo",
-    [TB_GAMEPAD_FAMILY_STEAM_DECK] = "steam_deck",
+    TB_ENTRY(TB_GAMEPAD_FAMILY_GENERIC, "generic"),
+    TB_ENTRY(TB_GAMEPAD_FAMILY_XBOX, "xbox"),
+    TB_ENTRY(TB_GAMEPAD_FAMILY_PLAYSTATION, "playstation"),
+    TB_ENTRY(TB_GAMEPAD_FAMILY_NINTENDO, "nintendo"),
+    TB_ENTRY(TB_GAMEPAD_FAMILY_STEAM_DECK, "steam_deck"),
 };
 
 static const char *const tb_gamepad_mapping_source_names[TB_GAMEPAD_MAPPING_SOURCE_COUNT] = {
-    [TB_GAMEPAD_MAPPING_NATIVE] = "native",
-    [TB_GAMEPAD_MAPPING_RULES] = "rules",
-    [TB_GAMEPAD_MAPPING_DATABASE] = "database",
-    [TB_GAMEPAD_MAPPING_ADDED] = "added",
+    TB_ENTRY(TB_GAMEPAD_MAPPING_NATIVE, "native"),
+    TB_ENTRY(TB_GAMEPAD_MAPPING_RULES, "rules"),
+    TB_ENTRY(TB_GAMEPAD_MAPPING_DATABASE, "database"),
+    TB_ENTRY(TB_GAMEPAD_MAPPING_ADDED, "added"),
 };
 
 const char *tb_gamepad_mapping_source_name(tb_gamepad_mapping_source source)

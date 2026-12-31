@@ -21,11 +21,11 @@
  * pixel role's size is its font's design size, at which one pixel of the
  * font is one pixel of a display at 100%. */
 static const tb_font_role_choice tb_font_default_roles[TB_FONT_ROLE_COUNT] = {
-    [TB_FONT_ROLE_UI] = {"Source Sans 3", TB_FONT_WEIGHT_REGULAR, false, 16.0f},
-    [TB_FONT_ROLE_BODY] = {"Source Serif 4", TB_FONT_WEIGHT_REGULAR, false, 18.0f},
-    [TB_FONT_ROLE_HEADING] = {"Source Sans 3", TB_FONT_WEIGHT_REGULAR, false, 28.0f},
-    [TB_FONT_ROLE_MONOSPACE] = {"JetBrains Mono", TB_FONT_WEIGHT_REGULAR, false, 15.0f},
-    [TB_FONT_ROLE_PIXEL] = {"Px437 IBM VGA 8x16", TB_FONT_WEIGHT_REGULAR, false, 16.0f},
+    TB_ENTRY(TB_FONT_ROLE_UI, {"Source Sans 3", TB_FONT_WEIGHT_REGULAR, false, 16.0f}),
+    TB_ENTRY(TB_FONT_ROLE_BODY, {"Source Serif 4", TB_FONT_WEIGHT_REGULAR, false, 18.0f}),
+    TB_ENTRY(TB_FONT_ROLE_HEADING, {"Source Sans 3", TB_FONT_WEIGHT_REGULAR, false, 28.0f}),
+    TB_ENTRY(TB_FONT_ROLE_MONOSPACE, {"JetBrains Mono", TB_FONT_WEIGHT_REGULAR, false, 15.0f}),
+    TB_ENTRY(TB_FONT_ROLE_PIXEL, {"Px437 IBM VGA 8x16", TB_FONT_WEIGHT_REGULAR, false, 16.0f}),
 };
 
 /* Ranks of a weight against the weight asked for: lower is better. */
@@ -87,7 +87,7 @@ tb_font_catalog *tb_font_catalog_create(const tb_allocator *allocator)
     tb_array_reserve(catalog->entries, embedded);
     for (size_t index = 0; index < embedded; index++)
     {
-        tb_font_catalog_entry entry = {0};
+        tb_font_catalog_entry entry = TB_ZERO;
         tb_font_embedded_get_info(index, &entry.info);
         entry.embedded_index = index;
         tb_array_push(catalog->entries, &entry);
@@ -267,7 +267,7 @@ bool tb_font_catalog_find(const tb_font_catalog *catalog, const char *family, ui
 tb_font_result tb_font_catalog_add(tb_font_catalog *catalog, const void *bytes, size_t length,
                                    tb_font_category category, size_t *index, tb_font_error *error)
 {
-    tb_font_catalog_entry entry = {0};
+    tb_font_catalog_entry entry = TB_ZERO;
     tb_font_error failure = TB_ZERO;
     tb_font *font = NULL;
     tb_font_style style = {0};
@@ -286,13 +286,13 @@ tb_font_result tb_font_catalog_add(tb_font_catalog *catalog, const void *bytes, 
     if (style.family_length == 0)
     {
         result = TB_FONT_MALFORMED;
-        failure = (tb_font_error){TB_FONT_MALFORMED, "name", "the font names no family"};
+        failure = TB_LITERAL(tb_font_error){TB_FONT_MALFORMED, "name", "the font names no family"};
         goto failed;
     }
     entry.family =
         tb_font_catalog_copy_text(&catalog->allocator, style.family, style.family_length);
     entry.style = tb_font_catalog_copy_text(&catalog->allocator, style.style, style.style_length);
-    entry.info = (tb_font_info){
+    entry.info = TB_LITERAL(tb_font_info){
         .family = entry.family,
         .style = entry.style,
         .weight = style.weight,
@@ -340,7 +340,7 @@ void tb_font_catalog_set_role(tb_font_catalog *catalog, tb_font_role role,
                                        tb_str_length(choice->family));
     tb_font_catalog_free_text(&catalog->allocator, catalog->role_families[role]);
     catalog->role_families[role] = family;
-    catalog->roles[role] = (tb_font_role_choice){
+    catalog->roles[role] = TB_LITERAL(tb_font_role_choice){
         family, choice->weight, choice->italic,
         choice->size > 0.0f ? choice->size : tb_font_default_roles[role].size};
 }
@@ -379,7 +379,7 @@ bool tb_font_catalog_open(const tb_font_catalog *catalog, size_t index,
 tb_font_spec tb_font_spec_of_role(const tb_font_catalog *catalog, tb_font_role role)
 {
     const tb_font_role_choice choice = tb_font_catalog_get_role(catalog, role);
-    return (tb_font_spec){role, choice.weight, choice.italic, choice.size};
+    return TB_LITERAL(tb_font_spec){role, choice.weight, choice.italic, choice.size};
 }
 
 tb_font_spec tb_font_spec_bold(tb_font_spec spec)

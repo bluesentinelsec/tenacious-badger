@@ -1,6 +1,8 @@
 /* sched_getaffinity and the macros of its processor set are GNU extensions;
  * request them from the strict C17 headers. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 
 #include "badger/system.h"
 

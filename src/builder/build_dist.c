@@ -440,7 +440,7 @@ static bool tb_build_write_archive(tb_build_session *session, const tb_build_str
     tb_build_archive archive = {0};
     archive.modified = tb_platform_utc_nanoseconds() / TB_BUILD_NANOSECONDS_PER_SECOND;
     bool good = tb_stream_open_file(
-                    (tb_path_view){session->archive, tb_str_length(session->archive)},
+                    TB_LITERAL(tb_path_view){session->archive, tb_str_length(session->archive)},
                     TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE, NULL, &file) == TB_FS_OK;
     if (good && zip)
     {

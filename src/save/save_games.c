@@ -229,7 +229,7 @@ static size_t tb_save_next_autosave(tb_save_games *games)
     for (size_t index = 0; index < games->autosave_count; index++)
     {
         char slot[TB_SAVE_SLOT_CAPACITY] = {0};
-        tb_save_info info = {0};
+        tb_save_info info = TB_ZERO;
         tb_save_autosave_name(index, slot);
         const tb_save_result result = tb_save_query(games->store, slot, &info);
         /* A slot that cannot be read holds nothing worth keeping. */
@@ -307,7 +307,7 @@ tb_save_result tb_save_games_load(tb_save_games *games, const char *slot,
                                   tb_data_document **document, tb_save_info *info,
                                   tb_data_diagnostics *diagnostics)
 {
-    tb_save_data data = {0};
+    tb_save_data data = TB_ZERO;
 
     TB_ASSERT(games != NULL);
     TB_ASSERT(document != NULL);
@@ -434,7 +434,7 @@ tb_save_result tb_save_games_begin_save(tb_save_games *games, const char *slot,
 
     TB_ASSERT(games != NULL);
     TB_ASSERT(ticket != NULL);
-    *ticket = (tb_save_ticket){0};
+    *ticket = TB_LITERAL(tb_save_ticket){0};
     if (slot != NULL && !tb_save_slot_valid(slot))
     {
         return TB_SAVE_INVALID;
@@ -475,7 +475,7 @@ tb_save_result tb_save_games_begin_save(tb_save_games *games, const char *slot,
         memcpy(operation->thumbnail, note->thumbnail, note->thumbnail_bytes);
         operation->thumbnail_bytes = note->thumbnail_bytes;
     }
-    *ticket = (tb_save_ticket){.slot = index + 1, .serial = operation->serial};
+    *ticket = TB_LITERAL(tb_save_ticket){.slot = index + 1, .serial = operation->serial};
     if (games->jobs == NULL)
     {
         tb_save_operation_run(operation);

@@ -1,6 +1,8 @@
 /* backtrace and dladdr are not part of POSIX; request them from the strict
  * C17 headers of each system. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #define _DARWIN_C_SOURCE
 
 #include "badger/stack.h"

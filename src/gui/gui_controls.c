@@ -28,7 +28,7 @@ enum
 };
 
 static const tb_style_element tb_gui_separator_elements[TB_GUI_SEPARATOR_ELEMENTS] = {
-    [TB_GUI_SEPARATOR_THICKNESS] = {"thickness", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_SEPARATOR_THICKNESS, {"thickness", TB_STYLE_NUMBER})};
 
 /* A separator's line is its style's background. */
 static const tb_widget_style_desc tb_gui_separator_style = {.name = "Separator",
@@ -48,8 +48,8 @@ static tb_vec2 tb_gui_separator_measure(tb_widget widget, const void *data)
     const tb_gui_separator *const separator = (const tb_gui_separator *)data;
     const float thickness = tb_gui_separator_thickness(widget);
 
-    return separator->orient == TB_GUI_ORIENT_HORIZONTAL ? (tb_vec2){0.0f, thickness}
-                                                         : (tb_vec2){thickness, 0.0f};
+    return separator->orient == TB_GUI_ORIENT_HORIZONTAL ? TB_LITERAL(tb_vec2){0.0f, thickness}
+                                                         : TB_LITERAL(tb_vec2){thickness, 0.0f};
 }
 
 static void tb_gui_separator_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -102,7 +102,7 @@ const tb_widget_class *tb_separator_class(void)
 
 tb_widget tb_separator(tb_widget parent, const tb_separator_desc *desc)
 {
-    const tb_separator_desc chosen = desc != NULL ? *desc : (tb_separator_desc)TB_ZERO;
+    const tb_separator_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_separator_desc) TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_separator_kind);
     const tb_gui_value orient = tb_gui_enum((int32_t)chosen.orient);
 
@@ -129,9 +129,9 @@ enum
 };
 
 static const tb_style_element tb_gui_labelframe_elements[TB_GUI_LABELFRAME_ELEMENTS] = {
-    [TB_GUI_LABELFRAME_LABEL_COLOR] = {"label_color", TB_STYLE_COLOR},
-    [TB_GUI_LABELFRAME_LABEL_GAP] = {"label_gap", TB_STYLE_NUMBER},
-    [TB_GUI_LABELFRAME_LABEL_INSET] = {"label_inset", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_LABELFRAME_LABEL_COLOR, {"label_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_LABELFRAME_LABEL_GAP, {"label_gap", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_GUI_LABELFRAME_LABEL_INSET, {"label_inset", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_labelframe_style = {.name = "Labelframe",
                                                              .states = TB_WIDGET_DISABLED,
@@ -161,7 +161,7 @@ static tb_vec2 tb_gui_labelframe_measure(tb_widget widget, const void *data)
     const float inset = tb_style_number(style, TB_GUI_LABELFRAME_LABEL_INSET);
 
     /* Its box holds its title's width; its insets are added around this. */
-    return (tb_vec2){title.x + inset, 0.0f};
+    return TB_LITERAL(tb_vec2){title.x + inset, 0.0f};
 }
 
 static tb_gui_edges tb_gui_labelframe_insets(tb_widget widget, const void *data)
@@ -170,9 +170,10 @@ static tb_gui_edges tb_gui_labelframe_insets(tb_widget widget, const void *data)
     const tb_style *const style = tb_style_in(widget, 0);
     const float edge = frame->padding + style->border_width;
 
-    return (tb_gui_edges){edge + style->padding.left,
-                          edge + style->padding.top + tb_gui_labelframe_title_height(widget, frame),
-                          edge + style->padding.right, edge + style->padding.bottom};
+    return TB_LITERAL(tb_gui_edges){edge + style->padding.left,
+                                    edge + style->padding.top +
+                                        tb_gui_labelframe_title_height(widget, frame),
+                                    edge + style->padding.right, edge + style->padding.bottom};
 }
 
 static void tb_gui_labelframe_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -189,9 +190,10 @@ static void tb_gui_labelframe_draw(tb_widget widget, const void *data, tb_gui_pa
         const float inset = tb_style_number(style, TB_GUI_LABELFRAME_LABEL_INSET);
         const tb_gui_text_block block = {.text = tb_gui_string_text(&frame->text),
                                          .anchor = TB_GUI_ANCHOR_NW};
-        tb_gui_paint_text(paint, &block,
-                          (tb_canvas_rect){rect.x + inset, rect.y, rect.width - inset, title},
-                          tb_style_color(style, TB_GUI_LABELFRAME_LABEL_COLOR));
+        tb_gui_paint_text(
+            paint, &block,
+            TB_LITERAL(tb_canvas_rect){rect.x + inset, rect.y, rect.width - inset, title},
+            tb_style_color(style, TB_GUI_LABELFRAME_LABEL_COLOR));
     }
 }
 
@@ -248,7 +250,7 @@ const tb_widget_class *tb_labelframe_class(void)
 
 tb_widget tb_labelframe(tb_widget parent, const tb_labelframe_desc *desc)
 {
-    const tb_labelframe_desc chosen = desc != NULL ? *desc : (tb_labelframe_desc){0};
+    const tb_labelframe_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_labelframe_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_labelframe_kind);
     const tb_gui_value text =
         tb_gui_text(tb_text_from_cstr(chosen.text != NULL ? chosen.text : ""));
@@ -285,11 +287,11 @@ enum
 };
 
 static const tb_style_element tb_gui_segmented_elements[TB_GUI_SEGMENTED_ELEMENTS] = {
-    [TB_GUI_SEGMENTED_SELECTED_BACKGROUND] = {"selected_background", TB_STYLE_COLOR},
-    [TB_GUI_SEGMENTED_SELECTED_TEXT] = {"selected_text_color", TB_STYLE_COLOR},
-    [TB_GUI_SEGMENTED_HOT] = {"hot_color", TB_STYLE_COLOR},
-    [TB_GUI_SEGMENTED_SEPARATOR] = {"separator_color", TB_STYLE_COLOR},
-    [TB_GUI_SEGMENTED_INSET] = {"inset", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_SEGMENTED_SELECTED_BACKGROUND, {"selected_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_SEGMENTED_SELECTED_TEXT, {"selected_text_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_SEGMENTED_HOT, {"hot_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_SEGMENTED_SEPARATOR, {"separator_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_SEGMENTED_INSET, {"inset", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_segmented_style = {.name = "Segmented",
                                                             .states = TB_GUI_VALUES_STATES,
@@ -416,8 +418,9 @@ static tb_vec2 tb_gui_segmented_measure(tb_widget widget, const void *data)
     const float segment =
         tb_gui_segmented_text_width(widget, control) + padding.left + padding.right;
 
-    return (tb_vec2){segment * (float)tb_gui_segmented_count(control),
-                     tb_gui_values_measures(widget).line_height + padding.top + padding.bottom};
+    return TB_LITERAL(tb_vec2){segment * (float)tb_gui_segmented_count(control),
+                               tb_gui_values_measures(widget).line_height + padding.top +
+                                   padding.bottom};
 }
 
 /* A segment's rectangle: the track shared out evenly. */
@@ -427,7 +430,7 @@ static tb_canvas_rect tb_gui_segmented_rect(const tb_gui_segmented *control, tb_
     const int32_t count = tb_gui_segmented_count(control);
     const float width = count > 0 ? rect.width / (float)count : rect.width;
 
-    return (tb_canvas_rect){rect.x + width * (float)index, rect.y, width, rect.height};
+    return TB_LITERAL(tb_canvas_rect){rect.x + width * (float)index, rect.y, width, rect.height};
 }
 
 /* The segment at a point of the widget, in units from its left; none
@@ -481,8 +484,8 @@ static void tb_gui_segmented_draw(tb_widget widget, const void *data, tb_gui_pai
         if (index > 0 && index != chosen && index - 1 != chosen)
         {
             const float quarter = segment.height * 0.25f;
-            tb_gui_paint_line(paint, (tb_vec2){segment.x, segment.y + quarter},
-                              (tb_vec2){segment.x, segment.y + segment.height - quarter},
+            tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){segment.x, segment.y + quarter},
+                              TB_LITERAL(tb_vec2){segment.x, segment.y + segment.height - quarter},
                               style->border_width > 0.0f ? style->border_width : 1.0f,
                               tb_style_color(style, TB_GUI_SEGMENTED_SEPARATOR));
         }
@@ -673,7 +676,7 @@ static tb_gui_segmented *tb_gui_segmented_of(tb_widget widget)
 
 tb_widget tb_segmented(tb_widget parent, const tb_segmented_desc *desc)
 {
-    const tb_segmented_desc chosen = desc != NULL ? *desc : (tb_segmented_desc){0};
+    const tb_segmented_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_segmented_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_segmented_kind);
     const tb_gui_value values =
         tb_gui_text(tb_text_from_cstr(chosen.values != NULL ? chosen.values : ""));
@@ -740,7 +743,7 @@ static tb_vec2 tb_gui_surface_measure(tb_widget widget, const void *data)
     const tb_gui_surface *const surface = (const tb_gui_surface *)data;
 
     (void)widget;
-    return (tb_vec2){surface->width, surface->height};
+    return TB_LITERAL(tb_vec2){surface->width, surface->height};
 }
 
 static void tb_gui_surface_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -840,7 +843,7 @@ const tb_widget_class *tb_surface_class(void)
 
 tb_widget tb_surface(tb_widget parent, const tb_surface_desc *desc)
 {
-    const tb_surface_desc chosen = desc != NULL ? *desc : (tb_surface_desc){0};
+    const tb_surface_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_surface_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_surface_kind);
     const tb_gui_value width = tb_gui_float(chosen.width);
     const tb_gui_value height = tb_gui_float(chosen.height);
@@ -884,7 +887,7 @@ bool tb_surface_place(tb_widget surface, const tb_camera *camera, tb_vec3 point,
 
     TB_ASSERT(camera != NULL);
     TB_ASSERT(position != NULL);
-    *position = (tb_vec2){0};
+    *position = TB_LITERAL(tb_vec2){0};
     if (tb_gui_surface_of(surface) == NULL || !(rect.width > 0.0f) || !(rect.height > 0.0f))
     {
         return false;
@@ -957,10 +960,10 @@ tb_vec2 tb_surface_point(tb_widget surface, tb_vec2 position)
 
     if (!(rect.width > 0.0f) || !(rect.height > 0.0f))
     {
-        return (tb_vec2){0.0f, 0.0f};
+        return TB_LITERAL(tb_vec2){0.0f, 0.0f};
     }
-    return (tb_vec2){(position.x - rect.x) / rect.width * 2.0f - 1.0f,
-                     1.0f - (position.y - rect.y) / rect.height * 2.0f};
+    return TB_LITERAL(tb_vec2){(position.x - rect.x) / rect.width * 2.0f - 1.0f,
+                               1.0f - (position.y - rect.y) / rect.height * 2.0f};
 }
 
 float tb_surface_aspect(tb_widget surface)

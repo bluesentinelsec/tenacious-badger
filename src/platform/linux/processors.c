@@ -188,7 +188,7 @@ static void tb_linux_path_append_number(tb_linux_path *path, size_t number)
 static bool tb_linux_read_cpu_file(tb_linux_read_file *read, void *context, size_t cpu,
                                    const char *leaf, char *buffer, size_t capacity)
 {
-    tb_linux_path path = {0};
+    tb_linux_path path = TB_ZERO;
 
     tb_linux_path_append(&path, "/sys/devices/system/cpu/cpu");
     tb_linux_path_append_number(&path, cpu);

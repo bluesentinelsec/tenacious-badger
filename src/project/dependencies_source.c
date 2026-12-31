@@ -301,7 +301,7 @@ static tb_memory_repository *tb_memory_repository_of(tb_dependency_memory *memor
         memory->repositories, memory->repository_count, &memory->repository_capacity,
         sizeof(*memory->repositories));
     repository = &memory->repositories[memory->repository_count];
-    *repository = (tb_memory_repository){0};
+    *repository = TB_LITERAL(tb_memory_repository){0};
     repository->name = tb_str_dup(NULL, name);
     memory->repository_count++;
     return repository;
@@ -319,7 +319,7 @@ static tb_memory_commit *tb_memory_commit_of(tb_memory_repository *repository, c
         repository->commits, repository->commit_count, &repository->commit_capacity,
         sizeof(*repository->commits));
     commit = &repository->commits[repository->commit_count];
-    *commit = (tb_memory_commit){0};
+    *commit = TB_LITERAL(tb_memory_commit){0};
     commit->name = tb_str_dup(NULL, name);
     repository->commit_count++;
     return commit;

@@ -106,7 +106,7 @@ static float tb_blur_begin(tb_renderer *renderer, tb_motion_blur_recording *reco
     const uint64_t now = tb_platform_clock_nanoseconds();
     const uint64_t before = renderer->blur_drawn;
     const double seconds = tb_renderer_frame_seconds(renderer, before, now);
-    tb_mat4 to_world = {0};
+    tb_mat4 to_world = TB_ZERO;
 
     renderer->blur_drawn = now;
     if (before == 0 || !renderer->previous_clip_known || !tb_mat4_inverse(clip, &to_world))
@@ -135,21 +135,21 @@ void tb_renderer_motion_blur_record(tb_renderer *renderer, tb_mat4 clip,
     {
         return;
     }
-    recording->reach = (tb_reach_recording){.width = renderer->render_width,
-                                            .height = renderer->render_height,
-                                            .tile = tb_motion_blur_tile(renderer->render_height)};
-    recording->reach.input = tb_renderer_picture_pass(
-        renderer, recording, tb_blur_pixels_execute, "motion blur pixels", &desc,
-        (const tb_render_graph_texture[]){recording->depth, recording->motion}, 2);
+    recording->reach =
+        TB_LITERAL(tb_reach_recording){.width = renderer->render_width,
+                                       .height = renderer->render_height,
+                                       .tile = tb_motion_blur_tile(renderer->render_height)};
+    const tb_render_graph_texture moving[] = {recording->depth, recording->motion};
+    recording->reach.input = tb_renderer_picture_pass(renderer, recording, tb_blur_pixels_execute,
+                                                      "motion blur pixels", &desc, moving, 2);
     recording->around = tb_renderer_reach_record(renderer, &recording->reach);
-    desc = (tb_rhi_texture_desc){.format = TB_RENDERER_SCENE_FORMAT,
-                                 .width = renderer->scene_rect.width,
-                                 .height = renderer->scene_rect.height};
-    recording->output =
-        tb_renderer_picture_pass(renderer, recording, tb_blur_gather_execute, "motion blur", &desc,
-                                 (const tb_render_graph_texture[]){
-                                     recording->scene, recording->reach.input, recording->around},
-                                 3);
+    desc = TB_LITERAL(tb_rhi_texture_desc){.format = TB_RENDERER_SCENE_FORMAT,
+                                           .width = renderer->scene_rect.width,
+                                           .height = renderer->scene_rect.height};
+    const tb_render_graph_texture gathered[] = {recording->scene, recording->reach.input,
+                                                recording->around};
+    recording->output = tb_renderer_picture_pass(renderer, recording, tb_blur_gather_execute,
+                                                 "motion blur", &desc, gathered, 3);
 }
 
 /* ---------------------------------------------------------------------------

@@ -543,7 +543,7 @@ static void tb_hid_close_pad(tb_hid_gamepads *hid, tb_hid_pad *pad)
     tb_free(pad->buffer);
     tb_free(pad->output);
     tb_free(pad->path);
-    *pad = (tb_hid_pad){0};
+    *pad = TB_LITERAL(tb_hid_pad){0};
 }
 
 /* Whether a pad of an identity is open, other than `except`. */
@@ -568,7 +568,7 @@ static bool tb_hid_identity_open(const tb_hid_gamepads *hid, uint64_t identity,
 static void tb_hid_forget(tb_hid_duplicate *duplicate)
 {
     tb_free(duplicate->path);
-    *duplicate = (tb_hid_duplicate){0};
+    *duplicate = TB_LITERAL(tb_hid_duplicate){0};
 }
 
 /* Remember an interface whose pad is open through another. With no room,
@@ -690,7 +690,7 @@ static void tb_hid_start_pad(tb_hid_gamepads *hid, tb_hid_pad *pad)
     pad->identity = pad->driver->identity(pad->driver_state);
     hid->serial++;
     pad->pad.serial = hid->serial;
-    pad->pad.state = (tb_gamepad_state){.connected = true};
+    pad->pad.state = TB_LITERAL(tb_gamepad_state){.connected = true};
     pad->pad.info.capabilities = pad->driver->capabilities;
     if (!pad->writable)
     {
@@ -733,20 +733,21 @@ static void tb_hid_open_pad(tb_hid_gamepads *hid, const wchar_t *path, const tb_
     {
         goto close_events;
     }
-    *pad = (tb_hid_pad){.open = true,
-                        .owner = hid,
-                        .path = (wchar_t *)tb_calloc(length, sizeof(wchar_t)),
-                        .bluetooth = tb_hid_is_bluetooth(path),
-                        .file = file,
-                        .writable = writable && caps.OutputReportByteLength > 0,
-                        .read_event = read_event,
-                        .write_event = write_event,
-                        .input_length = caps.InputReportByteLength,
-                        .output_length = caps.OutputReportByteLength,
-                        .feature_length = caps.FeatureReportByteLength,
-                        .buffer = (uint8_t *)tb_calloc(caps.InputReportByteLength, 1),
-                        .output = (uint8_t *)tb_calloc(caps.OutputReportByteLength + 1u, 1),
-                        .driver = driver};
+    *pad =
+        TB_LITERAL(tb_hid_pad){.open = true,
+                               .owner = hid,
+                               .path = (wchar_t *)tb_calloc(length, sizeof(wchar_t)),
+                               .bluetooth = tb_hid_is_bluetooth(path),
+                               .file = file,
+                               .writable = writable && caps.OutputReportByteLength > 0,
+                               .read_event = read_event,
+                               .write_event = write_event,
+                               .input_length = caps.InputReportByteLength,
+                               .output_length = caps.OutputReportByteLength,
+                               .feature_length = caps.FeatureReportByteLength,
+                               .buffer = (uint8_t *)tb_calloc(caps.InputReportByteLength, 1),
+                               .output = (uint8_t *)tb_calloc(caps.OutputReportByteLength + 1u, 1),
+                               .driver = driver};
     memcpy(pad->path, path, length * sizeof(wchar_t));
     pad->pad.info.vendor = attributes.VendorID;
     pad->pad.info.product = attributes.ProductID;
@@ -837,7 +838,7 @@ static void tb_hid_read_pad(tb_hid_gamepads *hid, tb_hid_pad *pad)
         DWORD received = 0;
         if (!pad->reading)
         {
-            pad->read = (OVERLAPPED){.hEvent = pad->read_event};
+            pad->read = TB_LITERAL(OVERLAPPED){.hEvent = pad->read_event};
             if (!hid->calls.read_file(pad->file, pad->buffer, (DWORD)pad->input_length, NULL,
                                       &pad->read) &&
                 GetLastError() != ERROR_IO_PENDING)
@@ -882,7 +883,7 @@ static void tb_hid_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
     }
     for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
     {
-        pads[slot] = hid->pads[slot].open ? hid->pads[slot].pad : (tb_gamepad_pad){0};
+        pads[slot] = hid->pads[slot].open ? hid->pads[slot].pad : TB_LITERAL(tb_gamepad_pad){0};
     }
     tb_mutex_unlock(&hid->lock);
 }
@@ -1145,7 +1146,7 @@ tb_gamepad_result tb_hid_gamepads_open(void **native, tb_gamepad_error *error)
         return TB_GAMEPAD_UNAVAILABLE;
         /* coverage-on */
     }
-    calls = (tb_hid_calls){
+    calls = TB_LITERAL(tb_hid_calls){
         .list_size = (CONFIGRET(WINAPI *)(PULONG, LPGUID, DEVINSTID_W, ULONG))cfgmgr_functions[0],
         .list =
             (CONFIGRET(WINAPI *)(LPGUID, DEVINSTID_W, PZZWSTR, ULONG, ULONG))cfgmgr_functions[1],

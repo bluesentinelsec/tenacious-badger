@@ -177,11 +177,11 @@ static bool tb_vk_transfer_regions(const vk_texture *texture, vk_transfer_region
                 return false;
             }
             regions->images[regions->count++] =
-                (VkBufferImageCopy){.bufferOffset = offset,
-                                    .imageSubresource = {.aspectMask = aspect,
-                                                         .mipLevel = mip,
-                                                         .layerCount = desc->layers},
-                                    .imageExtent = {width, height, 1}};
+                TB_LITERAL(VkBufferImageCopy){.bufferOffset = offset,
+                                              .imageSubresource = {.aspectMask = aspect,
+                                                                   .mipLevel = mip,
+                                                                   .layerCount = desc->layers},
+                                              .imageExtent = {width, height, 1}};
         }
     }
     return true;
@@ -284,7 +284,7 @@ tb_rhi_result tb_vk_copy_resources(vk_device *old, vk_device *fresh,
     for (size_t i = 0; i < count && result == TB_RHI_OK; i++)
     {
         const tb_rhi_device_copy *const copy = &copies[i];
-        vk_transfer_regions regions = {0};
+        vk_transfer_regions regions = TB_ZERO;
         if (copy->bytes != 0)
         {
             if (copy->bytes > PTRDIFF_MAX)

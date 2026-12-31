@@ -100,30 +100,30 @@ void tb_graphics_preset_values(const tb_graphics_preset *preset, const tb_engine
 
     for (size_t group = 0; group < TB_QUALITY_GROUP_COUNT; group++)
     {
-        values[group] = (tb_graphics_preset_value){engine->graphics.quality[group],
-                                                   (double)preset->quality[group]};
+        values[group] = TB_LITERAL(tb_graphics_preset_value){engine->graphics.quality[group],
+                                                             (double)preset->quality[group]};
     }
     tb_graphics_preset_value *const others = &values[TB_QUALITY_GROUP_COUNT];
-    others[0] =
-        (tb_graphics_preset_value){engine->graphics.upscaler_mode, (double)preset->upscaler_mode};
-    others[1] = (tb_graphics_preset_value){engine->graphics.dynamic_resolution, rate};
-    others[2] = (tb_graphics_preset_value){engine->graphics.lowest_render_scale,
-                                           fmax(smallest, TB_PRESET_LEAST_SCALE)};
-    others[3] = (tb_graphics_preset_value){engine->display.frame_limit, rate};
+    others[0] = TB_LITERAL(tb_graphics_preset_value){engine->graphics.upscaler_mode,
+                                                     (double)preset->upscaler_mode};
+    others[1] = TB_LITERAL(tb_graphics_preset_value){engine->graphics.dynamic_resolution, rate};
+    others[2] = TB_LITERAL(tb_graphics_preset_value){engine->graphics.lowest_render_scale,
+                                                     fmax(smallest, TB_PRESET_LEAST_SCALE)};
+    others[3] = TB_LITERAL(tb_graphics_preset_value){engine->display.frame_limit, rate};
     /* 2x at low to 16x at ultra, as the overall quality sets it. */
-    others[4] =
-        (tb_graphics_preset_value){engine->graphics.anisotropic_filtering, (double)textures + 1.0};
-    others[5] = (tb_graphics_preset_value){
+    others[4] = TB_LITERAL(tb_graphics_preset_value){engine->graphics.anisotropic_filtering,
+                                                     (double)textures + 1.0};
+    others[5] = TB_LITERAL(tb_graphics_preset_value){
         engine->graphics.lighting,
         (double)(traced ? TB_PRESET_LIGHTING_HYBRID : TB_PRESET_LIGHTING_RASTER)};
-    others[6] = (tb_graphics_preset_value){
+    others[6] = TB_LITERAL(tb_graphics_preset_value){
         engine->graphics.ray_spacing, preset->ray_spacing == 0 ? 1.0 : (double)preset->ray_spacing};
 }
 
 void tb_graphics_preset_apply(const tb_graphics_preset *preset, const tb_engine_settings *engine,
                               const tb_rhi_device_info *device, uint32_t refresh_millihertz)
 {
-    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = TB_ZERO;
 
     tb_graphics_preset_values(preset, engine, device, refresh_millihertz, values);
     for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
@@ -168,7 +168,7 @@ size_t tb_graphics_preset_for_device(const tb_rhi_device_info *info)
 void tb_graphics_preset_begin(const tb_graphics_preset *preset, const tb_engine_settings *engine,
                               const tb_rhi_device_info *device, uint32_t refresh_millihertz)
 {
-    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = TB_ZERO;
 
     tb_graphics_preset_values(preset, engine, device, refresh_millihertz, values);
     for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
@@ -219,7 +219,7 @@ size_t tb_graphics_preset_current(const tb_graphics_preset *presets, size_t coun
     TB_ASSERT(presets != NULL || count == 0);
     for (size_t index = 0; index < count; index++)
     {
-        tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+        tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = TB_ZERO;
         size_t same = 0;
 
         tb_graphics_preset_values(&presets[index], engine, device, refresh_millihertz, values);

@@ -117,7 +117,7 @@ tb_shader_result tb_shader_keys_for_targets(const tb_shader_compile_request *req
         {
             variant.shader_model = 0;
         }
-        tb_sha256_state hash = {0};
+        tb_sha256_state hash = TB_ZERO;
         tb_sha256_init(&hash);
         hash_request(&hash, &variant);
         hash_bytes(&hash, preprocessed.text, preprocessed.length);
@@ -135,7 +135,7 @@ tb_shader_result tb_shader_key_make(const tb_shader_compile_request *request, tb
 
 void tb_shader_cache_key(const tb_shader_key *shader, const char *compiler, tb_shader_key *key)
 {
-    tb_sha256_state hash = {0};
+    tb_sha256_state hash = TB_ZERO;
     tb_sha256_init(&hash);
     hash_string(&hash, cache_key_tag);
     hash_bytes(&hash, shader->bytes, sizeof(shader->bytes));

@@ -168,7 +168,7 @@ static mrb_value tb_script_cli_program_new(mrb_state *mrb, mrb_value self)
 {
     const mrb_sym keywords[2] = {mrb_intern_lit(mrb, "version"),
                                  mrb_intern_lit(mrb, "description")};
-    mrb_value options[2] = {0};
+    mrb_value options[2] = TB_ZERO;
     mrb_kwargs kwargs = {2, 0, keywords, options, NULL};
     const char *name = NULL;
     mrb_get_args(mrb, "z:", &name, &kwargs);
@@ -230,7 +230,7 @@ static void tb_script_cli_set_doc(mrb_state *mrb, tb_script_cli_entry *entry, mr
 static mrb_value tb_script_cli_argument(mrb_state *mrb, mrb_value self)
 {
     const mrb_sym keywords[2] = {mrb_intern_lit(mrb, "doc"), mrb_intern_lit(mrb, "required")};
-    mrb_value options[2] = {0};
+    mrb_value options[2] = TB_ZERO;
     mrb_kwargs kwargs = {2, 0, keywords, options, NULL};
     mrb_sym name = 0;
     mrb_get_args(mrb, "n:", &name, &kwargs);
@@ -298,7 +298,7 @@ static mrb_value tb_script_cli_option(mrb_state *mrb, mrb_value self)
 {
     const mrb_sym keywords[4] = {mrb_intern_lit(mrb, "short"), mrb_intern_lit(mrb, "default"),
                                  mrb_intern_lit(mrb, "doc"), mrb_intern_lit(mrb, "required")};
-    mrb_value options[4] = {0};
+    mrb_value options[4] = TB_ZERO;
     mrb_kwargs kwargs = {4, 0, keywords, options, NULL};
     mrb_sym name = 0;
     mrb_sym kind_name = 0;
@@ -430,7 +430,7 @@ static mrb_value tb_script_cli_parse(mrb_state *mrb, mrb_value self)
     }
     program->parsed = true;
 
-    tb_cli_option options[TB_SCRIPT_CLI_MOST] = {0};
+    tb_cli_option options[TB_SCRIPT_CLI_MOST] = TB_ZERO;
     for (size_t index = 0; index < program->count; index++)
     {
         tb_script_cli_entry *entry = &program->entries[index];

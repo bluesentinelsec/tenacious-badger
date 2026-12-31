@@ -229,5 +229,5 @@ void tb_build_project_release(tb_build_project *project)
     }
     tb_build_strings_release(&project->features);
     tb_build_strings_release(&project->linux_categories);
-    *project = (tb_build_project){0};
+    *project = TB_LITERAL(tb_build_project){0};
 }

@@ -1,6 +1,8 @@
 /* Linux windowing: Wayland where a compositor runs, else X11, each loaded at
  * run time; and what the two share, the keys and the wake. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #include "window_linux.h"
 
 #include <fcntl.h>

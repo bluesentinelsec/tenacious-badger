@@ -251,7 +251,7 @@ void tb_thread_create_with_options(tb_thread *thread, const tb_thread_options *o
     const char *name = NULL;
     tb_thread_priority priority = TB_THREAD_PRIORITY_NORMAL;
     size_t stack_size = 0;
-    pthread_attr_t attributes = {0};
+    pthread_attr_t attributes = TB_ZERO;
     pthread_t native = {0};
     int error = 0;
 

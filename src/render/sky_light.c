@@ -144,7 +144,7 @@ void tb_renderer_sky_light_forget(tb_renderer *renderer, bool texture_kept)
     renderer->sky_light_state = TB_RHI_STATE_COMMON;
     if (!texture_kept)
     {
-        renderer->sky_light = (tb_rhi_texture){0};
+        renderer->sky_light = TB_LITERAL(tb_rhi_texture){0};
     }
 }
 

@@ -298,7 +298,7 @@ tb_rhi_result tb_vk_texture_create(void *state, const tb_rhi_texture_desc *desc,
     }
     info.imageType = VK_IMAGE_TYPE_2D;
     info.format = texture->format;
-    info.extent = (VkExtent3D){desc->width, desc->height, 1};
+    info.extent = TB_LITERAL(VkExtent3D){desc->width, desc->height, 1};
     info.mipLevels = desc->mips;
     info.arrayLayers = desc->layers;
     info.samples = desc->samples;
@@ -373,10 +373,10 @@ VkImageView tb_vk_target_view(vk_device *device, vk_texture *texture, uint32_t m
 static uint32_t tb_vk_address(tb_rhi_address address)
 {
     static const uint32_t modes[] = {
-        [TB_RHI_ADDRESS_REPEAT] = VK_SAMPLER_ADDRESS_MODE_REPEAT,
-        [TB_RHI_ADDRESS_MIRROR] = VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT,
-        [TB_RHI_ADDRESS_CLAMP] = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-        [TB_RHI_ADDRESS_BORDER] = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER};
+        TB_ENTRY(TB_RHI_ADDRESS_REPEAT, VK_SAMPLER_ADDRESS_MODE_REPEAT),
+        TB_ENTRY(TB_RHI_ADDRESS_MIRROR, VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT),
+        TB_ENTRY(TB_RHI_ADDRESS_CLAMP, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE),
+        TB_ENTRY(TB_RHI_ADDRESS_BORDER, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER)};
     return modes[address];
 }
 
@@ -493,7 +493,7 @@ static bool tb_vk_starts(const char *text, size_t length, const char *prefix)
 /* The stage variables a module names, and the words of their locations. */
 static void tb_vk_read_variables(const uint32_t *words, size_t count, vk_variables *out)
 {
-    *out = (vk_variables){0};
+    *out = TB_LITERAL(vk_variables) TB_ZERO;
     for (size_t at = TB_SPIRV_HEADER_WORDS; at < count && (words[at] >> 16) != 0;
          at += words[at] >> 16)
     {
@@ -605,27 +605,27 @@ static VkResult tb_vk_module(vk_device *device, const uint32_t *code, size_t siz
 static uint32_t tb_vk_topology(tb_rhi_topology topology)
 {
     static const uint32_t topologies[] = {
-        [TB_RHI_TOPOLOGY_TRIANGLES] = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
-        [TB_RHI_TOPOLOGY_TRIANGLE_STRIP] = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP,
-        [TB_RHI_TOPOLOGY_LINES] = VK_PRIMITIVE_TOPOLOGY_LINE_LIST,
-        [TB_RHI_TOPOLOGY_LINE_STRIP] = VK_PRIMITIVE_TOPOLOGY_LINE_STRIP,
-        [TB_RHI_TOPOLOGY_POINTS] = VK_PRIMITIVE_TOPOLOGY_POINT_LIST};
+        TB_ENTRY(TB_RHI_TOPOLOGY_TRIANGLES, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST),
+        TB_ENTRY(TB_RHI_TOPOLOGY_TRIANGLE_STRIP, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP),
+        TB_ENTRY(TB_RHI_TOPOLOGY_LINES, VK_PRIMITIVE_TOPOLOGY_LINE_LIST),
+        TB_ENTRY(TB_RHI_TOPOLOGY_LINE_STRIP, VK_PRIMITIVE_TOPOLOGY_LINE_STRIP),
+        TB_ENTRY(TB_RHI_TOPOLOGY_POINTS, VK_PRIMITIVE_TOPOLOGY_POINT_LIST)};
     return topologies[topology];
 }
 
 static uint32_t tb_vk_blend_factor(tb_rhi_blend_factor factor)
 {
     static const uint32_t factors[] = {
-        [TB_RHI_BLEND_ZERO] = VK_BLEND_FACTOR_ZERO,
-        [TB_RHI_BLEND_ONE] = VK_BLEND_FACTOR_ONE,
-        [TB_RHI_BLEND_SOURCE_COLOR] = VK_BLEND_FACTOR_SRC_COLOR,
-        [TB_RHI_BLEND_ONE_MINUS_SOURCE_COLOR] = VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR,
-        [TB_RHI_BLEND_SOURCE_ALPHA] = VK_BLEND_FACTOR_SRC_ALPHA,
-        [TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA] = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
-        [TB_RHI_BLEND_DEST_COLOR] = VK_BLEND_FACTOR_DST_COLOR,
-        [TB_RHI_BLEND_ONE_MINUS_DEST_COLOR] = VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR,
-        [TB_RHI_BLEND_DEST_ALPHA] = VK_BLEND_FACTOR_DST_ALPHA,
-        [TB_RHI_BLEND_ONE_MINUS_DEST_ALPHA] = VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA};
+        TB_ENTRY(TB_RHI_BLEND_ZERO, VK_BLEND_FACTOR_ZERO),
+        TB_ENTRY(TB_RHI_BLEND_ONE, VK_BLEND_FACTOR_ONE),
+        TB_ENTRY(TB_RHI_BLEND_SOURCE_COLOR, VK_BLEND_FACTOR_SRC_COLOR),
+        TB_ENTRY(TB_RHI_BLEND_ONE_MINUS_SOURCE_COLOR, VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR),
+        TB_ENTRY(TB_RHI_BLEND_SOURCE_ALPHA, VK_BLEND_FACTOR_SRC_ALPHA),
+        TB_ENTRY(TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA),
+        TB_ENTRY(TB_RHI_BLEND_DEST_COLOR, VK_BLEND_FACTOR_DST_COLOR),
+        TB_ENTRY(TB_RHI_BLEND_ONE_MINUS_DEST_COLOR, VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR),
+        TB_ENTRY(TB_RHI_BLEND_DEST_ALPHA, VK_BLEND_FACTOR_DST_ALPHA),
+        TB_ENTRY(TB_RHI_BLEND_ONE_MINUS_DEST_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA)};
     return factors[factor];
 }
 
@@ -694,7 +694,7 @@ static tb_rhi_result tb_vk_attributes(const tb_rhi_graphics_pipeline_desc *desc,
 static tb_rhi_result tb_vk_link(const vk_variables *vertex, const uint32_t *vertex_code,
                                 uint32_t *pixel_code, size_t pixel_words, tb_rhi_error *error)
 {
-    vk_variables pixel = {0};
+    vk_variables pixel = TB_ZERO;
     tb_vk_read_variables(pixel_code, pixel_words, &pixel);
     for (size_t i = 0; i < pixel.count; i++)
     {
@@ -732,9 +732,9 @@ tb_rhi_result tb_vk_graphics_pipeline_create(void *state,
     const tb_rhi_graphics_pipeline_desc *const desc = pipeline->desc;
     const vk_shader *const vertex = (const vk_shader *)pipeline->vertex;
     const vk_shader *const pixel = (const vk_shader *)pipeline->pixel;
-    vk_variables vertex_variables = {0};
+    vk_variables vertex_variables = TB_ZERO;
     tb_vk_read_variables(vertex->code, vertex->size / 4u, &vertex_variables);
-    VkVertexInputAttributeDescription attributes[TB_RHI_VERTEX_ATTRIBUTES] = {0};
+    VkVertexInputAttributeDescription attributes[TB_RHI_VERTEX_ATTRIBUTES] = TB_ZERO;
     uint32_t attribute_count = 0;
     tb_rhi_result made = tb_vk_attributes(desc, &vertex_variables, vertex->code, attributes,
                                           &attribute_count, error);
@@ -762,7 +762,7 @@ tb_rhi_result tb_vk_graphics_pipeline_create(void *state,
         made = tb_vk_fail(error, result, "vkCreateShaderModule");
     }
     /* coverage-on */
-    VkPipelineShaderStageCreateInfo stages[2] = {0};
+    VkPipelineShaderStageCreateInfo stages[2] = TB_ZERO;
     for (uint32_t i = 0; i < 2; i++)
     {
         stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -770,7 +770,7 @@ tb_rhi_result tb_vk_graphics_pipeline_create(void *state,
         stages[i].module = modules[i];
         stages[i].pName = "main";
     }
-    VkVertexInputBindingDescription bindings[TB_RHI_VERTEX_BUFFERS] = {0};
+    VkVertexInputBindingDescription bindings[TB_RHI_VERTEX_BUFFERS] = TB_ZERO;
     for (uint32_t i = 0; i < desc->buffer_count; i++)
     {
         bindings[i].binding = i;
@@ -816,7 +816,7 @@ tb_rhi_result tb_vk_graphics_pipeline_create(void *state,
     depth.depthTestEnable = desc->depth_test ? VK_TRUE : VK_FALSE;
     depth.depthWriteEnable = desc->depth_write ? VK_TRUE : VK_FALSE;
     depth.depthCompareOp = (uint32_t)desc->depth_compare;
-    VkPipelineColorBlendAttachmentState blends[TB_RHI_COLOR_TARGETS] = {0};
+    VkPipelineColorBlendAttachmentState blends[TB_RHI_COLOR_TARGETS] = TB_ZERO;
     VkFormat colors[TB_RHI_COLOR_TARGETS] = {0};
     for (uint32_t i = 0; i < desc->color_count; i++)
     {

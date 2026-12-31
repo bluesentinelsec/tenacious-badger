@@ -173,7 +173,7 @@ void tb_broadphase2d_insert(tb_broadphase2d *broadphase, size_t id, tb_aabb2d bo
         sizeof(*broadphase->items), alignof(tb_broadphase2d_item));
     tb_broadphase2d_item *const item = &broadphase->items[broadphase->item_count];
 
-    *item = (tb_broadphase2d_item){.id = id, .bounds = bounds};
+    *item = TB_LITERAL(tb_broadphase2d_item){.id = id, .bounds = bounds};
     item->left = tb_broadphase2d_cell(broadphase, bounds.minimum.x);
     item->top = tb_broadphase2d_cell(broadphase, bounds.minimum.y);
     item->right = tb_broadphase2d_cell(broadphase, bounds.maximum.x);
@@ -237,7 +237,7 @@ static void tb_broadphase2d_fill_cell(tb_broadphase2d *broadphase, size_t item, 
     const size_t bucket = tb_broadphase2d_bucket(broadphase, column, row);
     const size_t place = broadphase->starts[bucket] + broadphase->filled[bucket];
 
-    broadphase->entries[place] = (tb_broadphase2d_entry){item, column, row};
+    broadphase->entries[place] = TB_LITERAL(tb_broadphase2d_entry){item, column, row};
     broadphase->filled[bucket]++;
 }
 
@@ -353,8 +353,8 @@ static void tb_broadphase2d_add_pair(const tb_broadphase2d *broadphase, size_t f
 {
     if (*count < capacity)
     {
-        pairs[*count] =
-            (tb_broadphase2d_pair){broadphase->items[first].id, broadphase->items[second].id};
+        pairs[*count] = TB_LITERAL(tb_broadphase2d_pair){broadphase->items[first].id,
+                                                         broadphase->items[second].id};
     }
     (*count)++;
 }

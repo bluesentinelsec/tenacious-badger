@@ -177,7 +177,7 @@ static tb_json_value *tb_json_new_value(tb_json_builder *builder, tb_json_type t
         builder, 1, sizeof(tb_json_value), TB_ALIGN_OF(tb_json_value));
     if (value != NULL)
     {
-        *value = (tb_json_value)TB_ZERO;
+        *value = TB_LITERAL(tb_json_value) TB_ZERO;
         value->type = type;
         value->offset = offset;
     }

@@ -61,7 +61,7 @@ static const struct
 
 void tb_xinput_state(const XINPUT_GAMEPAD *gamepad, tb_gamepad_state *state)
 {
-    *state = (tb_gamepad_state){.connected = true};
+    *state = TB_LITERAL(tb_gamepad_state){.connected = true};
     for (size_t index = 0; index < sizeof(tb_xinput_buttons) / sizeof(tb_xinput_buttons[0]);
          index++)
     {
@@ -93,8 +93,8 @@ static void tb_xinput_info(const tb_xinput *xinput, DWORD user, tb_gamepad_info 
     const char *name = "XInput controller";
 
     /* XInput's pads are Xbox pads, or pads made to be read as one. */
-    *info = (tb_gamepad_info){.capabilities = TB_GAMEPAD_CAPABILITY_RUMBLE,
-                              .family = TB_GAMEPAD_FAMILY_XBOX};
+    *info = TB_LITERAL(tb_gamepad_info){.capabilities = TB_GAMEPAD_CAPABILITY_RUMBLE,
+                                        .family = TB_GAMEPAD_FAMILY_XBOX};
     if (xinput->functions.get_capabilities(user, 0, &capabilities) == ERROR_SUCCESS)
     {
         if (capabilities.SubType == XINPUT_DEVSUBTYPE_GAMEPAD)
@@ -120,7 +120,7 @@ static void tb_xinput_read(tb_xinput *xinput, DWORD user, bool probe, tb_gamepad
     }
     if (xinput->functions.get_state(user, &state) != ERROR_SUCCESS)
     {
-        *pad = (tb_gamepad_pad){0};
+        *pad = TB_LITERAL(tb_gamepad_pad){0};
         return;
     }
     if (pad->serial == 0)
@@ -246,12 +246,12 @@ tb_gamepad_result tb_native_gamepad_open(const tb_gamepad_ops **ops, void **nati
 
     if (tb_xinput_open(&backend, &xinput_error) == TB_GAMEPAD_OK)
     {
-        children[count] = (tb_gamepad_mux_child){&tb_xinput_ops, backend};
+        children[count] = TB_LITERAL(tb_gamepad_mux_child){&tb_xinput_ops, backend};
         count++;
     }
     if (tb_hid_gamepads_open(&backend, &hid_error) == TB_GAMEPAD_OK)
     {
-        children[count] = (tb_gamepad_mux_child){&tb_hid_gamepad_ops, backend};
+        children[count] = TB_LITERAL(tb_gamepad_mux_child){&tb_hid_gamepad_ops, backend};
         count++;
     }
     if (count == 0)

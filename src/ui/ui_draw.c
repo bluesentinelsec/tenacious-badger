@@ -12,7 +12,7 @@ tb_canvas_rect tb_ui_clip(const tb_ui *ui)
 {
     if (ui->container_count == 0)
     {
-        return (tb_canvas_rect){0.0f, 0.0f, ui->size.x, ui->size.y};
+        return TB_LITERAL(tb_canvas_rect){0.0f, 0.0f, ui->size.x, ui->size.y};
     }
     return ui->containers[ui->container_count - 1].clip;
 }
@@ -64,13 +64,17 @@ void tb_ui_chevron(tb_ui *ui, tb_vec2 center, float size, bool down, tb_vec4 col
     if (down)
     {
         const tb_vec2 tip = {center.x, center.y + quarter};
-        tb_ui_line(ui, (tb_vec2){center.x - half, center.y - quarter}, tip, thickness, color, id);
-        tb_ui_line(ui, tip, (tb_vec2){center.x + half, center.y - quarter}, thickness, color, id);
+        tb_ui_line(ui, TB_LITERAL(tb_vec2){center.x - half, center.y - quarter}, tip, thickness,
+                   color, id);
+        tb_ui_line(ui, tip, TB_LITERAL(tb_vec2){center.x + half, center.y - quarter}, thickness,
+                   color, id);
         return;
     }
     const tb_vec2 tip = {center.x + quarter, center.y};
-    tb_ui_line(ui, (tb_vec2){center.x - quarter, center.y - half}, tip, thickness, color, id);
-    tb_ui_line(ui, tip, (tb_vec2){center.x - quarter, center.y + half}, thickness, color, id);
+    tb_ui_line(ui, TB_LITERAL(tb_vec2){center.x - quarter, center.y - half}, tip, thickness, color,
+               id);
+    tb_ui_line(ui, tip, TB_LITERAL(tb_vec2){center.x - quarter, center.y + half}, thickness, color,
+               id);
 }
 
 /* ---------------------------------------------------------------------------
@@ -79,7 +83,7 @@ void tb_ui_chevron(tb_ui *ui, tb_vec2 center, float size, bool down, tb_vec4 col
 
 static tb_ui_text_run tb_ui_run(const tb_ui *ui, tb_ui_font font, float wrap_width)
 {
-    return (tb_ui_text_run){
+    return TB_LITERAL(tb_ui_text_run){
         .font = ui->fonts[font].font, .size = ui->theme.font_size, .wrap_width = wrap_width};
 }
 
@@ -116,7 +120,7 @@ void tb_ui_text_in(tb_ui *ui, tb_ui_font font, tb_text text, tb_canvas_rect rect
     {
         left = rect.x + (rect.width - tb_ui_measure(ui, font, text, 0.0f).x) * 0.5f;
     }
-    tb_ui_draw_text(ui, font, text, (tb_vec2){left, top}, color, 0.0f,
+    tb_ui_draw_text(ui, font, text, TB_LITERAL(tb_vec2){left, top}, color, 0.0f,
                     tb_ui_rect_intersect(tb_ui_clip(ui), rect), id);
 }
 

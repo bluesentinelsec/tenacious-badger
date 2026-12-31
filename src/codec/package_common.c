@@ -25,7 +25,7 @@ void tb_package_derive_key(const uint8_t game_key[TB_PACKAGE_KEY_SIZE],
                            uint8_t package_key[TB_CHACHA20_KEY_SIZE],
                            uint8_t check[TB_PACKAGE_CHECK_SIZE])
 {
-    tb_hmac_sha256_state mac = {0};
+    tb_hmac_sha256_state mac = TB_ZERO;
     uint8_t full_check[TB_SHA256_SIZE] = {0};
     tb_hmac_sha256_init(&mac, game_key, TB_PACKAGE_KEY_SIZE);
     tb_hmac_sha256_update(&mac, TB_PACKAGE_KEY_LABEL, sizeof(TB_PACKAGE_KEY_LABEL) - 1);

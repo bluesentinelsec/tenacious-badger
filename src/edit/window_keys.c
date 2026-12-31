@@ -102,14 +102,14 @@ bool tb_window_keys_down(tb_window_keys *keys, tb_key key, uint32_t modifiers,
                          tb_keystroke *keystroke)
 {
     TB_ASSERT(keys != NULL && keystroke != NULL);
-    *keystroke = (tb_keystroke)TB_ZERO;
+    *keystroke = TB_LITERAL(tb_keystroke) TB_ZERO;
     keys->skip_text = false;
     keys->text_modifiers = 0;
 
     tb_keystroke_key named = TB_KEYSTROKE_CHARACTER;
     if (tb_window_keys_named(key, &named))
     {
-        *keystroke = (tb_keystroke){named, 0, tb_window_keys_modifiers(modifiers)};
+        *keystroke = TB_LITERAL(tb_keystroke){named, 0, tb_window_keys_modifiers(modifiers)};
         return true;
     }
 
@@ -140,7 +140,7 @@ bool tb_window_keys_down(tb_window_keys *keys, tb_key key, uint32_t modifiers,
     {
         held &= ~(uint32_t)TB_KEYSTROKE_ALT;
     }
-    *keystroke = (tb_keystroke){TB_KEYSTROKE_CHARACTER, scalar, held};
+    *keystroke = TB_LITERAL(tb_keystroke){TB_KEYSTROKE_CHARACTER, scalar, held};
     keys->skip_text = true;
     return true;
 }
@@ -168,7 +168,7 @@ size_t tb_window_keys_text(tb_window_keys *keys, tb_text text, tb_keystroke *key
             offset++;
             continue;
         }
-        keystrokes[count] = (tb_keystroke){TB_KEYSTROKE_CHARACTER, scalar, modifiers};
+        keystrokes[count] = TB_LITERAL(tb_keystroke){TB_KEYSTROKE_CHARACTER, scalar, modifiers};
         count++;
         offset = next;
     }

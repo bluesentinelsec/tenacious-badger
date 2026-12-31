@@ -275,7 +275,7 @@ static tb_resolve_package *tb_resolve_add(tb_resolve *resolve, const char *modul
 
     package->module = tb_dependencies_keep(resolve->arena, module);
     package->version = version != NULL ? tb_dependencies_keep(resolve->arena, version) : NULL;
-    package->manifest = (tb_dependency_manifest)TB_DEPENDENCY_MANIFEST_INIT;
+    package->manifest = TB_LITERAL(tb_dependency_manifest) TB_DEPENDENCY_MANIFEST_INIT;
     (void)tb_array_push(resolve->packages, &package);
     return package;
 }
@@ -665,7 +665,7 @@ static tb_dependencies_result tb_resolve_update(tb_resolve *resolve, tb_data_doc
     for (size_t index = 0; index < manifest->dependency_count; index++)
     {
         const tb_dependency *const dependency = &manifest->dependencies[index];
-        tb_resolve_newest found = {0};
+        tb_resolve_newest found = TB_ZERO;
         tb_dependencies_result result = TB_DEPENDENCIES_OK;
 
         if (!tb_resolve_updates(resolve->options, dependency->module) ||
@@ -884,7 +884,7 @@ static tb_dependencies_result tb_resolve_pin_all(tb_resolve *resolve,
         tb_dependency_resolved *const resolved = &resolution->packages[resolution->count];
         tb_dependencies_result result = TB_DEPENDENCIES_OK;
 
-        *resolved = (tb_dependency_resolved){0};
+        *resolved = TB_LITERAL(tb_dependency_resolved){0};
         resolved->module = tb_dependencies_keep(resolve->arena, selected->module);
         resolved->version = tb_dependencies_keep(resolve->arena, selected->version);
         resolved->kind = selected->kind;
@@ -922,7 +922,7 @@ static tb_dependencies_result tb_resolve_pin_all(tb_resolve *resolve,
             continue;
         }
         tb_dependency_resolved *const resolved = &resolution->packages[resolution->count];
-        *resolved = (tb_dependency_resolved){0};
+        *resolved = TB_LITERAL(tb_dependency_resolved){0};
         resolved->module = tb_dependencies_keep(resolve->arena, locked->module);
         resolved->version = tb_dependencies_keep(resolve->arena, locked->version);
         resolved->commit = "";

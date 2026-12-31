@@ -554,33 +554,33 @@ static size_t tb_deflate_encode_lengths(const uint8_t *lengths, size_t count,
             while (run >= 11)
             {
                 const size_t piece = run > 138 ? 138 : run;
-                runs[produced] = (tb_deflate_length_run){18, (uint8_t)(piece - 11)};
+                runs[produced] = TB_LITERAL(tb_deflate_length_run){18, (uint8_t)(piece - 11)};
                 produced++;
                 run -= piece;
             }
             if (run >= 3)
             {
-                runs[produced] = (tb_deflate_length_run){17, (uint8_t)(run - 3)};
+                runs[produced] = TB_LITERAL(tb_deflate_length_run){17, (uint8_t)(run - 3)};
                 produced++;
                 run = 0;
             }
         }
         else
         {
-            runs[produced] = (tb_deflate_length_run){value, 0};
+            runs[produced] = TB_LITERAL(tb_deflate_length_run){value, 0};
             produced++;
             run--;
             while (run >= 3)
             {
                 const size_t piece = run > 6 ? 6 : run;
-                runs[produced] = (tb_deflate_length_run){16, (uint8_t)(piece - 3)};
+                runs[produced] = TB_LITERAL(tb_deflate_length_run){16, (uint8_t)(piece - 3)};
                 produced++;
                 run -= piece;
             }
         }
         while (run > 0)
         {
-            runs[produced] = (tb_deflate_length_run){value, 0};
+            runs[produced] = TB_LITERAL(tb_deflate_length_run){value, 0};
             produced++;
             run--;
         }
@@ -759,7 +759,7 @@ static void tb_deflate_write_stored(tb_deflater *deflater, size_t start, size_t 
 /* Write the block collected, in its smallest form, and start the next. */
 static void tb_deflate_end_block(tb_deflater *deflater, bool final)
 {
-    tb_deflate_dynamic plan = {0};
+    tb_deflate_dynamic plan = TB_ZERO;
     const size_t raw = deflater->covered - deflater->block_start;
     uint64_t stored_bits = 0;
     uint64_t fixed_bits = 0;
@@ -906,7 +906,7 @@ static bool tb_deflate_block_full(const tb_deflater *deflater)
 static void tb_deflate_emit_literal(tb_deflater *deflater, size_t position)
 {
     const unsigned value = deflater->window[position];
-    deflater->symbols[deflater->symbol_count] = (tb_deflate_symbol){(uint16_t)value, 0};
+    deflater->symbols[deflater->symbol_count] = TB_LITERAL(tb_deflate_symbol){(uint16_t)value, 0};
     deflater->symbol_count++;
     deflater->literal_frequency[value]++;
     deflater->covered = position + 1;
@@ -916,7 +916,7 @@ static void tb_deflate_emit_match(tb_deflater *deflater, size_t position, unsign
                                   size_t distance)
 {
     deflater->symbols[deflater->symbol_count] =
-        (tb_deflate_symbol){(uint16_t)length, (uint16_t)distance};
+        TB_LITERAL(tb_deflate_symbol){(uint16_t)length, (uint16_t)distance};
     deflater->symbol_count++;
     deflater->literal_frequency[257 + tb_deflate_length_symbol(deflater, length)]++;
     deflater->distance_frequency[tb_deflate_distance_symbol(deflater, (unsigned)distance)]++;

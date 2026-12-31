@@ -20,7 +20,8 @@ static int tb_transparent_compare(const void *left, const void *right, void *con
 
 size_t tb_renderer_transparent_sort(const tb_renderer *renderer, tb_transparent_order *order)
 {
-    const tb_vec3 ahead = tb_quat_rotate(renderer->camera.orientation, (tb_vec3){0, 0, -1});
+    const tb_vec3 ahead =
+        tb_quat_rotate(renderer->camera.orientation, TB_LITERAL(tb_vec3){0, 0, -1});
     size_t count = 0;
 
     for (size_t index = 0; index < renderer->draw_count; index++)
@@ -57,7 +58,7 @@ tb_rhi_result tb_renderer_transparent_pipelines(tb_renderer *renderer, const cha
                                 .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
                                 .alpha_source = TB_RHI_BLEND_ONE,
                                 .alpha_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA};
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
     tb_rhi_result result = TB_RHI_OK;
 
     tb_material_vertex_layout(&desc);

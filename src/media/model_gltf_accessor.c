@@ -135,7 +135,7 @@ static tb_model_result tb_gltf_read_view(tb_gltf *gltf, const tb_json_value *vie
         return tb_gltf_fail(gltf, TB_MODEL_MALFORMED, "bufferViews", index,
                             "it reads past its buffer");
     }
-    gltf->views[index] = (tb_gltf_span){whole->bytes + offset, length, stride};
+    gltf->views[index] = TB_LITERAL(tb_gltf_span){whole->bytes + offset, length, stride};
     return TB_MODEL_OK;
 }
 

@@ -373,7 +373,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->shadow_pipeline,
                                        &renderer->shadow_cutout_pipeline,
                                        &renderer->shadow_clear_pipeline};
-    tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = {0};
+    tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = TB_ZERO;
 
     /* On the heap: a renderer is large for a thread's stack. */
     tb_renderer *const destination = (tb_renderer *)tb_calloc(1, sizeof(*destination));
@@ -505,7 +505,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     {
         renderer->frames[i].submission = 0;
     }
-    renderer->capture = (tb_rhi_buffer){0};
+    renderer->capture = TB_LITERAL(tb_rhi_buffer){0};
     memset(renderer->skinned_vertices, 0, sizeof(renderer->skinned_vertices));
     memset(renderer->skinned_capacity, 0, sizeof(renderer->skinned_capacity));
     memset(renderer->skinned_state, 0, sizeof(renderer->skinned_state));
@@ -554,7 +554,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     renderer->generation.most = 0;
     tb_render_graph_discard_pool(renderer->graph);
     tb_rhi_buffer_destroy(renderer->device, renderer->capture);
-    renderer->capture = (tb_rhi_buffer){0};
+    renderer->capture = TB_LITERAL(tb_rhi_buffer){0};
     tb_rhi_result result = tb_rhi_device_recover(renderer->device, error);
     if (result != TB_RHI_OK)
     {
@@ -564,7 +564,8 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     if (result == TB_RHI_OK)
     {
         result = upload_scene(
-            renderer, (tb_renderer_upload_target){renderer->device, renderer->mip_pipeline}, error);
+            renderer,
+            TB_LITERAL(tb_renderer_upload_target){renderer->device, renderer->mip_pipeline}, error);
     }
     if (result != TB_RHI_OK)
     {
@@ -615,8 +616,8 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     renderer->deferred = (renderer->info.features & TB_RHI_FEATURE_HEAP_INDICES) != 0;
     renderer->profile_asked = options->profile;
     renderer->capabilities = tb_renderer_capabilities_for(&renderer->info, options->profile);
-    renderer->quality_asked = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
-    renderer->viewport_policy = (tb_viewport_policy)TB_VIEWPORT_POLICY_LOGICAL;
+    renderer->quality_asked = TB_LITERAL(tb_renderer_quality) TB_RENDERER_QUALITY_INIT;
+    renderer->viewport_policy = TB_LITERAL(tb_viewport_policy) TB_VIEWPORT_POLICY_LOGICAL;
     tb_renderer_report_profile(renderer);
     result = tb_renderer_shader_sources(renderer, options, error);
     if (result != TB_RHI_OK)

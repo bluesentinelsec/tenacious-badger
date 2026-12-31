@@ -64,20 +64,20 @@ void tb_gl_cmd_push_constants(void *l, const void *data, size_t size)
 }
 void tb_gl_cmd_constant_buffer(void *l, uint32_t slot, void *buffer, uint64_t offset)
 {
-    ((gl_list *)l)->state.constants[slot] = (gl_range){(gl_buffer *)buffer, offset};
+    ((gl_list *)l)->state.constants[slot] = TB_LITERAL(gl_range){(gl_buffer *)buffer, offset};
 }
 void tb_gl_cmd_vertex_buffer(void *l, uint32_t slot, void *buffer, uint64_t offset, uint64_t size,
                              uint32_t stride)
 {
     (void)size;
     (void)stride;
-    ((gl_list *)l)->state.vertices[slot] = (gl_range){(gl_buffer *)buffer, offset};
+    ((gl_list *)l)->state.vertices[slot] = TB_LITERAL(gl_range){(gl_buffer *)buffer, offset};
 }
 void tb_gl_cmd_index_buffer(void *l, void *buffer, uint64_t offset, uint64_t size,
                             tb_rhi_format format)
 {
     (void)size;
-    ((gl_list *)l)->state.indices = (gl_range){(gl_buffer *)buffer, offset};
+    ((gl_list *)l)->state.indices = TB_LITERAL(gl_range){(gl_buffer *)buffer, offset};
     ((gl_list *)l)->state.index_format = format;
 }
 /* The bindings of a draw recorded now. */

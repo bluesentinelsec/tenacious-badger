@@ -897,7 +897,7 @@ static tb_regex_result tb_regex_parse_class_item(tb_regex_parser *parser, tb_reg
 {
     const size_t start = parser->position;
 
-    *item = (tb_regex_escape){0};
+    *item = TB_LITERAL(tb_regex_escape){0};
     if (tb_regex_peek(parser, 0) != '\\')
     {
         item->code_point = tb_regex_take_code_point(parser);

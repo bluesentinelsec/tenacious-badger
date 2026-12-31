@@ -55,7 +55,7 @@ static tb_bitmap_rect tb_atlas_crop(const tb_bitmap *bitmap, const tb_bitmap_inf
 {
     if (!trim || info->format == TB_BITMAP_GRAY8)
     {
-        return (tb_bitmap_rect){0, 0, info->width, info->height};
+        return TB_LITERAL(tb_bitmap_rect){0, 0, info->width, info->height};
     }
     tb_atlas_box bounds = {info->width, info->height, 0, 0};
     for (uint32_t y = 0; y < info->height; y++)
@@ -75,10 +75,10 @@ static tb_bitmap_rect tb_atlas_crop(const tb_bitmap *bitmap, const tb_bitmap_inf
     }
     if (bounds.right == 0)
     {
-        return (tb_bitmap_rect){0, 0, 1, 1};
+        return TB_LITERAL(tb_bitmap_rect){0, 0, 1, 1};
     }
-    return (tb_bitmap_rect){(int32_t)bounds.left, (int32_t)bounds.top, bounds.right - bounds.left,
-                            bounds.bottom - bounds.top};
+    return TB_LITERAL(tb_bitmap_rect){(int32_t)bounds.left, (int32_t)bounds.top,
+                                      bounds.right - bounds.left, bounds.bottom - bounds.top};
 }
 
 static int tb_atlas_largest_first(const void *left, const void *right, void *context)
@@ -132,19 +132,23 @@ static void tb_atlas_split(tb_array *spaces, tb_atlas_box box, tb_atlas_box used
     }
     if (box.left < used.left)
     {
-        tb_atlas_keep_space(spaces, (tb_atlas_box){box.left, box.top, used.left, box.bottom});
+        tb_atlas_keep_space(spaces,
+                            TB_LITERAL(tb_atlas_box){box.left, box.top, used.left, box.bottom});
     }
     if (box.right > used.right)
     {
-        tb_atlas_keep_space(spaces, (tb_atlas_box){used.right, box.top, box.right, box.bottom});
+        tb_atlas_keep_space(spaces,
+                            TB_LITERAL(tb_atlas_box){used.right, box.top, box.right, box.bottom});
     }
     if (box.top < used.top)
     {
-        tb_atlas_keep_space(spaces, (tb_atlas_box){box.left, box.top, box.right, used.top});
+        tb_atlas_keep_space(spaces,
+                            TB_LITERAL(tb_atlas_box){box.left, box.top, box.right, used.top});
     }
     if (box.bottom > used.bottom)
     {
-        tb_atlas_keep_space(spaces, (tb_atlas_box){box.left, used.bottom, box.right, box.bottom});
+        tb_atlas_keep_space(spaces,
+                            TB_LITERAL(tb_atlas_box){box.left, used.bottom, box.right, box.bottom});
     }
 }
 
@@ -170,8 +174,8 @@ static bool tb_atlas_place(tb_atlas_piece *piece, const tb_array *spaces)
         {
             shortest = small;
             longest = large;
-            piece->placement =
-                (tb_atlas_box){box.left, box.top, box.left + piece->width, box.top + piece->height};
+            piece->placement = TB_LITERAL(tb_atlas_box){box.left, box.top, box.left + piece->width,
+                                                        box.top + piece->height};
         }
     }
     return shortest != UINT32_MAX;
@@ -277,10 +281,11 @@ static void tb_atlas_paint(tb_bitmap *atlas, const tb_sprite_frame *frame, const
     {
         const tb_bitmap_color left_edge = tb_bitmap_get_pixel(atlas, x, row);
         const tb_bitmap_color right_edge = tb_bitmap_get_pixel(atlas, right - 1u, row);
-        tb_bitmap_fill_rect(atlas, (tb_bitmap_rect){(int32_t)(x - border), (int32_t)row, border, 1},
-                            left_edge);
-        tb_bitmap_fill_rect(atlas, (tb_bitmap_rect){(int32_t)right, (int32_t)row, border, 1},
-                            right_edge);
+        tb_bitmap_fill_rect(
+            atlas, TB_LITERAL(tb_bitmap_rect){(int32_t)(x - border), (int32_t)row, border, 1},
+            left_edge);
+        tb_bitmap_fill_rect(
+            atlas, TB_LITERAL(tb_bitmap_rect){(int32_t)right, (int32_t)row, border, 1}, right_edge);
     }
     const size_t start = (size_t)(x - border) * 4u;
     const size_t bytes = (size_t)(rect.width + 2u * border) * 4u;
@@ -344,16 +349,16 @@ tb_sprite_result tb_sprite_atlas_pack(const tb_sprite_atlas_input *inputs, size_
             result = TB_SPRITE_TOO_LARGE;
             goto cleanup;
         }
-        pieces[i] = (tb_atlas_piece){
+        pieces[i] = TB_LITERAL(tb_atlas_piece){
             .index = i, .width = (uint32_t)width + gap, .height = (uint32_t)height + gap};
-        frames[i] = (tb_sprite_frame){.name = input->name,
-                                      .rect = crop,
-                                      .offset_x = crop.x,
-                                      .offset_y = crop.y,
-                                      .source_width = info.width,
-                                      .source_height = info.height,
-                                      .pivot_x = input->pivot_x,
-                                      .pivot_y = input->pivot_y};
+        frames[i] = TB_LITERAL(tb_sprite_frame){.name = input->name,
+                                                .rect = crop,
+                                                .offset_x = crop.x,
+                                                .offset_y = crop.y,
+                                                .source_width = info.width,
+                                                .source_height = info.height,
+                                                .pivot_x = input->pivot_x,
+                                                .pivot_y = input->pivot_y};
     }
     extent = tb_atlas_layout(pieces, count, frames, limit, config, gap, allocator);
     if (extent.right == 0 || (uint64_t)extent.right * extent.bottom > SIZE_MAX / 4u)

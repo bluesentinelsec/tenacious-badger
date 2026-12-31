@@ -189,7 +189,7 @@ void tb_render_graph_discard_pool(tb_render_graph *graph)
     for (uint32_t index = 0; index < TB_RG_TIMED_FRAMES; index++)
     {
         tb_rhi_buffer_destroy(graph->device, graph->timed[index].buffer);
-        graph->timed[index].buffer = (tb_rhi_buffer){0};
+        graph->timed[index].buffer = TB_LITERAL(tb_rhi_buffer){0};
         graph->timed[index].count = 0;
     }
 }
@@ -259,7 +259,7 @@ static uint32_t tb_rg_add_resource(tb_render_graph *graph, tb_rg_kind kind, cons
             graph->resources, graph->resource_capacity, sizeof(*graph->resources));
     }
     resource = &graph->resources[graph->resource_count];
-    *resource = (tb_rg_resource){
+    *resource = TB_LITERAL(tb_rg_resource){
         .kind = kind, .first = TB_RG_NONE, .last = TB_RG_NONE, .pooled = TB_RG_NONE};
     (void)tb_fmt_buffer(resource->name, sizeof(resource->name), "%s", name);
     graph->resource_count++;
@@ -371,10 +371,10 @@ static void tb_rg_add_use(tb_render_graph *graph, tb_rg_pass *pass, uint32_t res
                       "a pass uses one resource in two states");
     }
     (void)graph;
-    pass->uses[pass->use_count] = (tb_rg_use){.resource = resource,
-                                              .state = state,
-                                              .writes = tb_rg_state_writes(state),
-                                              .overwrites = overwrites};
+    pass->uses[pass->use_count] = TB_LITERAL(tb_rg_use){.resource = resource,
+                                                        .state = state,
+                                                        .writes = tb_rg_state_writes(state),
+                                                        .overwrites = overwrites};
     pass->use_count++;
 }
 
@@ -392,7 +392,7 @@ void tb_render_graph_add_pass(tb_render_graph *graph, const tb_render_graph_pass
                                                        sizeof(*graph->passes));
     }
     pass = &graph->passes[graph->pass_count];
-    *pass = (tb_rg_pass){.desc = *desc};
+    *pass = TB_LITERAL(tb_rg_pass){.desc = *desc};
     (void)tb_fmt_buffer(pass->name, sizeof(pass->name), "%s", desc->name);
     pass->desc.name = pass->name;
     for (uint32_t index = 0; index < desc->access_count; index++)
@@ -571,10 +571,10 @@ static void tb_rg_acquire(tb_render_graph *graph, tb_rg_resource *resource)
                                                            sizeof(*graph->pool));
         }
         pooled = &graph->pool[graph->pool_count];
-        *pooled = (tb_rg_pooled){.kind = resource->kind,
-                                 .texture_desc = resource->texture_desc,
-                                 .buffer_desc = resource->buffer_desc,
-                                 .state = TB_RHI_STATE_COMMON};
+        *pooled = TB_LITERAL(tb_rg_pooled){.kind = resource->kind,
+                                           .texture_desc = resource->texture_desc,
+                                           .buffer_desc = resource->buffer_desc,
+                                           .state = TB_RHI_STATE_COMMON};
         resource->pooled = graph->pool_count;
         graph->pool_count++;
         if (resource->kind == TB_RG_TEXTURE)
@@ -628,7 +628,7 @@ static tb_rhi_barrier tb_rg_barrier(const tb_rg_resource *resource, tb_rhi_state
 static void tb_rg_transition(tb_render_graph *graph, const tb_rg_pass *pass,
                              tb_rhi_command_list *list)
 {
-    tb_rhi_barrier barriers[TB_RG_PASS_ACCESSES] = {0};
+    tb_rhi_barrier barriers[TB_RG_PASS_ACCESSES] = TB_ZERO;
     size_t count = 0;
 
     for (uint32_t use = 0; use < pass->use_count; use++)
@@ -663,20 +663,20 @@ static void tb_rg_record(tb_render_graph *graph, const tb_rg_pass *pass, tb_rhi_
     for (uint32_t index = 0; index < desc->color_count; index++)
     {
         const tb_render_graph_color *const color = &desc->colors[index];
-        targets.colors[index] =
-            (tb_rhi_color_target){.texture = graph->resources[color->texture.id - 1].texture,
-                                  .mip = color->mip,
-                                  .layer = color->layer,
-                                  .load = color->load};
+        targets.colors[index] = TB_LITERAL(tb_rhi_color_target){
+            .texture = graph->resources[color->texture.id - 1].texture,
+            .mip = color->mip,
+            .layer = color->layer,
+            .load = color->load};
         memcpy(targets.colors[index].clear, color->clear, sizeof(color->clear));
     }
     if (desc->depth.texture.id != 0)
     {
-        targets.depth =
-            (tb_rhi_depth_target){.texture = graph->resources[desc->depth.texture.id - 1].texture,
-                                  .load = desc->depth.load,
-                                  .clear = desc->depth.clear,
-                                  .read_only = desc->depth.read_only};
+        targets.depth = TB_LITERAL(tb_rhi_depth_target){
+            .texture = graph->resources[desc->depth.texture.id - 1].texture,
+            .load = desc->depth.load,
+            .clear = desc->depth.clear,
+            .read_only = desc->depth.read_only};
     }
     if (raster)
     {
@@ -759,7 +759,7 @@ static tb_rg_timed *tb_rg_begin_timed(tb_render_graph *graph)
     if (timed->buffer.index == 0 && timed->buffer.generation == 0 &&
         tb_rhi_buffer_create(graph->device, &desc, &timed->buffer, NULL) != TB_RHI_OK)
     {
-        timed->buffer = (tb_rhi_buffer){0};
+        timed->buffer = TB_LITERAL(tb_rhi_buffer){0};
         return NULL; /* a frame that is not timed is still a frame */
     }
     return timed;
@@ -804,7 +804,7 @@ double tb_render_graph_gpu_seconds(const tb_render_graph *graph)
 tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submission)
 {
     tb_rhi_command_list *list = NULL;
-    tb_rhi_barrier finals[64] = {0};
+    tb_rhi_barrier finals[64] = TB_ZERO;
     size_t final_count = 0;
     tb_rg_timed *timed = NULL;
     tb_rhi_result result = TB_RHI_OK;

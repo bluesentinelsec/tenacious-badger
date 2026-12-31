@@ -137,13 +137,13 @@ enum
 
 static const tb_style_element tb_gui_table_elements[TB_GUI_TABLE_ELEMENTS] = {
     TB_GUI_FIELD_STYLE_ELEMENTS,
-    [TB_GUI_TABLE_HOT] = {"hot_color", TB_STYLE_COLOR},
-    [TB_GUI_TABLE_ACTIVE] = {"active_color", TB_STYLE_COLOR},
-    [TB_GUI_TABLE_HEADING] = {"heading_background", TB_STYLE_COLOR},
-    [TB_GUI_TABLE_HEADING_TEXT] = {"heading_text_color", TB_STYLE_COLOR},
-    [TB_GUI_TABLE_SEPARATOR] = {"separator_color", TB_STYLE_COLOR},
-    [TB_GUI_TABLE_ALTERNATE] = {"alternate_color", TB_STYLE_COLOR},
-    [TB_GUI_TABLE_INVALID] = {"invalid_color", TB_STYLE_COLOR},
+    TB_ENTRY(TB_GUI_TABLE_HOT, {"hot_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TABLE_ACTIVE, {"active_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TABLE_HEADING, {"heading_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TABLE_HEADING_TEXT, {"heading_text_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TABLE_SEPARATOR, {"separator_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TABLE_ALTERNATE, {"alternate_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TABLE_INVALID, {"invalid_color", TB_STYLE_COLOR}),
     TB_GUI_BAR_STYLE_ELEMENTS(TB_GUI_TABLE_INVALID + 1)};
 
 static const tb_widget_style_desc tb_gui_table_style = {.name = "Table",
@@ -356,20 +356,20 @@ static double tb_gui_table_content_height(tb_widget widget, const tb_gui_table *
 
 static tb_gui_bar tb_gui_table_bar(tb_widget widget, const tb_gui_table *table)
 {
-    return (tb_gui_bar){.track = table->track,
-                        .vertical = true,
-                        .offset = (float)table->offset,
-                        .view = table->view.height,
-                        .content = (float)tb_gui_table_content_height(widget, table)};
+    return TB_LITERAL(tb_gui_bar){.track = table->track,
+                                  .vertical = true,
+                                  .offset = (float)table->offset,
+                                  .view = table->view.height,
+                                  .content = (float)tb_gui_table_content_height(widget, table)};
 }
 
 static tb_gui_bar tb_gui_table_bar_x(const tb_gui_table *table)
 {
-    return (tb_gui_bar){.track = table->track_x,
-                        .vertical = false,
-                        .offset = table->offset_x,
-                        .view = table->view.width,
-                        .content = tb_gui_table_columns_width(table)};
+    return TB_LITERAL(tb_gui_bar){.track = table->track_x,
+                                  .vertical = false,
+                                  .offset = table->offset_x,
+                                  .view = table->view.width,
+                                  .content = tb_gui_table_columns_width(table)};
 }
 
 static void tb_gui_table_scroll(tb_widget widget, tb_gui_table *table, double offset)
@@ -392,7 +392,8 @@ static tb_canvas_rect tb_gui_table_row_rect(tb_widget widget, const tb_gui_table
     const float height = tb_gui_table_row_height(widget);
     const double top = (double)place * (double)height - table->offset;
 
-    return (tb_canvas_rect){table->view.x, table->view.y + (float)top, table->view.width, height};
+    return TB_LITERAL(tb_canvas_rect){table->view.x, table->view.y + (float)top, table->view.width,
+                                      height};
 }
 
 static size_t tb_gui_table_place_at(tb_widget widget, const tb_gui_table *table, tb_vec2 point)
@@ -440,8 +441,8 @@ static tb_canvas_rect tb_gui_table_cell_rect(tb_widget widget, const tb_gui_tabl
 {
     const tb_canvas_rect row = tb_gui_table_row_rect(widget, table, place);
 
-    return (tb_canvas_rect){tb_gui_table_column_left(table, column), row.y,
-                            table->columns[column].width, row.height};
+    return TB_LITERAL(tb_canvas_rect){tb_gui_table_column_left(table, column), row.y,
+                                      table->columns[column].width, row.height};
 }
 
 /* Where a cell's text is: its cell less the style's padding at its sides. */
@@ -449,9 +450,9 @@ static tb_canvas_rect tb_gui_table_text_rect(tb_widget widget, tb_canvas_rect ce
 {
     const tb_style *const style = tb_style_in(widget, 0);
 
-    return (tb_canvas_rect){cell.x + style->padding.left, cell.y,
-                            fmaxf(cell.width - style->padding.left - style->padding.right, 0.0f),
-                            cell.height};
+    return TB_LITERAL(tb_canvas_rect){
+        cell.x + style->padding.left, cell.y,
+        fmaxf(cell.width - style->padding.left - style->padding.right, 0.0f), cell.height};
 }
 
 /* The cell being edited; empty when its row is not shown. */
@@ -461,7 +462,7 @@ static tb_canvas_rect tb_gui_table_edit_cell(tb_widget widget, tb_gui_table *tab
 
     if (!table->editing || place == SIZE_MAX || table->edit_column >= table->column_count)
     {
-        return (tb_canvas_rect){0};
+        return TB_LITERAL(tb_canvas_rect){0};
     }
     return tb_gui_table_cell_rect(widget, table, place, table->edit_column);
 }
@@ -499,7 +500,8 @@ static size_t tb_gui_table_edge_at(const tb_gui_table *table, tb_vec2 point)
 size_t tb_table_view_add_column(tb_widget table, const tb_table_view_column_desc *desc)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
-    const tb_table_view_column_desc chosen = desc != NULL ? *desc : (tb_table_view_column_desc){0};
+    const tb_table_view_column_desc chosen =
+        desc != NULL ? *desc : TB_LITERAL(tb_table_view_column_desc){0};
 
     if (data == NULL || !(chosen.width >= 0.0f) || !(chosen.minwidth >= 0.0f))
     {
@@ -512,7 +514,7 @@ size_t tb_table_view_add_column(tb_widget table, const tb_table_view_column_desc
             data->blocks, data->columns, data->column_capacity, sizeof(*data->columns));
     }
     tb_gui_table_column *const column = &data->columns[data->column_count];
-    *column = (tb_gui_table_column){
+    *column = TB_LITERAL(tb_gui_table_column){
         .minwidth = chosen.minwidth > 0.0f ? chosen.minwidth : TB_GUI_TABLE_COLUMN_MINIMUM,
         .align = (int32_t)chosen.align,
         .editable = chosen.editable,
@@ -560,7 +562,7 @@ bool tb_table_view_set_column_width(tb_widget table, size_t column, float width)
 static void tb_gui_table_take_source(tb_widget widget, tb_gui_table *table,
                                      const tb_table_view_source *source)
 {
-    table->source = source != NULL ? *source : (tb_table_view_source){0};
+    table->source = source != NULL ? *source : TB_LITERAL(tb_table_view_source){0};
     table->editing = false;
     table->sort_column = SIZE_MAX;
     table->descending = false;
@@ -966,7 +968,7 @@ bool tb_table_view_edit(tb_widget table, size_t row, size_t column)
     tb_gui_table_see_column(data, column);
     tb_gui_field_set_text(&data->edit, tb_gui_table_cell(data, row, column, buffer));
     tb_ui_editor_select_all(&data->edit.editor);
-    data->edit.scroll = (tb_vec2){0};
+    data->edit.scroll = TB_LITERAL(tb_vec2){0};
     data->edit.blink = table.gui->time;
     data->editing = true;
     data->edit_refused = false;
@@ -1043,14 +1045,14 @@ bool tb_table_view_last_edit(tb_widget table, tb_table_view_edit_result *result)
     TB_ASSERT(result != NULL);
     if (data == NULL || !data->edited)
     {
-        *result = (tb_table_view_edit_result){.reason = ""};
+        *result = TB_LITERAL(tb_table_view_edit_result){.reason = ""};
         return false;
     }
-    *result =
-        (tb_table_view_edit_result){.row = data->last_row,
-                                    .column = data->last_column,
-                                    .refused = data->last_refused,
-                                    .reason = data->reason.bytes != NULL ? data->reason.bytes : ""};
+    *result = TB_LITERAL(tb_table_view_edit_result){
+        .row = data->last_row,
+        .column = data->last_column,
+        .refused = data->last_refused,
+        .reason = data->reason.bytes != NULL ? data->reason.bytes : ""};
     return true;
 }
 
@@ -1109,7 +1111,8 @@ static tb_vec2 tb_gui_table_measure(tb_widget widget, const void *data)
         table->width > 0.0f ? table->width : (columns > 0.0f ? columns : TB_GUI_TABLE_COLUMN_WIDTH);
     const float headings = table->no_headings ? 0.0f : row;
     const float bar = table->row_count > shown ? tb_gui_bar_width(widget) : 0.0f;
-    return (tb_vec2){width + bar + 2.0f * border, headings + (float)shown * row + 2.0f * border};
+    return TB_LITERAL(tb_vec2){width + bar + 2.0f * border,
+                               headings + (float)shown * row + 2.0f * border};
 }
 
 static void tb_gui_table_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
@@ -1123,8 +1126,8 @@ static void tb_gui_table_arrange(tb_widget widget, void *data, tb_canvas_rect re
 
     tb_gui_table_rows(table);
     const double content = tb_gui_table_content_height(widget, table);
-    table->view = (tb_canvas_rect){inner.x, inner.y + headings, inner.width,
-                                   fmaxf(inner.height - headings, 0.0f)};
+    table->view = TB_LITERAL(tb_canvas_rect){inner.x, inner.y + headings, inner.width,
+                                             fmaxf(inner.height - headings, 0.0f)};
     table->bar = content > (double)table->view.height;
     if (table->bar)
     {
@@ -1141,11 +1144,11 @@ static void tb_gui_table_arrange(tb_widget widget, void *data, tb_canvas_rect re
             table->view.width = fmaxf(inner.width - bar_width, 0.0f);
         }
     }
-    table->headings = (tb_canvas_rect){inner.x, inner.y, table->view.width, headings};
-    table->track = (tb_canvas_rect){table->view.x + table->view.width, table->view.y, bar_width,
-                                    table->view.height};
-    table->track_x = (tb_canvas_rect){table->view.x, table->view.y + table->view.height,
-                                      table->view.width, bar_width};
+    table->headings = TB_LITERAL(tb_canvas_rect){inner.x, inner.y, table->view.width, headings};
+    table->track = TB_LITERAL(tb_canvas_rect){table->view.x + table->view.width, table->view.y,
+                                              bar_width, table->view.height};
+    table->track_x = TB_LITERAL(tb_canvas_rect){table->view.x, table->view.y + table->view.height,
+                                                table->view.width, bar_width};
     tb_gui_table_scroll(widget, table, table->offset);
     tb_gui_table_scroll_x(table, table->offset_x);
 }
@@ -1174,10 +1177,10 @@ static void tb_gui_table_draw_mark(tb_gui_paint *paint, tb_canvas_rect cell, boo
     const float tip = descending ? middle.y + size * 0.5f : middle.y - size * 0.5f;
     const float base = descending ? middle.y - size * 0.5f : middle.y + size * 0.5f;
 
-    tb_gui_paint_line(paint, (tb_vec2){middle.x - size, base}, (tb_vec2){middle.x, tip}, thickness,
-                      color);
-    tb_gui_paint_line(paint, (tb_vec2){middle.x, tip}, (tb_vec2){middle.x + size, base}, thickness,
-                      color);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle.x - size, base},
+                      TB_LITERAL(tb_vec2){middle.x, tip}, thickness, color);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle.x, tip},
+                      TB_LITERAL(tb_vec2){middle.x + size, base}, thickness, color);
 }
 
 static void tb_gui_table_draw_headings(const tb_gui_table *table, tb_gui_paint *paint,
@@ -1210,9 +1213,9 @@ static void tb_gui_table_draw_headings(const tb_gui_table *table, tb_gui_paint *
             tb_gui_table_draw_mark(&cut, cell, table->descending, color,
                                    fmaxf(style->border_width, 1.0f));
         }
-        tb_gui_paint_line(&headings, (tb_vec2){cell.x + cell.width, cell.y},
-                          (tb_vec2){cell.x + cell.width, cell.y + cell.height}, style->border_width,
-                          tb_style_color(style, TB_GUI_TABLE_SEPARATOR));
+        tb_gui_paint_line(&headings, TB_LITERAL(tb_vec2){cell.x + cell.width, cell.y},
+                          TB_LITERAL(tb_vec2){cell.x + cell.width, cell.y + cell.height},
+                          style->border_width, tb_style_color(style, TB_GUI_TABLE_SEPARATOR));
     }
 }
 
@@ -1871,7 +1874,7 @@ const tb_widget_class *tb_table_view_class(void)
 
 tb_widget tb_table_view(tb_widget parent, const tb_table_view_desc *desc)
 {
-    const tb_table_view_desc chosen = desc != NULL ? *desc : (tb_table_view_desc){0};
+    const tb_table_view_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_table_view_desc) TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_table_kind);
     const tb_gui_value values[] = {tb_gui_enum((int32_t)chosen.selectmode),
                                    tb_gui_int(chosen.height),

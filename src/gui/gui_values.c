@@ -177,7 +177,8 @@ bool tb_gui_read_number(tb_text text, double *value)
 
 tb_ui_font_measures tb_gui_values_measures(tb_widget widget)
 {
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO);
+    const tb_gui_resolved_font resolved =
+        tb_gui_widget_font(widget, TB_LITERAL(tb_font_spec) TB_ZERO);
     tb_ui_font_measures measures = {0};
 
     if (resolved.font == NULL)
@@ -198,7 +199,8 @@ float tb_gui_values_char_width(tb_widget widget, int32_t characters)
 
     if (!(width > 0.0f))
     {
-        width = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO).size * TB_GUI_FALLBACK_CHAR;
+        width = tb_gui_widget_font(widget, TB_LITERAL(tb_font_spec) TB_ZERO).size *
+                TB_GUI_FALLBACK_CHAR;
     }
     return width * (float)characters;
 }
@@ -208,8 +210,8 @@ tb_gui_edges tb_gui_values_insets(tb_widget widget)
     const tb_style *const style = tb_style_in(widget, 0);
     const float border = style->border_width;
 
-    return (tb_gui_edges){style->padding.left + border, style->padding.top + border,
-                          style->padding.right + border, style->padding.bottom + border};
+    return TB_LITERAL(tb_gui_edges){style->padding.left + border, style->padding.top + border,
+                                    style->padding.right + border, style->padding.bottom + border};
 }
 
 float tb_gui_values_line_top(tb_widget widget, tb_canvas_rect rect)
@@ -224,17 +226,18 @@ void tb_gui_values_paint_line(tb_gui_paint *paint, tb_text text, float x, tb_can
                               tb_canvas_rect clip, tb_vec4 color)
 {
     tb_gui *const gui = paint->gui;
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(paint->widget, (tb_font_spec)TB_ZERO);
+    const tb_gui_resolved_font resolved =
+        tb_gui_widget_font(paint->widget, TB_LITERAL(tb_font_spec) TB_ZERO);
     const tb_ui_text_run run = {.font = resolved.font, .size = resolved.size};
 
     if (resolved.font == NULL || text.length == 0)
     {
         return;
     }
-    tb_ui_paint_text_sized(&gui->paint, paint->layer, tb_ui_rect_intersect(paint->clip, clip), &run,
-                           text, (tb_vec2){x, tb_gui_values_line_top(paint->widget, rect)},
-                           tb_gui_measure_run(gui, &run, text), color,
-                           (tb_ui_id)paint->widget.index + 1u);
+    tb_ui_paint_text_sized(
+        &gui->paint, paint->layer, tb_ui_rect_intersect(paint->clip, clip), &run, text,
+        TB_LITERAL(tb_vec2){x, tb_gui_values_line_top(paint->widget, rect)},
+        tb_gui_measure_run(gui, &run, text), color, (tb_ui_id)paint->widget.index + 1u);
 }
 
 bool tb_gui_values_plain(const tb_gui_event *event)

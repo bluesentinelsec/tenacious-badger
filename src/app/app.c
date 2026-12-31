@@ -127,8 +127,8 @@ static void tb_app_choose_clock(tb_app *app)
         app->clock = *clock;
         return;
     }
-    app->clock =
-        (tb_game_clock){.now = tb_app_platform_now, .wait_until = tb_app_platform_wait_until};
+    app->clock = TB_LITERAL(tb_game_clock){.now = tb_app_platform_now,
+                                           .wait_until = tb_app_platform_wait_until};
     app->platform_clock = true;
 }
 
@@ -148,7 +148,7 @@ static void tb_app_tell(tb_app *app, tb_app_result result, int status, const cha
 {
     const tb_app_callbacks *const callbacks = &app->desc->callbacks;
 
-    app->report = (tb_app_report){.result = result, .status = status};
+    app->report = TB_LITERAL(tb_app_report){.result = result, .status = status};
     if (why != NULL && why[0] != '\0')
     {
         (void)tb_fmt_buffer(app->report.message, sizeof(app->report.message), "%s: %s", what, why);
@@ -263,7 +263,7 @@ void tb_app_post(tb_app *app, tb_app_post_function *function, void *user)
             capacity * sizeof(*app->posted), TB_ALIGN_OF(tb_app_posted));
         app->posted_capacity = capacity;
     }
-    app->posted[app->posted_count] = (tb_app_posted){.function = function, .user = user};
+    app->posted[app->posted_count] = TB_LITERAL(tb_app_posted){.function = function, .user = user};
     app->posted_count++;
     tb_mutex_unlock(&app->lock);
     tb_app_wake(app);
@@ -446,7 +446,7 @@ void tb_app_begin_ticks(tb_app *app)
     {
         app->tick_period = 1;
     }
-    app->time = (tb_game_time){.tick_seconds = seconds, .focused = true, .visible = true};
+    app->time = TB_LITERAL(tb_game_time){.tick_seconds = seconds, .focused = true, .visible = true};
     app->last_tick = now;
     app->next_tick = now + app->tick_period;
 }
@@ -503,9 +503,9 @@ tb_app_attached tb_app_attach(tb_app *app, const tb_app_attachment *attachment)
     }
     app->rider_serial++;
     app->riders[app->rider_count] =
-        (tb_app_rider){.attachment = *attachment, .id = app->rider_serial};
+        TB_LITERAL(tb_app_rider){.attachment = *attachment, .id = app->rider_serial};
     app->rider_count++;
-    return (tb_app_attached){.id = app->rider_serial};
+    return TB_LITERAL(tb_app_attached){.id = app->rider_serial};
 }
 
 /* Close the places of what was detached, keeping the others' order. */
@@ -537,7 +537,7 @@ bool tb_app_detach(tb_app *app, tb_app_attached attached)
         if (app->riders[index].id == attached.id)
         {
             /* Its place is kept while the runner is calling the others. */
-            app->riders[index] = (tb_app_rider){0};
+            app->riders[index] = TB_LITERAL(tb_app_rider) TB_ZERO;
             app->riders_detached = true;
             if (app->riding == 0)
             {
@@ -623,7 +623,7 @@ static void tb_app_ride_stop(tb_app *app)
     for (size_t index = count; index > 0; index--)
     {
         const tb_app_attachment attachment = app->riders[index - 1].attachment;
-        app->riders[index - 1] = (tb_app_rider){0};
+        app->riders[index - 1] = TB_LITERAL(tb_app_rider) TB_ZERO;
         if (attachment.stop != NULL)
         {
             attachment.stop(app, attachment.user);
@@ -739,7 +739,7 @@ tb_app_result tb_app_open(const tb_app_desc *desc, tb_app **app, tb_app_report *
     }
     if (report != NULL)
     {
-        *report = (tb_app_report)TB_ZERO;
+        *report = TB_LITERAL(tb_app_report) TB_ZERO;
     }
     *app = made;
     return TB_APP_OK;
@@ -782,7 +782,7 @@ int tb_app_close(tb_app *app, tb_app_report *report)
 
     if (report != NULL)
     {
-        *report = (tb_app_report)TB_ZERO;
+        *report = TB_LITERAL(tb_app_report) TB_ZERO;
     }
     if (app == NULL)
     {

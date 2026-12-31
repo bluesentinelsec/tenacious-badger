@@ -21,17 +21,18 @@ soft_target tb_soft_target_of(const soft_texture *texture, uint32_t mip, uint32_
     const tb_soft_level *const level =
         &texture->levels[(size_t)layer * texture->view.level_count + mip];
 
-    return (soft_target){.texels = texture->texels + (level->texels - texture->texels),
-                         .pitch = level->pitch,
-                         .format = texture->desc.format,
-                         .bytes = tb_rhi_format_size(texture->desc.format)};
+    return TB_LITERAL(soft_target){.texels = texture->texels + (level->texels - texture->texels),
+                                   .pitch = level->pitch,
+                                   .format = texture->desc.format,
+                                   .bytes = tb_rhi_format_size(texture->desc.format)};
 }
 
 static void begin_pass(soft_device *device, const tb_rhi_pass_ref *ref)
 {
     soft_pass *const pass = &device->pass;
 
-    *pass = (soft_pass){.ref = *ref, .width = (int32_t)ref->width, .height = (int32_t)ref->height};
+    *pass = TB_LITERAL(soft_pass){
+        .ref = *ref, .width = (int32_t)ref->width, .height = (int32_t)ref->height};
     for (uint32_t index = 0; index < ref->color_count; index++)
     {
         if (ref->color_textures[index].object != NULL)
@@ -47,8 +48,9 @@ static void begin_pass(soft_device *device, const tb_rhi_pass_ref *ref)
     }
     pass->tiles_across = (ref->width + TB_SOFT_TILE - 1u) / TB_SOFT_TILE;
     pass->tiles_down = (ref->height + TB_SOFT_TILE - 1u) / TB_SOFT_TILE;
-    pass->viewport = (soft_viewport){0.0f, 0.0f, (float)ref->width, (float)ref->height, 0.0f, 1.0f};
-    pass->scissor = (soft_bounds){0, 0, pass->width - 1, pass->height - 1};
+    pass->viewport =
+        TB_LITERAL(soft_viewport){0.0f, 0.0f, (float)ref->width, (float)ref->height, 0.0f, 1.0f};
+    pass->scissor = TB_LITERAL(soft_bounds){0, 0, pass->width - 1, pass->height - 1};
 }
 
 static int32_t clamp_to(int64_t value, int32_t low, int32_t high)
@@ -79,9 +81,10 @@ static soft_bytes bytes_of(const soft_range *range)
 {
     if (range->buffer == NULL || range->offset >= range->buffer->size)
     {
-        return (soft_bytes){NULL, 0};
+        return TB_LITERAL(soft_bytes){NULL, 0};
     }
-    return (soft_bytes){range->buffer->bytes + range->offset, range->buffer->size - range->offset};
+    return TB_LITERAL(soft_bytes){range->buffer->bytes + range->offset,
+                                  range->buffer->size - range->offset};
 }
 
 /* What a shader reads: its constants, and what the heaps have where those say. */
@@ -214,7 +217,7 @@ static void add_chunk(soft_device *device, const soft_draw *draw, uint64_t first
             (soft_chunk *)tb_realloc_array(device->chunks, capacity, sizeof(*device->chunks));
         for (size_t index = device->chunk_capacity; index < capacity; index++)
         {
-            device->chunks[index] = (soft_chunk){0};
+            device->chunks[index] = TB_LITERAL(soft_chunk){0};
         }
         device->chunk_capacity = capacity;
     }

@@ -37,7 +37,7 @@ tb_rhi_result tb_rhi_shader_create_compiled(tb_rhi_device *device,
                                             tb_rhi_error *error)
 {
     TB_ASSERT(device != NULL && request != NULL && shader != NULL);
-    *shader = (tb_rhi_shader){0};
+    *shader = TB_LITERAL(tb_rhi_shader){0};
     tb_rhi_shader_desc desc = {
         .code = code, .size = size, .entry = request->entry_point, .name = request->source.path};
     if (request->stage == TB_SHADER_STAGE_VERTEX)
@@ -64,8 +64,8 @@ tb_rhi_result tb_rhi_shader_create_compiled(tb_rhi_device *device,
     const tb_shader_target targets[] = {TB_SHADER_TARGET_DXIL,  TB_SHADER_TARGET_DXBC,
                                         TB_SHADER_TARGET_MSL,   TB_SHADER_TARGET_GLSL,
                                         TB_SHADER_TARGET_SPIRV, TB_SHADER_TARGET_C};
-    tb_shader_key keys[sizeof(targets) / sizeof(targets[0])] = {0};
-    tb_shader_key by_target[TB_SHADER_TARGET_C + 1] = {0};
+    tb_shader_key keys[sizeof(targets) / sizeof(targets[0])] = TB_ZERO;
+    tb_shader_key by_target[TB_SHADER_TARGET_C + 1] = TB_ZERO;
     if (tb_shader_keys_for_targets(request, targets, sizeof(targets) / sizeof(targets[0]), keys) !=
         TB_SHADER_OK)
     {
@@ -107,7 +107,7 @@ tb_rhi_result tb_rhi_pipeline_create_from_library(tb_rhi_device *source, tb_rhi_
                                                   tb_rhi_pipeline *made, tb_rhi_error *error)
 {
     TB_ASSERT(source != NULL && destination != NULL && library != NULL && made != NULL);
-    *made = (tb_rhi_pipeline){0};
+    *made = TB_LITERAL(tb_rhi_pipeline){0};
     const tb_rhi_backend backend = destination->info.backend;
     const tb_shader_target target = tb_rhi_backend_shader_target(backend);
     if (target == TB_SHADER_TARGET_NONE)
@@ -121,7 +121,7 @@ tb_rhi_result tb_rhi_pipeline_create_from_library(tb_rhi_device *source, tb_rhi_
     const tb_rhi_shader_data *const stages[] = {data->first, data->pixel};
     const size_t count = data->pixel == NULL ? 1u : 2u;
     tb_rhi_shader_desc desc[2] = TB_ZERO;
-    tb_rhi_shader shaders[2] = {0};
+    tb_rhi_shader shaders[2] = TB_ZERO;
     tb_rhi_result result = TB_RHI_OK;
     for (size_t i = 0; i < count; i++)
     {

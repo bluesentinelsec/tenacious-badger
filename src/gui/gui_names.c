@@ -125,8 +125,8 @@ static bool tb_gui_named_add(tb_gui *gui, const char *name, const tb_gui_value *
         gui->names = (tb_gui_named *)tb_blocks_realloc_array(
             &gui->blocks, gui->names, gui->name_capacity, sizeof(*gui->names));
     }
-    gui->names[gui->name_count] =
-        (tb_gui_named){.name = tb_blocks_copy_string(&gui->blocks, name), .value = *value};
+    gui->names[gui->name_count] = TB_LITERAL(tb_gui_named){
+        .name = tb_blocks_copy_string(&gui->blocks, name), .value = *value};
     gui->name_count++;
     return true;
 }

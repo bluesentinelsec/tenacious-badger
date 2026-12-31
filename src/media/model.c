@@ -148,8 +148,8 @@ static tb_model_result tb_model_open(const tb_gltf *gltf, const char *path, tb_s
                    ? TB_MODEL_NOT_FOUND
                    : TB_MODEL_INPUT_FAILED;
     }
-    const tb_fs_result opened = tb_stream_open_file((tb_path_view){path, length}, TB_FILE_READ,
-                                                    &gltf->scratch->allocator, stream);
+    const tb_fs_result opened = tb_stream_open_file(
+        TB_LITERAL(tb_path_view){path, length}, TB_FILE_READ, &gltf->scratch->allocator, stream);
     if (opened == TB_FS_OK)
     {
         return TB_MODEL_OK;
@@ -245,7 +245,7 @@ static tb_model_result tb_model_make(const uint8_t *bytes, size_t length, bool l
     tb_model_result result = TB_MODEL_OK;
 
     *model = NULL;
-    *gltf.error = (tb_model_error){.result = TB_MODEL_OK};
+    *gltf.error = TB_LITERAL(tb_model_error){.result = TB_MODEL_OK};
     if (gltf.max_bytes >= SIZE_MAX / 2u || gltf.values_left >= SIZE_MAX / sizeof(tb_mat4))
     {
         return tb_gltf_fail(&gltf, TB_MODEL_INVALID, NULL, 0, "limits over what memory can hold");

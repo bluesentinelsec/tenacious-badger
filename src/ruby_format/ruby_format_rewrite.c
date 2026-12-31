@@ -2327,21 +2327,21 @@ static void tb_rf_rewrite_unless(tb_rf_rewriter *rewriter)
 typedef void tb_rf_rewrite_function(tb_rf_rewriter *rewriter);
 
 static tb_rf_rewrite_function *const tb_rf_rewrites[TB_RF_REWRITE_COUNT] = {
-    [TB_RF_REWRITE_STRINGS] = tb_rf_rewrite_strings,
-    [TB_RF_REWRITE_WORDS] = tb_rf_rewrite_words,
-    [TB_RF_REWRITE_NUMBERS] = tb_rf_rewrite_numbers,
-    [TB_RF_REWRITE_HASH_LABELS] = tb_rf_rewrite_hash_labels,
-    [TB_RF_REWRITE_TRAILING_COMMAS] = tb_rf_rewrite_trailing_commas,
-    [TB_RF_REWRITE_ENDLESS_DEFS] = tb_rf_rewrite_endless_defs,
-    [TB_RF_REWRITE_CALLS] = tb_rf_rewrite_calls,
-    [TB_RF_REWRITE_RESCUE] = tb_rf_rewrite_rescue,
-    [TB_RF_REWRITE_OPERATOR_ASSIGN] = tb_rf_rewrite_operator_assign,
-    [TB_RF_REWRITE_NOT] = tb_rf_rewrite_not,
-    [TB_RF_REWRITE_AND_OR] = tb_rf_rewrite_and_or,
-    [TB_RF_REWRITE_TERNARY] = tb_rf_rewrite_ternaries,
-    [TB_RF_REWRITE_MODIFIERS] = tb_rf_rewrite_modifiers,
-    [TB_RF_REWRITE_CONDITION_PARENTHESES] = tb_rf_rewrite_condition_parentheses,
-    [TB_RF_REWRITE_UNLESS] = tb_rf_rewrite_unless,
+    TB_ENTRY(TB_RF_REWRITE_STRINGS, tb_rf_rewrite_strings),
+    TB_ENTRY(TB_RF_REWRITE_WORDS, tb_rf_rewrite_words),
+    TB_ENTRY(TB_RF_REWRITE_NUMBERS, tb_rf_rewrite_numbers),
+    TB_ENTRY(TB_RF_REWRITE_HASH_LABELS, tb_rf_rewrite_hash_labels),
+    TB_ENTRY(TB_RF_REWRITE_TRAILING_COMMAS, tb_rf_rewrite_trailing_commas),
+    TB_ENTRY(TB_RF_REWRITE_ENDLESS_DEFS, tb_rf_rewrite_endless_defs),
+    TB_ENTRY(TB_RF_REWRITE_CALLS, tb_rf_rewrite_calls),
+    TB_ENTRY(TB_RF_REWRITE_RESCUE, tb_rf_rewrite_rescue),
+    TB_ENTRY(TB_RF_REWRITE_OPERATOR_ASSIGN, tb_rf_rewrite_operator_assign),
+    TB_ENTRY(TB_RF_REWRITE_NOT, tb_rf_rewrite_not),
+    TB_ENTRY(TB_RF_REWRITE_AND_OR, tb_rf_rewrite_and_or),
+    TB_ENTRY(TB_RF_REWRITE_TERNARY, tb_rf_rewrite_ternaries),
+    TB_ENTRY(TB_RF_REWRITE_MODIFIERS, tb_rf_rewrite_modifiers),
+    TB_ENTRY(TB_RF_REWRITE_CONDITION_PARENTHESES, tb_rf_rewrite_condition_parentheses),
+    TB_ENTRY(TB_RF_REWRITE_UNLESS, tb_rf_rewrite_unless),
 };
 
 void tb_rf_find_edits(const tb_rf_source *source, tb_rf_rewrite rewrite, tb_array *edits)

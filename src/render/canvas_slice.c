@@ -84,7 +84,7 @@ size_t tb_canvas_nine_slice_layout(const tb_canvas_nine_slice *slice, uint32_t i
     source = slice->source;
     if (source.width == 0 || source.height == 0)
     {
-        source = (tb_rhi_rect){0, 0, image_width, image_height};
+        source = TB_LITERAL(tb_rhi_rect){0, 0, image_width, image_height};
     }
     const float texel = tb_canvas_slice_texel(slice, pixels_per_unit);
     const tb_canvas_slice_axis across =

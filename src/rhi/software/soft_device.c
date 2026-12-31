@@ -148,10 +148,10 @@ static tb_rhi_result buffer_create(void *state, const tb_rhi_buffer_desc *desc,
     }
     memset(bytes, 0, (size_t)desc->size);
     soft_buffer *const buffer = TB_NEW(soft_buffer);
-    *buffer = (soft_buffer){.bytes = bytes, .size = desc->size, .index = indices.read};
+    *buffer = TB_LITERAL(soft_buffer){.bytes = bytes, .size = desc->size, .index = indices.read};
     if (buffer->index != TB_RHI_NO_INDEX)
     {
-        device->resources[buffer->index] = (tb_soft_resource){
+        device->resources[buffer->index] = TB_LITERAL(tb_soft_resource){
             .bytes = bytes, .size = desc->size > UINT32_MAX ? UINT32_MAX : (uint32_t)desc->size};
     }
     *object = buffer;
@@ -165,7 +165,7 @@ static void buffer_destroy(void *state, void *object)
 
     if (buffer->index != TB_RHI_NO_INDEX)
     {
-        device->resources[buffer->index] = (tb_soft_resource){0};
+        device->resources[buffer->index] = TB_LITERAL(tb_soft_resource){0};
     }
     tb_aligned_free(buffer->bytes);
     tb_free(buffer);
@@ -243,10 +243,10 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
     texture->index = indices.read;
     texture->levels =
         (tb_soft_level *)tb_calloc((size_t)desc->layers * desc->mips, sizeof(*texture->levels));
-    texture->view = (tb_soft_texture){.format = desc->format,
-                                      .level_count = desc->mips,
-                                      .layer_count = desc->layers,
-                                      .levels = texture->levels};
+    texture->view = TB_LITERAL(tb_soft_texture){.format = desc->format,
+                                                .level_count = desc->mips,
+                                                .layer_count = desc->layers,
+                                                .levels = texture->levels};
     size_t offset = 0;
     for (uint32_t layer = 0; layer < desc->layers; layer++)
     {
@@ -254,16 +254,16 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
         {
             const uint32_t width = level_size(desc->width, level);
             texture->levels[(size_t)layer * desc->mips + level] =
-                (tb_soft_level){.texels = texels + offset,
-                                .width = width,
-                                .height = level_size(desc->height, level),
-                                .pitch = pitch_of(desc, width)};
+                TB_LITERAL(tb_soft_level){.texels = texels + offset,
+                                          .width = width,
+                                          .height = level_size(desc->height, level),
+                                          .pitch = pitch_of(desc, width)};
             offset += bytes_of_level(desc, level);
         }
     }
     if (texture->index != TB_RHI_NO_INDEX)
     {
-        device->resources[texture->index] = (tb_soft_resource){.texture = &texture->view};
+        device->resources[texture->index] = TB_LITERAL(tb_soft_resource){.texture = &texture->view};
     }
     *object = texture;
     return TB_RHI_OK;
@@ -276,7 +276,7 @@ static void texture_destroy(void *state, void *object)
 
     if (texture->index != TB_RHI_NO_INDEX)
     {
-        device->resources[texture->index] = (tb_soft_resource){0};
+        device->resources[texture->index] = TB_LITERAL(tb_soft_resource){0};
     }
     tb_aligned_free(texture->texels);
     tb_free(texture->levels);
@@ -295,7 +295,7 @@ static tb_rhi_result sampler_create(void *state, const tb_rhi_sampler_desc *desc
     sampler->index = indices.read;
     if (sampler->index != TB_RHI_NO_INDEX)
     {
-        device->samplers[sampler->index] = (tb_soft_resource){.sampler = &sampler->desc};
+        device->samplers[sampler->index] = TB_LITERAL(tb_soft_resource){.sampler = &sampler->desc};
     }
     *object = sampler;
     return TB_RHI_OK;
@@ -308,7 +308,7 @@ static void sampler_destroy(void *state, void *object)
 
     if (sampler->index != TB_RHI_NO_INDEX)
     {
-        device->samplers[sampler->index] = (tb_soft_resource){0};
+        device->samplers[sampler->index] = TB_LITERAL(tb_soft_resource){0};
     }
     tb_free(sampler);
 }

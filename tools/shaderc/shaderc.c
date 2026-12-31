@@ -87,12 +87,12 @@ typedef struct shaderc_work
 
 static void shaderc_compile_range(void *argument, size_t first, size_t count)
 {
-    shaderc_work *const work = argument;
+    shaderc_work *const work = (shaderc_work *)argument;
     for (size_t index = first; index < first + count; index++)
     {
         shaderc_shader *const shader = &work->shaders[index];
         const tb_shader_manifest_entry *const entry = shader->entry;
-        tb_shader_compile_request request = {0};
+        tb_shader_compile_request request = TB_ZERO;
         request.source.path = entry->path;
         request.source.defines = entry->defines;
         request.source.define_count = entry->define_count;
@@ -133,6 +133,7 @@ static bool shaderc_report(const shaderc_shader *shader, const char *manifest)
 
 static bool shaderc_write_library(const shaderc_work *work, size_t count, const char *compiler)
 {
+    tb_path_view target = TB_ZERO;
     tb_shader_library_writer *const writer = tb_shader_library_writer_create();
     tb_arena *const arena = tb_arena_create(0);
     char *path = NULL;
@@ -163,7 +164,7 @@ static bool shaderc_write_library(const shaderc_work *work, size_t count, const 
                                  work->backend->name);
         goto cleanup;
     }
-    const tb_path_view target = {path, tb_str_length(path)};
+    target = TB_LITERAL(tb_path_view){path, tb_str_length(path)};
     if (tb_fs_replace_file(target, bytes, size) != TB_FS_OK)
     {
         (void)tb_fmt_print_error("badger-shaderc: error: cannot write %s\n", path);
@@ -210,7 +211,7 @@ static bool shaderc_write_source(const char *directory, const char *file, tb_tex
 static void shaderc_append_name(tb_text_builder *text, const tb_shader_manifest_entry *entry)
 {
     const tb_path_view path = {entry->path, tb_str_length(entry->path)};
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
 
     if (tb_path_parse(TB_PATH_POSIX, path, &parts) == TB_PATH_OK)
     {
@@ -249,7 +250,7 @@ static bool shaderc_write_sources(const shaderc_work *work, size_t count)
     for (size_t index = 0; index < count && written; index++)
     {
         const shaderc_shader *const shader = &work->shaders[index];
-        const tb_text code = {shader->compiled.code_size, shader->compiled.code};
+        const tb_text code = {shader->compiled.code_size, (const char *)shader->compiled.code};
         tb_text_builder name = {0};
         tb_text_builder file = {0};
         tb_text_builder text = {0};
@@ -353,8 +354,8 @@ static bool shaderc_build(const shaderc_backend *backend, const tb_shader_manife
     work.dxc = dxc;
     work.d3dcompiler = d3dcompiler;
     work.cache = cache;
-    work.shaders =
-        tb_calloc(manifest->entry_count == 0 ? 1 : manifest->entry_count, sizeof(shaderc_shader));
+    work.shaders = (shaderc_shader *)tb_calloc(
+        manifest->entry_count == 0 ? 1 : manifest->entry_count, sizeof(shaderc_shader));
     size_t count = 0;
     for (size_t index = 0; index < manifest->entry_count; index++)
     {
@@ -529,52 +530,51 @@ cleanup:
 
 static const tb_cli_option shaderc_options[] = {
     {.name = "MANIFEST",
-     .text = &shaderc_manifest_path,
+     .help = "The manifest: the shaders to compile, one to a line.",
      .required = true,
-     .help = "The manifest: the shaders to compile, one to a line."},
+     .text = &shaderc_manifest_path},
     {.long_name = "root",
      .name = "DIRECTORY",
-     .texts = shaderc_roots,
-     .capacity = SHADERC_MOST_ROOTS,
-     .count = &shaderc_root_count,
      .help = "An absolute directory whose files are shaders by their virtual paths: "
              "DIRECTORY/Engine/Private/Sky.hlsl is /Engine/Private/Sky.hlsl. May be given more "
-             "than once; a later root's file wins."},
+             "than once; a later root's file wins.",
+     .texts = shaderc_roots,
+     .capacity = SHADERC_MOST_ROOTS,
+     .count = &shaderc_root_count},
     {.long_name = "backend",
      .name = "NAME",
-     .texts = shaderc_backends,
-     .capacity = SHADERC_MOST_BACKENDS,
-     .count = &shaderc_backend_count,
      .help = "A backend to write a library for, as graphics.renderer names it: d3d12, d3d11, "
              "metal, opengl, vulkan or software. May be given more than once; none compiles "
-             "nothing."},
+             "nothing.",
+     .texts = shaderc_backends,
+     .capacity = SHADERC_MOST_BACKENDS,
+     .count = &shaderc_backend_count},
     {.long_name = "output",
      .name = "DIRECTORY",
-     .text = &shaderc_output,
      .help = "Where the libraries are written, each named after its backend: d3d12.tbsl. The "
-             "default is the current directory."},
+             "default is the current directory.",
+     .text = &shaderc_output},
     {.long_name = "sources",
      .name = "DIRECTORY",
-     .text = &shaderc_sources,
      .help = "Where the software backend's shaders are written as C files, which the engine is "
-             "built with. The default writes none."},
+             "built with. The default writes none.",
+     .text = &shaderc_sources},
     {.long_name = "cache",
      .name = "DIRECTORY",
-     .text = &shaderc_cache_path,
-     .help = "The shader cache. The default is the user's, which the engine shares."},
-    {.long_name = "no-cache", .flag = &shaderc_no_cache, .help = "Compile without the cache."},
+     .help = "The shader cache. The default is the user's, which the engine shares.",
+     .text = &shaderc_cache_path},
+    {.long_name = "no-cache", .help = "Compile without the cache.", .flag = &shaderc_no_cache},
     {.long_name = "debug",
-     .flag = &shaderc_debug,
-     .help = "Compile for debugging: unoptimized, with the debug information PIX reads."},
+     .help = "Compile for debugging: unoptimized, with the debug information PIX reads.",
+     .flag = &shaderc_debug},
     {.short_name = 'q',
      .long_name = "quiet",
-     .flag = &shaderc_quiet,
-     .help = "Say only what fails."},
+     .help = "Say only what fails.",
+     .flag = &shaderc_quiet},
 };
 
 static const tb_cli_command shaderc_program = {
     .name = "badger-shaderc",
-    .version = TB_VERSION_STRING,
     .description = "Compile the shaders a manifest lists, ahead of time and in parallel, into a "
                    "shader library for each backend. The engine finds them there by the same "
                    "keys it compiles them by at run time, and both share the shader cache.\n\n",
@@ -582,6 +582,7 @@ static const tb_cli_command shaderc_program = {
               "point, and any defines, as NAME or NAME=VALUE. @NAME after the entry point "
               "keeps it to one backend's library. A # begins a comment. See "
               "docs/shader-cache.md.\n\n",
+    .version = TB_VERSION_STRING,
     .options = shaderc_options,
     .option_count = TB_CLI_COUNT_OF(shaderc_options),
     .run = shaderc_main,

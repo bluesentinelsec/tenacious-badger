@@ -72,7 +72,7 @@ static char *tb_tool_text_take(tb_tool_text *text)
 {
     char *taken = tb_str_dup(NULL, text->length == 0 ? "" : text->bytes);
     tb_free(text->bytes);
-    *text = (tb_tool_text){0};
+    *text = TB_LITERAL(tb_tool_text){0};
     return taken;
 }
 
@@ -136,7 +136,7 @@ static void tb_tool_names_release(tb_tool_names *names)
         tb_str_free(NULL, names->names[index]);
     }
     tb_free(names->names);
-    *names = (tb_tool_names){0};
+    *names = TB_LITERAL(tb_tool_names){0};
 }
 
 /* A directory's entries, as tb_vfs_list() gives them: each name, and

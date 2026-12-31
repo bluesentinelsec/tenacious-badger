@@ -23,7 +23,7 @@ void tb_dependencies_hash_content(const void *bytes, size_t length, uint8_t dige
 {
     const unsigned char *const data = (const unsigned char *)bytes;
     const size_t probe = length < TB_DEPENDENCIES_TEXT_PROBE ? length : TB_DEPENDENCIES_TEXT_PROBE;
-    tb_sha256_state hash = {0};
+    tb_sha256_state hash = TB_ZERO;
     size_t begin = 0;
 
     TB_ASSERT(bytes != NULL || length == 0);
@@ -79,7 +79,7 @@ static void tb_dependencies_hex(const uint8_t digest[TB_SHA256_SIZE], char *text
 tb_dependencies_result tb_dependencies_checksum_files(
     tb_dependency_file *files, size_t count, char checksum[TB_DEPENDENCIES_CHECKSUM_CAPACITY])
 {
-    tb_sha256_state hash = {0};
+    tb_sha256_state hash = TB_ZERO;
     uint8_t digest[TB_SHA256_SIZE] = {0};
     char hex[TB_SHA256_SIZE * 2u + 1u] = {0};
 
@@ -178,7 +178,7 @@ static tb_dependencies_result tb_dependencies_walk_file(tb_dependencies_walk *wa
         walk->capacity = capacity;
     }
     file = &walk->files[walk->count];
-    *file = (tb_dependency_file){0};
+    *file = TB_LITERAL(tb_dependency_file){0};
     walk->paths[walk->count] = tb_str_dup(NULL, relative);
     file->path = walk->paths[walk->count];
     file->executable = walk->executable != NULL ? walk->executable(walk->context, relative) : false;

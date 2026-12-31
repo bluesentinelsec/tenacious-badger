@@ -123,7 +123,8 @@ void tb_gui_move_popup(tb_widget widget, tb_canvas_rect anchor)
 bool tb_widget_popup(tb_widget widget, const tb_gui_popup_options *options)
 {
     tb_gui_node *const node = tb_gui_node_of(widget);
-    const tb_gui_popup_options chosen = options != NULL ? *options : (tb_gui_popup_options){0};
+    const tb_gui_popup_options chosen =
+        options != NULL ? *options : TB_LITERAL(tb_gui_popup_options) TB_ZERO;
     tb_gui *const gui = widget.gui;
 
     if (node == NULL || node->parent == TB_GUI_NO_NODE)
@@ -145,7 +146,8 @@ bool tb_widget_popup(tb_widget widget, const tb_gui_popup_options *options)
             &gui->blocks, gui->popups, gui->popup_capacity, sizeof(*gui->popups));
     }
     tb_gui_remember_focus(gui, widget);
-    gui->popups[gui->popup_count] = (tb_gui_popup_entry){.widget = widget, .options = chosen};
+    gui->popups[gui->popup_count] =
+        TB_LITERAL(tb_gui_popup_entry){.widget = widget, .options = chosen};
     gui->popup_count++;
     node->popup = true;
     tb_gui_mark_layout(gui);
@@ -221,8 +223,8 @@ static tb_canvas_rect tb_gui_place_popup(const tb_gui *gui, const tb_gui_popup_o
         y = tb_gui_place_along(anchor.y + anchor.height, anchor.y - height, height, room.y);
         break;
     }
-    return tb_ui_snap_rect(gui->view.scale,
-                           (tb_canvas_rect){fmaxf(x, 0.0f), fmaxf(y, 0.0f), width, height});
+    return tb_ui_snap_rect(
+        gui->view.scale, TB_LITERAL(tb_canvas_rect){fmaxf(x, 0.0f), fmaxf(y, 0.0f), width, height});
 }
 
 void tb_gui_layout_popups(tb_gui *gui)

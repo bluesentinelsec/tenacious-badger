@@ -82,7 +82,7 @@ void tb_stream_open_memory(const void *bytes, size_t length, const tb_allocator 
     TB_ASSERT_MSG(stream->functions == NULL, "the output stream is already open");
     resolved = tb_allocator_resolve(allocator);
     memory = TB_ALLOCATOR_NEW(&resolved, tb_stream_memory);
-    *memory = (tb_stream_memory){0};
+    *memory = TB_LITERAL(tb_stream_memory){0};
     memory->bytes = (const unsigned char *)bytes;
     memory->length = length;
     memory->allocator = resolved;
@@ -231,7 +231,7 @@ void tb_stream_open_buffer(const tb_allocator *allocator, tb_stream *stream)
     TB_ASSERT_MSG(stream->functions == NULL, "the output stream is already open");
     resolved = tb_allocator_resolve(allocator);
     buffer = TB_ALLOCATOR_NEW(&resolved, tb_stream_buffer);
-    *buffer = (tb_stream_buffer){0};
+    *buffer = TB_LITERAL(tb_stream_buffer){0};
     buffer->allocator = resolved;
     stream->functions = &tb_stream_buffer_functions;
     stream->state = buffer;

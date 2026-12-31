@@ -444,7 +444,7 @@ static bool tb_mapping_parse_head(const char *line, size_t length, tb_mapping_he
     const char *guid_end = NULL;
     const char *name_end = NULL;
 
-    *head = (tb_mapping_head){0};
+    *head = TB_LITERAL(tb_mapping_head) TB_ZERO;
     if (length == 0 || line[0] == '#')
     {
         return false;
@@ -501,7 +501,7 @@ static void tb_mapping_swap(tb_gamepad_mapping *mapping, tb_gamepad_button first
 
 bool tb_gamepad_mapping_parse(const char *line, size_t length, tb_gamepad_mapping_line *parsed)
 {
-    tb_mapping_head head = {0};
+    tb_mapping_head head = TB_ZERO;
     const char *field = NULL;
     const char *end = NULL;
     bool labels = false;
@@ -509,7 +509,7 @@ bool tb_gamepad_mapping_parse(const char *line, size_t length, tb_gamepad_mappin
 
     TB_ASSERT(line != NULL || length == 0);
     TB_ASSERT(parsed != NULL);
-    *parsed = (tb_gamepad_mapping_line){0};
+    *parsed = TB_LITERAL(tb_gamepad_mapping_line) TB_ZERO;
     /* A line read from a file made on Windows ends in a carriage return. */
     while (length > 0 && (line[length - 1u] == '\r' || line[length - 1u] == '\n'))
     {
@@ -654,7 +654,7 @@ static tb_mapping_reading tb_mapping_read(const tb_gamepad_binding *binding,
     case TB_GAMEPAD_SOURCE_AXIS:
         return tb_mapping_read_axis(binding, joystick);
     default:
-        return (tb_mapping_reading){0};
+        return TB_LITERAL(tb_mapping_reading){0};
     }
 }
 
@@ -800,8 +800,8 @@ static tb_mapping_entry *tb_mappings_entry(const tb_gamepad_mappings *mappings,
 static bool tb_mappings_keep(tb_gamepad_mappings *mappings, const char *line, size_t length,
                              tb_gamepad_mapping_source source)
 {
-    tb_gamepad_mapping_line parsed = {0};
-    tb_mapping_entry entry = {0};
+    tb_gamepad_mapping_line parsed = TB_ZERO;
+    tb_mapping_entry entry = TB_ZERO;
     tb_mapping_entry *existing = NULL;
 
     if (!tb_gamepad_mapping_parse(line, length, &parsed))
@@ -813,7 +813,7 @@ static bool tb_mappings_keep(tb_gamepad_mappings *mappings, const char *line, si
     {
         return false;
     }
-    entry = (tb_mapping_entry){
+    entry = TB_LITERAL(tb_mapping_entry){
         .guid = parsed.guid, .crc = parsed.crc, .source = source, .line = line, .length = length};
     existing = tb_mappings_entry(mappings, &parsed.guid, parsed.crc);
     if (existing == NULL)
@@ -919,7 +919,7 @@ bool tb_gamepad_mappings_find(const tb_gamepad_mappings *mappings, const tb_game
      * CRC; its version's line for any name; then, for a device with a
      * vendor and a product, the same two whatever the version. A GUID made
      * of a name has no version to leave out. */
-    tb_mappings_query query = {0};
+    tb_mappings_query query = TB_ZERO;
     uint16_t crc = 0;
     size_t count = 2;
 
@@ -935,7 +935,7 @@ bool tb_gamepad_mappings_find(const tb_gamepad_mappings *mappings, const tb_game
     for (size_t pass = 0; pass < count; pass++)
     {
         const tb_mapping_entry *entry = NULL;
-        tb_gamepad_mapping_line parsed = {0};
+        tb_gamepad_mapping_line parsed = TB_ZERO;
         query.crc = pass % 2u == 0 ? crc : 0;
         query.any_version = pass >= 2u;
         /* A device without a name has no CRC, and its two passes are one. */
@@ -951,8 +951,8 @@ bool tb_gamepad_mappings_find(const tb_gamepad_mappings *mappings, const tb_game
         *mapping = parsed.mapping;
         if (match != NULL)
         {
-            *match = (tb_gamepad_mapping_match){.source = entry->source,
-                                                .any_version = query.any_version};
+            *match = TB_LITERAL(tb_gamepad_mapping_match){.source = entry->source,
+                                                          .any_version = query.any_version};
         }
         return true;
     }

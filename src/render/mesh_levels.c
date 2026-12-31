@@ -86,10 +86,10 @@ void tb_mesh_levels_make(const tb_mesh_vertex *vertices, size_t vertex_count,
     TB_ASSERT(levels != NULL);
     TB_ASSERT_MSG(index_count <= SIZE_MAX / sizeof(*indices) / TB_MESH_MAX_LEVELS,
                   "levels that fit in memory");
-    *levels = (tb_mesh_levels)TB_MESH_LEVELS_INIT;
+    *levels = TB_LITERAL(tb_mesh_levels) TB_MESH_LEVELS_INIT;
     levels->indices = (uint32_t *)tb_malloc(index_count * sizeof(*indices));
     memcpy(levels->indices, indices, index_count * sizeof(*indices));
-    levels->levels[0] = (tb_mesh_level){.index_count = index_count};
+    levels->levels[0] = TB_LITERAL(tb_mesh_level){.index_count = index_count};
     levels->count = 1;
     if (index_count / 6u >= LEAST_TRIANGLES)
     {
@@ -108,5 +108,5 @@ void tb_mesh_levels_release(tb_mesh_levels *levels)
 {
     TB_ASSERT(levels != NULL);
     tb_free(levels->indices);
-    *levels = (tb_mesh_levels)TB_MESH_LEVELS_INIT;
+    *levels = TB_LITERAL(tb_mesh_levels) TB_MESH_LEVELS_INIT;
 }

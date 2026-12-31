@@ -27,7 +27,9 @@
  * Rumble is force feedback of type FF_RUMBLE: one effect a pad, uploaded
  * with EVIOCSFF and played by writing it as an EV_FF event, on pads whose
  * node could be opened for writing. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #include "gamepad_evdev.h"
 #include "gamepad_linux.h"
 
@@ -152,7 +154,7 @@ static void tb_linux_close_pad(tb_linux_gamepads *gamepads, tb_linux_pad *pad)
         (void)gamepads->calls.ioctl(pad->descriptor, EVIOCRMFF, (void *)(intptr_t)pad->effect);
     }
     (void)gamepads->calls.close(pad->descriptor);
-    *pad = (tb_linux_pad){.descriptor = -1, .effect = TB_LINUX_NO_EFFECT};
+    *pad = TB_LITERAL(tb_linux_pad){.descriptor = -1, .effect = TB_LINUX_NO_EFFECT};
 }
 
 /* Read what a device has: its keys, axes and effects, its identity, and
@@ -163,7 +165,7 @@ static void tb_linux_describe(const tb_linux_gamepads *gamepads, int descriptor,
     struct input_id identity = {0};
     struct input_absinfo range = {0};
 
-    *device = (tb_evdev_device){0};
+    *device = TB_LITERAL(tb_evdev_device) TB_ZERO;
     (void)gamepads->calls.ioctl(descriptor, EVIOCGBIT(EV_KEY, sizeof(device->keys)), device->keys);
     (void)gamepads->calls.ioctl(descriptor, EVIOCGBIT(EV_ABS, sizeof(device->axes)), device->axes);
     (void)gamepads->calls.ioctl(descriptor, EVIOCGBIT(EV_FF, sizeof(device->effects)),
@@ -209,7 +211,7 @@ static void tb_linux_resync(const tb_linux_gamepads *gamepads, tb_linux_pad *pad
     if (pad->mapped)
     {
         tb_evdev_joystick_resync(&pad->device, &pad->joystick, keys_down, values, &pad->raw);
-        pad->state = (tb_gamepad_state){.connected = true};
+        pad->state = TB_LITERAL(tb_gamepad_state){.connected = true};
         tb_gamepad_mapping_apply(&pad->mapping, &pad->raw, &pad->state);
         return;
     }
@@ -327,7 +329,7 @@ static tb_linux_pad *tb_linux_free_slot(tb_linux_gamepads *gamepads)
 static void tb_linux_try_open(tb_linux_gamepads *gamepads, const char *node)
 {
     tb_linux_pad *const pad = tb_linux_free_slot(gamepads);
-    tb_evdev_device device = {0};
+    tb_evdev_device device = TB_ZERO;
     bool writable = false;
     int descriptor = -1;
 
@@ -343,18 +345,18 @@ static void tb_linux_try_open(tb_linux_gamepads *gamepads, const char *node)
         return;
     }
     tb_linux_describe(gamepads, descriptor, &device);
-    *pad = (tb_linux_pad){.open = true,
-                          .descriptor = descriptor,
-                          .device = device,
-                          .writable = writable,
-                          .effect = TB_LINUX_NO_EFFECT};
+    *pad = TB_LITERAL(tb_linux_pad){.open = true,
+                                    .descriptor = descriptor,
+                                    .device = device,
+                                    .writable = writable,
+                                    .effect = TB_LINUX_NO_EFFECT};
     (void)tb_fmt_buffer(pad->node, sizeof(pad->node), "%s", node);
     tb_linux_name(gamepads, descriptor, pad->name);
     if (tb_gamepad_ignored(gamepads->ignored, device.vendor, device.product) ||
         !tb_linux_settle(gamepads, pad))
     {
         (void)gamepads->calls.close(descriptor);
-        *pad = (tb_linux_pad){.descriptor = -1, .effect = TB_LINUX_NO_EFFECT};
+        *pad = TB_LITERAL(tb_linux_pad){.descriptor = -1, .effect = TB_LINUX_NO_EFFECT};
         return;
     }
     tb_linux_resync(gamepads, pad);
@@ -413,7 +415,7 @@ static void tb_linux_take_event(const tb_linux_gamepads *gamepads, tb_linux_pad 
 /* Read what a pad sent since the last poll; a pad that is gone is closed. */
 static void tb_linux_read_pad(tb_linux_gamepads *gamepads, tb_linux_pad *pad)
 {
-    struct input_event events[TB_LINUX_EVENT_BATCH] = {0};
+    struct input_event events[TB_LINUX_EVENT_BATCH] = TB_ZERO;
 
     for (;;)
     {
@@ -522,11 +524,11 @@ static void tb_linux_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
         {
             tb_gamepad_mapping_apply(&pad->mapping, &pad->raw, &pad->state);
         }
-        pads[slot] = (tb_gamepad_pad){0};
+        pads[slot] = TB_LITERAL(tb_gamepad_pad) TB_ZERO;
         if (pad->open)
         {
-            pads[slot] =
-                (tb_gamepad_pad){.state = pad->state, .info = pad->info, .serial = pad->serial};
+            pads[slot] = TB_LITERAL(tb_gamepad_pad){
+                .state = pad->state, .info = pad->info, .serial = pad->serial};
         }
     }
 }
@@ -537,7 +539,7 @@ static void tb_linux_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 
 static void tb_linux_play(const tb_linux_gamepads *gamepads, const tb_linux_pad *pad, int32_t play)
 {
-    struct input_event event = {0};
+    struct input_event event = TB_ZERO;
 
     event.type = EV_FF;
     event.code = (uint16_t)pad->effect;
@@ -641,7 +643,8 @@ void *tb_linux_gamepads_make(const tb_linux_device_calls *calls, const char *dir
     }
     for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
     {
-        gamepads->pads[slot] = (tb_linux_pad){.descriptor = -1, .effect = TB_LINUX_NO_EFFECT};
+        gamepads->pads[slot] =
+            TB_LITERAL(tb_linux_pad){.descriptor = -1, .effect = TB_LINUX_NO_EFFECT};
     }
     /* Watched before it is listed, so that a node made between the two is
      * not missed. Without inotify, or without the directory, pads are read

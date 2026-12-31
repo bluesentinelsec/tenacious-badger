@@ -84,7 +84,7 @@ static tb_watch_queued *tb_watch_queue_add(tb_watch_queue *queue)
             (tb_watch_queued *)tb_realloc_array(queue->items, capacity, sizeof(tb_watch_queued));
         queue->capacity = capacity;
     }
-    queue->items[queue->count] = (tb_watch_queued)TB_ZERO;
+    queue->items[queue->count] = TB_LITERAL(tb_watch_queued) TB_ZERO;
     queue->count++;
     return &queue->items[queue->count - 1];
 }
@@ -166,7 +166,7 @@ void tb_watch_queue_release(tb_watch_queue *queue)
 {
     tb_free(queue->items);
     tb_free(queue->text);
-    *queue = (tb_watch_queue){0};
+    *queue = TB_LITERAL(tb_watch_queue){0};
 }
 
 /* ---------------------------------------------------------------------------
@@ -240,14 +240,14 @@ static bool tb_watch_take(tb_watch *watch, tb_watch_event *event)
     }
     memcpy(watch->current, queue->text + item->path_offset, item->path_length + 1);
     event->kind = item->kind;
-    event->path = (tb_path_view){watch->current, item->path_length};
-    event->old_path = (tb_path_view){0};
+    event->path = TB_LITERAL(tb_path_view){watch->current, item->path_length};
+    event->old_path = TB_LITERAL(tb_path_view){0};
     if (item->has_old_path)
     {
         char *const old_path = watch->current + item->path_length + 1;
 
         memcpy(old_path, queue->text + item->old_path_offset, item->old_path_length + 1);
-        event->old_path = (tb_path_view){old_path, item->old_path_length};
+        event->old_path = TB_LITERAL(tb_path_view){old_path, item->old_path_length};
     }
     queue->first++;
     if (queue->first == queue->count)
@@ -265,7 +265,7 @@ tb_watch_result tb_watch_next(tb_watch *watch, uint64_t nanoseconds, tb_watch_ev
 
     TB_ASSERT(watch != NULL);
     TB_ASSERT(event != NULL);
-    *event = (tb_watch_event)TB_ZERO;
+    *event = TB_LITERAL(tb_watch_event) TB_ZERO;
     if (is_timed)
     {
         start = tb_platform_clock_nanoseconds();

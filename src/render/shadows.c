@@ -54,11 +54,11 @@ static tb_shadow_sphere tb_shadow_slice(const tb_camera *camera, const tb_mat4 *
                                         float from, float to)
 {
     const bool perspective = camera->projection == TB_CAMERA_PERSPECTIVE;
-    const tb_vec3 forward = tb_quat_rotate(camera->orientation, (tb_vec3){0, 0, -1});
+    const tb_vec3 forward = tb_quat_rotate(camera->orientation, TB_LITERAL(tb_vec3){0, 0, -1});
     const float across = 1.0f / projection->columns[0].x;
     const float down = 1.0f / projection->columns[1].y;
     const float slope = across * across + down * down; /* a corner's, squared, a meter away */
-    tb_shadow_sphere sphere = {0};
+    tb_shadow_sphere sphere = TB_ZERO;
     float middle = 0.5f * (from + to);
     float radius = sqrtf(slope + 0.25f * (to - from) * (to - from));
 
@@ -77,17 +77,19 @@ static tb_shadow_sphere tb_shadow_slice(const tb_camera *camera, const tb_mat4 *
 tb_shadow_sphere tb_sphere_transformed(const tb_mat4 *transform, tb_shadow_sphere sphere)
 {
     const tb_vec4 *const columns = transform->columns;
-    const float x = tb_vec3_length((tb_vec3){columns[0].x, columns[0].y, columns[0].z});
-    const float y = tb_vec3_length((tb_vec3){columns[1].x, columns[1].y, columns[1].z});
-    const float z = tb_vec3_length((tb_vec3){columns[2].x, columns[2].y, columns[2].z});
+    const float x = tb_vec3_length(TB_LITERAL(tb_vec3){columns[0].x, columns[0].y, columns[0].z});
+    const float y = tb_vec3_length(TB_LITERAL(tb_vec3){columns[1].x, columns[1].y, columns[1].z});
+    const float z = tb_vec3_length(TB_LITERAL(tb_vec3){columns[2].x, columns[2].y, columns[2].z});
 
-    return (tb_shadow_sphere){.center = tb_mat4_transform_point(*transform, sphere.center),
-                              .radius = sphere.radius * fmaxf(x, fmaxf(y, z))};
+    return TB_LITERAL(tb_shadow_sphere){.center =
+                                            tb_mat4_transform_point(*transform, sphere.center),
+                                        .radius = sphere.radius * fmaxf(x, fmaxf(y, z))};
 }
 
 tb_shadow_cascade tb_shadow_fit(tb_shadow_sphere slice, tb_vec3 way, float nearest, uint32_t side)
 {
-    const tb_vec3 up = fabsf(way.y) > 0.99f ? (tb_vec3){0, 0, 1} : (tb_vec3){0, 1, 0};
+    const tb_vec3 up =
+        fabsf(way.y) > 0.99f ? TB_LITERAL(tb_vec3){0, 0, 1} : TB_LITERAL(tb_vec3){0, 1, 0};
     const tb_vec3 right = tb_vec3_normalize(tb_vec3_cross(way, up));
     const tb_vec3 above = tb_vec3_cross(right, way);
     const float texel = 2.0f * slice.radius / (float)side;
@@ -97,13 +99,16 @@ tb_shadow_cascade tb_shadow_fit(tb_shadow_sphere slice, tb_vec3 way, float neare
     const float first = fminf(nearest, farthest - 2.0f * slice.radius);
     const float across = 1.0f / slice.radius;
     const float deep = 1.0f / (farthest - first);
-    tb_shadow_cascade cascade = {0};
+    tb_shadow_cascade cascade = TB_ZERO;
 
     /* Depth is reversed, as the scene's is: 1 nearest the light. */
-    cascade.clip.columns[0] = (tb_vec4){right.x * across, above.x * across, -way.x * deep, 0.0f};
-    cascade.clip.columns[1] = (tb_vec4){right.y * across, above.y * across, -way.y * deep, 0.0f};
-    cascade.clip.columns[2] = (tb_vec4){right.z * across, above.z * across, -way.z * deep, 0.0f};
-    cascade.clip.columns[3] = (tb_vec4){-x * across, -y * across, farthest * deep, 1.0f};
+    cascade.clip.columns[0] =
+        TB_LITERAL(tb_vec4){right.x * across, above.x * across, -way.x * deep, 0.0f};
+    cascade.clip.columns[1] =
+        TB_LITERAL(tb_vec4){right.y * across, above.y * across, -way.y * deep, 0.0f};
+    cascade.clip.columns[2] =
+        TB_LITERAL(tb_vec4){right.z * across, above.z * across, -way.z * deep, 0.0f};
+    cascade.clip.columns[3] = TB_LITERAL(tb_vec4){-x * across, -y * across, farthest * deep, 1.0f};
     cascade.texel = texel;
     cascade.depth_texel = texel * deep;
     return cascade;
@@ -134,7 +139,7 @@ static tb_packed_cascade tb_shadow_pack(const tb_shadow_cascade *cascade)
 {
     const tb_vec4 *const columns = cascade->clip.columns;
 
-    return (tb_packed_cascade){
+    return TB_LITERAL(tb_packed_cascade){
         .across = {columns[0].x, columns[1].x, columns[2].x, columns[3].x},
         .down = {columns[0].y, columns[1].y, columns[2].y, columns[3].y},
         .deep = {columns[0].z, columns[1].z, columns[2].z, columns[3].z},
@@ -166,7 +171,7 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
 {
     const tb_mat4 projection = tb_renderer_projection(renderer);
     const float distance = renderer->quality.shadow_distance;
-    tb_packed_cascade packed[TB_SHADOW_CASCADES] = {0};
+    tb_packed_cascade packed[TB_SHADOW_CASCADES] = TB_ZERO;
     tb_light light = TB_ZERO;
     tb_vec3 way = {0};
     float nearest = INFINITY;
@@ -274,10 +279,10 @@ static void tb_shadow_execute(const tb_render_graph_pass_context *pass)
         const uint32_t x = (index & 1u) * side;
         const uint32_t y = (index >> 1u) * side;
         tb_rhi_cmd_viewport(pass->list, (float)x, (float)y, (float)side, (float)side, 0.0f, 1.0f);
-        tb_rhi_cmd_scissor(pass->list, (tb_rhi_rect){(int32_t)x, (int32_t)y, side, side});
+        tb_rhi_cmd_scissor(pass->list, TB_LITERAL(tb_rhi_rect){(int32_t)x, (int32_t)y, side, side});
         tb_shadow_draw_view(recording->renderer, pass, &recording->skinned,
                             &recording->cascades[index].clip, &recording->seen[index],
-                            (tb_rhi_pipeline){0});
+                            TB_LITERAL(tb_rhi_pipeline){0});
     }
 }
 
@@ -297,11 +302,12 @@ void tb_renderer_shadows_record(tb_renderer *renderer, tb_shadow_recording *reco
         "sun shadows");
     if (recording->skinned.vertices.id != 0)
     {
-        pass.accesses[0] = (tb_render_graph_access){.buffer = recording->skinned.vertices,
-                                                    .state = TB_RHI_STATE_GEOMETRY};
+        pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.buffer = recording->skinned.vertices,
+                                                              .state = TB_RHI_STATE_GEOMETRY};
         pass.access_count = 1;
     }
-    pass.depth = (tb_render_graph_depth){.texture = recording->map, .load = TB_RHI_LOAD_CLEAR};
+    pass.depth =
+        TB_LITERAL(tb_render_graph_depth){.texture = recording->map, .load = TB_RHI_LOAD_CLEAR};
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
@@ -314,7 +320,7 @@ tb_rhi_result tb_renderer_shadows_create(tb_renderer *renderer, tb_rhi_error *er
     const tb_rhi_vertex_attribute attributes[2] = {
         {.semantic = "POSITION", .format = TB_RHI_FORMAT_R32G32B32_FLOAT},
         {.semantic = "TEXCOORD", .format = TB_RHI_FORMAT_R32G32_FLOAT, .offset = 24}};
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
     tb_rhi_result result = TB_RHI_OK;
 
     if (!renderer->deferred)
@@ -323,7 +329,7 @@ tb_rhi_result tb_renderer_shadows_create(tb_renderer *renderer, tb_rhi_error *er
     }
     desc.attributes = attributes;
     desc.attribute_count = 2;
-    desc.buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_mesh_vertex)};
+    desc.buffers[0] = TB_LITERAL(tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_mesh_vertex)};
     desc.buffer_count = 1;
     desc.depth_test = true;
     desc.depth_write = true;

@@ -27,7 +27,7 @@ tb_sl_constants tb_streamline_constants_of(const tb_streamline_view *view)
     const char reset = view->reset ? TB_SL_TRUE : TB_SL_FALSE;
     const char orthographic = view->orthographic ? TB_SL_TRUE : TB_SL_FALSE;
 
-    return (tb_sl_constants){
+    return TB_LITERAL(tb_sl_constants){
         .base = TB_SL_CONSTANTS_BASE,
         .view_to_clip = view->projection,
         .clip_to_view = tb_streamline_inverse(view->projection),
@@ -61,9 +61,9 @@ tb_sl_constants tb_streamline_constants_of(const tb_streamline_view *view)
 tb_sl_resource tb_streamline_resource(tb_rhi_device *device, tb_rhi_texture texture,
                                       tb_rhi_state state, uint32_t width, uint32_t height)
 {
-    return (tb_sl_resource){.base = TB_SL_RESOURCE_BASE,
-                            .native = tb_rhi_native_texture(device, texture),
-                            .state = tb_rhi_native_state(device, state),
-                            .width = width,
-                            .height = height};
+    return TB_LITERAL(tb_sl_resource){.base = TB_SL_RESOURCE_BASE,
+                                      .native = tb_rhi_native_texture(device, texture),
+                                      .state = tb_rhi_native_state(device, state),
+                                      .width = width,
+                                      .height = height};
 }

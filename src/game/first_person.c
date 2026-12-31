@@ -15,14 +15,14 @@ static const tb_vec3 tb_first_person_ahead = {0.0f, 0.0f, -1.0f};
 
 tb_first_person_look_options tb_first_person_look_from_settings(const tb_engine_settings *engine)
 {
-    return (tb_first_person_look_options){
+    return TB_LITERAL(tb_first_person_look_options){
         .sensitivity = (float)tb_setting_number(engine->controls.mouse_sensitivity),
         .invert_y = tb_setting_boolean(engine->controls.mouse_invert_y)};
 }
 
 tb_first_person tb_first_person_spawn(tb_vec3 position, float yaw)
 {
-    tb_first_person player = {0};
+    tb_first_person player = TB_ZERO;
 
     player.position = position;
     player.previous_position = position;
@@ -91,7 +91,7 @@ void tb_first_person_look(tb_first_person *player, double delta_x, double delta_
 
 void tb_first_person_let_go(tb_first_person *player)
 {
-    player->intent = (tb_first_person_intent){0};
+    player->intent = TB_LITERAL(tb_first_person_intent) TB_ZERO;
 }
 
 bool tb_first_person_event(tb_first_person *player, const tb_window_event *event,

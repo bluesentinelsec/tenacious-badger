@@ -410,7 +410,7 @@ tb_json_result tb_json_write_string(tb_json_writer *writer, const char *text, si
     tb_json_result result = TB_JSON_OK;
     TB_ASSERT(writer != NULL);
     TB_ASSERT(text != NULL || length == 0);
-    if (!tb_utf8_validate(text, length, TB_TEMPORARY(size_t, 0)))
+    if (!tb_utf8_validate(text, length, TB_TEMPORARY_ZERO(size_t)))
     {
         return writer->failure != TB_JSON_OK ? writer->failure : TB_JSON_INVALID;
     }
@@ -430,7 +430,7 @@ tb_json_result tb_json_write_key(tb_json_writer *writer, const char *text, size_
     level = tb_json_top(writer);
     TB_ASSERT_MSG(level != NULL && level->kind == '{', "a key belongs in an object");
     TB_ASSERT_MSG(!writer->key_written, "a key needs a value before the next key");
-    if (!tb_utf8_validate(text, length, TB_TEMPORARY(size_t, 0)))
+    if (!tb_utf8_validate(text, length, TB_TEMPORARY_ZERO(size_t)))
     {
         return writer->failure != TB_JSON_OK ? writer->failure : TB_JSON_INVALID;
     }

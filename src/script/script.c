@@ -128,7 +128,7 @@ void tb_script_names_release(tb_script_names *names)
         tb_script_release_text(&names->names[index]);
     }
     tb_allocator_free(NULL, names->names, names->capacity * sizeof(char *), TB_ALIGN_OF(char *));
-    *names = (tb_script_names){0};
+    *names = TB_LITERAL(tb_script_names){0};
 }
 
 /* ---------------------------------------------------------------------------
@@ -141,7 +141,7 @@ void tb_script_clear_error(tb_script *script)
     tb_script_release_text(&script->error_message);
     tb_script_release_text(&script->error_file);
     tb_script_release_text(&script->error_backtrace);
-    script->error = (tb_script_error){TB_SCRIPT_OK, "", "", "", 0, "", 0};
+    script->error = TB_LITERAL(tb_script_error){TB_SCRIPT_OK, "", "", "", 0, "", 0};
 }
 
 tb_script_result tb_script_fail(tb_script *script, tb_script_result result, const char *class_name,
@@ -153,13 +153,13 @@ tb_script_result tb_script_fail(tb_script *script, tb_script_result result, cons
     script->error_message = tb_script_copy(message, tb_str_length(message));
     script->error_file = tb_script_copy(file, tb_str_length(file));
     script->error_backtrace = tb_script_copy(backtrace, tb_str_length(backtrace));
-    script->error = (tb_script_error){.result = result,
-                                      .class_name = script->error_class,
-                                      .message = script->error_message,
-                                      .file = script->error_file,
-                                      .line = line,
-                                      .backtrace = script->error_backtrace,
-                                      .exit_status = 0};
+    script->error = TB_LITERAL(tb_script_error){.result = result,
+                                                .class_name = script->error_class,
+                                                .message = script->error_message,
+                                                .file = script->error_file,
+                                                .line = line,
+                                                .backtrace = script->error_backtrace,
+                                                .exit_status = 0};
     return result;
 }
 
@@ -921,7 +921,7 @@ tb_script_result tb_script_compile(const char *name, const char *source, size_t 
     *size = 0;
     tb_script_syntax unused = {0};
     tb_script_syntax *reported = syntax == NULL ? &unused : syntax;
-    *reported = (tb_script_syntax){0};
+    *reported = TB_LITERAL(tb_script_syntax){0};
     if (length > TB_SCRIPT_MOST_SOURCE)
     {
         return TB_SCRIPT_LIMIT;
@@ -1472,16 +1472,16 @@ bool tb_script_defines(const tb_script *script, const char *method)
 }
 
 /* A call with an Array of strings, kept outside the frame mruby may longjmp out of. */
-typedef struct tb_script_call
+typedef struct tb_script_strings_call
 {
     const char *method;
     const char *const *strings;
     size_t count;
-} tb_script_call;
+} tb_script_strings_call;
 
 static mrb_value tb_script_call_body(mrb_state *mrb, void *userdata)
 {
-    const tb_script_call *call = (const tb_script_call *)userdata;
+    const tb_script_strings_call *call = (const tb_script_strings_call *)userdata;
     mrb_value strings = mrb_ary_new_capa(mrb, (mrb_int)call->count);
     for (size_t index = 0; index < call->count; index++)
     {
@@ -1498,7 +1498,7 @@ tb_script_result tb_script_call_with_strings(tb_script *script, const char *meth
     tb_script_clear_error(script);
     mrb_state *mrb = script->mrb;
     int arena = mrb_gc_arena_save(mrb);
-    tb_script_call call = {method, strings, count};
+    tb_script_strings_call call = {method, strings, count};
     mrb_bool raised = FALSE;
     mrb_value exception = mrb_protect_error(mrb, tb_script_call_body, &call, &raised);
     tb_script_result result = TB_SCRIPT_OK;

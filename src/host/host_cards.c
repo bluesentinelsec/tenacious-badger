@@ -37,19 +37,19 @@ static tb_vec4 tb_host_card_hue(float hue, float saturation, float value)
     switch ((int)whole % 6)
     {
     case 0:
-        return (tb_vec4){value, rising, low, 1.0f};
+        return TB_LITERAL(tb_vec4){value, rising, low, 1.0f};
     case 1:
-        return (tb_vec4){falling, value, low, 1.0f};
+        return TB_LITERAL(tb_vec4){falling, value, low, 1.0f};
     case 2:
-        return (tb_vec4){low, value, rising, 1.0f};
+        return TB_LITERAL(tb_vec4){low, value, rising, 1.0f};
     case 3:
-        return (tb_vec4){low, falling, value, 1.0f};
+        return TB_LITERAL(tb_vec4){low, falling, value, 1.0f};
     case 4:
-        return (tb_vec4){rising, low, value, 1.0f};
+        return TB_LITERAL(tb_vec4){rising, low, value, 1.0f};
     default:
         break;
     }
-    return (tb_vec4){value, low, falling, 1.0f};
+    return TB_LITERAL(tb_vec4){value, low, falling, 1.0f};
 }
 
 tb_vec4 tb_host_card_color(size_t category)

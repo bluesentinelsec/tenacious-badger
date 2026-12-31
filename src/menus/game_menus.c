@@ -30,70 +30,70 @@
 #define TB_MENUS_NUMBER_CAPACITY 24
 
 static const char *const tb_menus_result_names[] = {
-    [TB_GAME_MENUS_OK] = "ok",
-    [TB_GAME_MENUS_INVALID] = "invalid argument",
-    [TB_GAME_MENUS_LAYOUT_FAILED] = "layout failed",
-    [TB_GAME_MENUS_UNAVAILABLE] = "unavailable",
-    [TB_GAME_MENUS_BUSY] = "busy",
+    TB_ENTRY(TB_GAME_MENUS_OK, "ok"),
+    TB_ENTRY(TB_GAME_MENUS_INVALID, "invalid argument"),
+    TB_ENTRY(TB_GAME_MENUS_LAYOUT_FAILED, "layout failed"),
+    TB_ENTRY(TB_GAME_MENUS_UNAVAILABLE, "unavailable"),
+    TB_ENTRY(TB_GAME_MENUS_BUSY, "busy"),
 };
 
 static const char *const tb_menus_screen_names[TB_GAME_MENUS_SCREEN_COUNT] = {
-    [TB_GAME_MENUS_NONE] = "none",           [TB_GAME_MENUS_MAIN] = "main",
-    [TB_GAME_MENUS_PAUSE] = "pause",         [TB_GAME_MENUS_OPTIONS] = "options",
-    [TB_GAME_MENUS_LOAD] = "load",           [TB_GAME_MENUS_SAVE] = "save",
-    [TB_GAME_MENUS_RECONNECT] = "reconnect",
+    TB_ENTRY(TB_GAME_MENUS_NONE, "none"),           TB_ENTRY(TB_GAME_MENUS_MAIN, "main"),
+    TB_ENTRY(TB_GAME_MENUS_PAUSE, "pause"),         TB_ENTRY(TB_GAME_MENUS_OPTIONS, "options"),
+    TB_ENTRY(TB_GAME_MENUS_LOAD, "load"),           TB_ENTRY(TB_GAME_MENUS_SAVE, "save"),
+    TB_ENTRY(TB_GAME_MENUS_RECONNECT, "reconnect"),
 };
 
 /* The engine's own text, in English. The entries from
  * TB_GAME_MENUS_TEXT_SAVE_RESULT on are tb_save_result_name()'s. */
 static const char *const tb_menus_default_strings[TB_GAME_MENUS_TEXT_SAVE_RESULT] = {
-    [TB_GAME_MENUS_TEXT_TITLE] = "Main menu",
-    [TB_GAME_MENUS_TEXT_NEW_GAME] = "New game",
-    [TB_GAME_MENUS_TEXT_CONTINUE] = "Continue",
-    [TB_GAME_MENUS_TEXT_LOAD] = "Load game",
-    [TB_GAME_MENUS_TEXT_OPTIONS] = "Options",
-    [TB_GAME_MENUS_TEXT_QUIT] = "Quit",
-    [TB_GAME_MENUS_TEXT_PAUSED] = "Paused",
-    [TB_GAME_MENUS_TEXT_RESUME] = "Resume",
-    [TB_GAME_MENUS_TEXT_SAVE] = "Save game",
-    [TB_GAME_MENUS_TEXT_RETURN_TO_TITLE] = "Return to title",
-    [TB_GAME_MENUS_TEXT_QUIT_TO_DESKTOP] = "Quit to desktop",
-    [TB_GAME_MENUS_TEXT_LOAD_TITLE] = "Load game",
-    [TB_GAME_MENUS_TEXT_SAVE_TITLE] = "Save game",
-    [TB_GAME_MENUS_TEXT_NO_SAVES] = "No saved games",
-    [TB_GAME_MENUS_TEXT_BACK] = "Back",
-    [TB_GAME_MENUS_TEXT_EMPTY_SLOT] = "Empty",
-    [TB_GAME_MENUS_TEXT_DAMAGED] = "damaged",
-    [TB_GAME_MENUS_TEXT_NEWER] = "from a newer version",
-    [TB_GAME_MENUS_TEXT_FROM_BACKUP] = "from the backup",
-    [TB_GAME_MENUS_TEXT_QUIT_QUESTION] = "Quit?",
-    [TB_GAME_MENUS_TEXT_QUIT_WARNING] = "Unsaved progress will be lost.",
-    [TB_GAME_MENUS_TEXT_TITLE_QUESTION] = "Return to title?",
-    [TB_GAME_MENUS_TEXT_TITLE_WARNING] = "Unsaved progress will be lost.",
-    [TB_GAME_MENUS_TEXT_OVERWRITE_QUESTION] = "Overwrite this save?",
-    [TB_GAME_MENUS_TEXT_OVERWRITE_WARNING] = "The save in this slot will be replaced.",
-    [TB_GAME_MENUS_TEXT_LOAD_FAILED] = "The save could not be loaded",
-    [TB_GAME_MENUS_TEXT_SAVE_FAILED] = "The game could not be saved",
-    [TB_GAME_MENUS_TEXT_BACKUP_QUESTION] = "Load the save before it?",
-    [TB_GAME_MENUS_TEXT_RECONNECT_TITLE] = "Controller disconnected",
-    [TB_GAME_MENUS_TEXT_RECONNECT] =
-        "Player {player}: reconnect your controller, then press {button}.",
-    [TB_GAME_MENUS_TEXT_RECONNECT_ANY] =
-        "Player {player}: reconnect your controller, then press a button.",
-    [TB_GAME_MENUS_TEXT_DEFAULTS] = "Defaults",
-    [TB_GAME_MENUS_TEXT_REVERT] = "Revert",
-    [TB_GAME_MENUS_TEXT_APPLY] = "Apply",
-    [TB_GAME_MENUS_TEXT_OPTIONS_PENDING] = "Changes not applied",
-    [TB_GAME_MENUS_TEXT_OPTIONS_KEEP_QUESTION] = "Keep your changes?",
-    [TB_GAME_MENUS_TEXT_OPTIONS_KEEP_WARNING] = "Some options were changed and not applied.",
-    [TB_GAME_MENUS_TEXT_OPTIONS_NOT_APPLIED] = "Not applied",
-    [TB_GAME_MENUS_TEXT_OPTIONS_NOT_APPLIED_WARNING] =
-        "A value was out of its range, and kept as it was.",
-    [TB_GAME_MENUS_TEXT_OPTIONS_RENDERER_UNAVAILABLE] = "Renderer unavailable",
-    [TB_GAME_MENUS_TEXT_OPTIONS_SWITCH_TO] = "Switch to {backend}",
-    [TB_GAME_MENUS_TEXT_OPTIONS_PRESS_A_KEY] = "Press a key...",
-    [TB_GAME_MENUS_TEXT_OPTIONS_UNBOUND] = "Unbound",
-    [TB_GAME_MENUS_TEXT_OPTIONS_RESET_BINDINGS] = "Reset bindings",
+    TB_ENTRY(TB_GAME_MENUS_TEXT_TITLE, "Main menu"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_NEW_GAME, "New game"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_CONTINUE, "Continue"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_LOAD, "Load game"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS, "Options"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_QUIT, "Quit"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_PAUSED, "Paused"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_RESUME, "Resume"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_SAVE, "Save game"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_RETURN_TO_TITLE, "Return to title"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_QUIT_TO_DESKTOP, "Quit to desktop"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_LOAD_TITLE, "Load game"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_SAVE_TITLE, "Save game"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_NO_SAVES, "No saved games"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_BACK, "Back"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_EMPTY_SLOT, "Empty"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_DAMAGED, "damaged"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_NEWER, "from a newer version"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_FROM_BACKUP, "from the backup"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_QUIT_QUESTION, "Quit?"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_QUIT_WARNING, "Unsaved progress will be lost."),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_TITLE_QUESTION, "Return to title?"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_TITLE_WARNING, "Unsaved progress will be lost."),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OVERWRITE_QUESTION, "Overwrite this save?"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OVERWRITE_WARNING, "The save in this slot will be replaced."),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_LOAD_FAILED, "The save could not be loaded"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_SAVE_FAILED, "The game could not be saved"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_BACKUP_QUESTION, "Load the save before it?"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_RECONNECT_TITLE, "Controller disconnected"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_RECONNECT,
+             "Player {player}: reconnect your controller, then press {button}."),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_RECONNECT_ANY,
+             "Player {player}: reconnect your controller, then press a button."),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_DEFAULTS, "Defaults"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_REVERT, "Revert"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_APPLY, "Apply"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS_PENDING, "Changes not applied"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS_KEEP_QUESTION, "Keep your changes?"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS_KEEP_WARNING, "Some options were changed and not applied."),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS_NOT_APPLIED, "Not applied"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS_NOT_APPLIED_WARNING,
+             "A value was out of its range, and kept as it was."),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS_RENDERER_UNAVAILABLE, "Renderer unavailable"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS_SWITCH_TO, "Switch to {backend}"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS_PRESS_A_KEY, "Press a key..."),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS_UNBOUND, "Unbound"),
+    TB_ENTRY(TB_GAME_MENUS_TEXT_OPTIONS_RESET_BINDINGS, "Reset bindings"),
 };
 
 /* An item of a menu: its screen, its widget's name under the items, its
@@ -107,21 +107,23 @@ typedef struct tb_menus_item_info
 } tb_menus_item_info;
 
 static const tb_menus_item_info tb_menus_items[TB_GAME_MENUS_ITEM_COUNT] = {
-    [TB_GAME_MENUS_ITEM_NEW_GAME] = {TB_GAME_MENUS_MAIN, "new_game", TB_GAME_MENUS_TEXT_NEW_GAME,
-                                     10},
-    [TB_GAME_MENUS_ITEM_CONTINUE] = {TB_GAME_MENUS_MAIN, "continue", TB_GAME_MENUS_TEXT_CONTINUE,
-                                     20},
-    [TB_GAME_MENUS_ITEM_LOAD] = {TB_GAME_MENUS_MAIN, "load", TB_GAME_MENUS_TEXT_LOAD, 30},
-    [TB_GAME_MENUS_ITEM_OPTIONS] = {TB_GAME_MENUS_MAIN, "options", TB_GAME_MENUS_TEXT_OPTIONS, 40},
-    [TB_GAME_MENUS_ITEM_QUIT] = {TB_GAME_MENUS_MAIN, "quit", TB_GAME_MENUS_TEXT_QUIT, 50},
-    [TB_GAME_MENUS_ITEM_RESUME] = {TB_GAME_MENUS_PAUSE, "resume", TB_GAME_MENUS_TEXT_RESUME, 10},
-    [TB_GAME_MENUS_ITEM_PAUSE_OPTIONS] = {TB_GAME_MENUS_PAUSE, "options",
-                                          TB_GAME_MENUS_TEXT_OPTIONS, 20},
-    [TB_GAME_MENUS_ITEM_SAVE] = {TB_GAME_MENUS_PAUSE, "save", TB_GAME_MENUS_TEXT_SAVE, 30},
-    [TB_GAME_MENUS_ITEM_RETURN_TO_TITLE] = {TB_GAME_MENUS_PAUSE, "return_to_title",
-                                            TB_GAME_MENUS_TEXT_RETURN_TO_TITLE, 40},
-    [TB_GAME_MENUS_ITEM_PAUSE_QUIT] = {TB_GAME_MENUS_PAUSE, "quit",
-                                       TB_GAME_MENUS_TEXT_QUIT_TO_DESKTOP, 50},
+    TB_ENTRY(TB_GAME_MENUS_ITEM_NEW_GAME,
+             {TB_GAME_MENUS_MAIN, "new_game", TB_GAME_MENUS_TEXT_NEW_GAME, 10}),
+    TB_ENTRY(TB_GAME_MENUS_ITEM_CONTINUE,
+             {TB_GAME_MENUS_MAIN, "continue", TB_GAME_MENUS_TEXT_CONTINUE, 20}),
+    TB_ENTRY(TB_GAME_MENUS_ITEM_LOAD, {TB_GAME_MENUS_MAIN, "load", TB_GAME_MENUS_TEXT_LOAD, 30}),
+    TB_ENTRY(TB_GAME_MENUS_ITEM_OPTIONS,
+             {TB_GAME_MENUS_MAIN, "options", TB_GAME_MENUS_TEXT_OPTIONS, 40}),
+    TB_ENTRY(TB_GAME_MENUS_ITEM_QUIT, {TB_GAME_MENUS_MAIN, "quit", TB_GAME_MENUS_TEXT_QUIT, 50}),
+    TB_ENTRY(TB_GAME_MENUS_ITEM_RESUME,
+             {TB_GAME_MENUS_PAUSE, "resume", TB_GAME_MENUS_TEXT_RESUME, 10}),
+    TB_ENTRY(TB_GAME_MENUS_ITEM_PAUSE_OPTIONS,
+             {TB_GAME_MENUS_PAUSE, "options", TB_GAME_MENUS_TEXT_OPTIONS, 20}),
+    TB_ENTRY(TB_GAME_MENUS_ITEM_SAVE, {TB_GAME_MENUS_PAUSE, "save", TB_GAME_MENUS_TEXT_SAVE, 30}),
+    TB_ENTRY(TB_GAME_MENUS_ITEM_RETURN_TO_TITLE,
+             {TB_GAME_MENUS_PAUSE, "return_to_title", TB_GAME_MENUS_TEXT_RETURN_TO_TITLE, 40}),
+    TB_ENTRY(TB_GAME_MENUS_ITEM_PAUSE_QUIT,
+             {TB_GAME_MENUS_PAUSE, "quit", TB_GAME_MENUS_TEXT_QUIT_TO_DESKTOP, 50}),
 };
 
 /* The widgets whose text is a string of the table, by their paths. */
@@ -148,15 +150,15 @@ static const struct
 };
 
 static const char *const tb_menus_command_names[TB_MENUS_COMMAND_COUNT] = {
-    [TB_MENUS_COMMAND_NEW_GAME] = "menu_new_game",
-    [TB_MENUS_COMMAND_CONTINUE] = "menu_continue",
-    [TB_MENUS_COMMAND_LOAD] = "menu_load",
-    [TB_MENUS_COMMAND_OPTIONS] = "menu_options",
-    [TB_MENUS_COMMAND_QUIT] = "menu_quit",
-    [TB_MENUS_COMMAND_RESUME] = "menu_resume",
-    [TB_MENUS_COMMAND_SAVE] = "menu_save",
-    [TB_MENUS_COMMAND_RETURN_TO_TITLE] = "menu_return_to_title",
-    [TB_MENUS_COMMAND_BACK] = "menu_back",
+    TB_ENTRY(TB_MENUS_COMMAND_NEW_GAME, "menu_new_game"),
+    TB_ENTRY(TB_MENUS_COMMAND_CONTINUE, "menu_continue"),
+    TB_ENTRY(TB_MENUS_COMMAND_LOAD, "menu_load"),
+    TB_ENTRY(TB_MENUS_COMMAND_OPTIONS, "menu_options"),
+    TB_ENTRY(TB_MENUS_COMMAND_QUIT, "menu_quit"),
+    TB_ENTRY(TB_MENUS_COMMAND_RESUME, "menu_resume"),
+    TB_ENTRY(TB_MENUS_COMMAND_SAVE, "menu_save"),
+    TB_ENTRY(TB_MENUS_COMMAND_RETURN_TO_TITLE, "menu_return_to_title"),
+    TB_ENTRY(TB_MENUS_COMMAND_BACK, "menu_back"),
 };
 
 /* ---------------------------------------------------------------------------
@@ -366,7 +368,7 @@ static bool tb_menus_item_possible(const tb_game_menus *menus, tb_game_menus_ite
 /* Whether an item is shown now: Continue only while a save can be read. */
 static bool tb_menus_item_available(tb_game_menus *menus, tb_game_menus_item item)
 {
-    tb_save_info newest = {0};
+    tb_save_info newest = TB_ZERO;
 
     if (!tb_menus_item_possible(menus, item))
     {
@@ -451,8 +453,8 @@ static void tb_menus_arrange_items(tb_game_menus *menus, tb_game_menus_screen sc
         {
             patterned = tb_grid_info(widget, &pattern);
         }
-        rows[count] = (tb_menus_row){widget, info->order,
-                                     tb_menus_item_available(menus, (tb_game_menus_item)item)};
+        rows[count] = TB_LITERAL(tb_menus_row){
+            widget, info->order, tb_menus_item_available(menus, (tb_game_menus_item)item)};
         count++;
     }
     for (size_t index = 0; index < menus->desc.item_count; index++)
@@ -462,7 +464,8 @@ static void tb_menus_arrange_items(tb_game_menus *menus, tb_game_menus_screen sc
         {
             continue;
         }
-        rows[count] = (tb_menus_row){tb_menus_custom_button(menus, items, index),
+        rows[count] =
+            TB_LITERAL(tb_menus_row){tb_menus_custom_button(menus, items, index),
                                      item->order != 0 ? item->order : TB_MENUS_DEFAULT_ORDER, true};
         count++;
     }
@@ -505,7 +508,7 @@ static void tb_menus_arrange_items(tb_game_menus *menus, tb_game_menus_screen sc
 /* The options menu's strings, from the menus' table. */
 static tb_options_menu_strings tb_menus_options_strings(const tb_game_menus *menus)
 {
-    return (tb_options_menu_strings){
+    return TB_LITERAL(tb_options_menu_strings){
         .pending = tb_menus_text(menus, TB_GAME_MENUS_TEXT_OPTIONS_PENDING),
         .keep_title = tb_menus_text(menus, TB_GAME_MENUS_TEXT_OPTIONS_KEEP_QUESTION),
         .keep_text = tb_menus_text(menus, TB_GAME_MENUS_TEXT_OPTIONS_KEEP_WARNING),
@@ -1022,7 +1025,7 @@ static void tb_menus_ask(tb_game_menus *menus, tb_game_menus_question question,
 
 tb_game_menus_result tb_game_menus_choose(tb_game_menus *menus, tb_game_menus_item item)
 {
-    tb_save_info newest = {0};
+    tb_save_info newest = TB_ZERO;
 
     if ((size_t)item >= TB_GAME_MENUS_ITEM_COUNT)
     {
@@ -1148,7 +1151,7 @@ static tb_gamepad_family tb_menus_gamepad_family(const tb_game_menus *menus)
 {
     for (size_t slot = 0; menus->desc.loop != NULL && slot < TB_GAMEPAD_SLOT_COUNT; slot++)
     {
-        tb_gamepad_info info = {0};
+        tb_gamepad_info info = TB_ZERO;
         tb_game_loop_gamepad_info(menus->desc.loop, slot, &info);
         if (info.name[0] != '\0' || info.family != TB_GAMEPAD_FAMILY_GENERIC)
         {
@@ -1428,7 +1431,7 @@ static void tb_menus_show_prompt(tb_game_menus *menus, size_t player)
 {
     tb_input *const input = tb_game_loop_input(menus->desc.loop);
     const tb_widget prompt = menus->screens[TB_GAME_MENUS_RECONNECT];
-    tb_input_window_prompt button = {0};
+    tb_input_window_prompt button = TB_ZERO;
     char number[TB_MENUS_NUMBER_CAPACITY] = {0};
     char text[TB_GAME_MENUS_TEXT_CAPACITY] = {0};
 
@@ -1654,7 +1657,7 @@ static bool tb_menus_register(tb_game_menus *menus, const char **taken)
 {
     for (size_t index = 0; index < TB_MENUS_COMMAND_COUNT; index++)
     {
-        menus->commands[index] = (tb_menus_target){.menus = menus, .index = index};
+        menus->commands[index] = TB_LITERAL(tb_menus_target){.menus = menus, .index = index};
         menus->registered[index] =
             tb_gui_register_command(menus->gui, tb_menus_command_names[index], tb_menus_on_command,
                                     &menus->commands[index]);
@@ -1731,13 +1734,13 @@ tb_game_menus_result tb_menus_create(const tb_game_menus_desc *desc, tb_menus_qu
                                      void *quit_context, tb_game_menus **menus,
                                      tb_game_menus_report *report)
 {
-    tb_game_menus_report local = {0};
+    tb_game_menus_report local = TB_ZERO;
     tb_game_menus_report *const told = report != NULL ? report : &local;
     const char *taken = NULL;
 
     TB_ASSERT(desc != NULL && menus != NULL);
     *menus = NULL;
-    *told = (tb_game_menus_report){0};
+    *told = TB_LITERAL(tb_game_menus_report) TB_ZERO;
     const char *const wrong = tb_menus_check(desc);
     if (wrong != NULL)
     {
@@ -1765,7 +1768,7 @@ tb_game_menus_result tb_menus_create(const tb_game_menus_desc *desc, tb_menus_qu
                                                  sizeof(*made->customs));
     for (size_t index = 0; index < desc->item_count; index++)
     {
-        made->customs[index] = (tb_menus_target){.menus = made, .index = index};
+        made->customs[index] = TB_LITERAL(tb_menus_target){.menus = made, .index = index};
     }
     if (!tb_menus_register(made, &taken))
     {
@@ -1788,7 +1791,7 @@ tb_game_menus_result tb_menus_create(const tb_game_menus_desc *desc, tb_menus_qu
     {
         const tb_game_menus_screen screen = (tb_game_menus_screen)index;
         tb_widget built = TB_WIDGET_NONE;
-        made->watches[index] = (tb_menus_target){.menus = made, .screen = screen};
+        made->watches[index] = TB_LITERAL(tb_menus_target){.menus = made, .screen = screen};
         if (!tb_menus_wants(made, screen, told))
         {
             continue;

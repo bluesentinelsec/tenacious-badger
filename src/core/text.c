@@ -313,7 +313,7 @@ bool tb_text_cut(tb_text text, tb_text separator, tb_text *before, tb_text *afte
 
 tb_text_splitter tb_text_split(tb_text text, tb_text separator)
 {
-    tb_text_splitter splitter = {0};
+    tb_text_splitter splitter = TB_ZERO;
 
     TB_ASSERT_MSG(tb_text_is_valid(text), "a text with a length must have bytes");
     TB_ASSERT_MSG(tb_text_is_valid(separator), "a text with a length must have bytes");

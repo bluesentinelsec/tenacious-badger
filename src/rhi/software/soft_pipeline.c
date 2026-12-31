@@ -212,15 +212,15 @@ static soft_varying link_varying(soft_pipeline *pipeline, const semantic *name, 
 {
     if (is(name, "SV_Position"))
     {
-        return (soft_varying){SOFT_VARYING_POSITION, component};
+        return TB_LITERAL(soft_varying){SOFT_VARYING_POSITION, component};
     }
     if (is(name, "SV_IsFrontFace"))
     {
-        return (soft_varying){SOFT_VARYING_FRONT, 0};
+        return TB_LITERAL(soft_varying){SOFT_VARYING_FRONT, 0};
     }
     if (lane == TB_SOFT_NO_LANE)
     {
-        return (soft_varying){SOFT_VARYING_NONE, 0};
+        return TB_LITERAL(soft_varying){SOFT_VARYING_NONE, 0};
     }
     const soft_varying made = {flat ? SOFT_VARYING_FLAT : SOFT_VARYING_SMOOTH,
                                pipeline->kept_count};

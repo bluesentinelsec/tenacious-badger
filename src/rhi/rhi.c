@@ -42,7 +42,7 @@ void tb_rhi_succeed(tb_rhi_error *error)
 {
     if (error != NULL)
     {
-        *error = (tb_rhi_error)TB_RHI_ERROR_INIT;
+        *error = TB_LITERAL(tb_rhi_error) TB_RHI_ERROR_INIT;
     }
 }
 
@@ -94,7 +94,7 @@ void tb_rhi_table_give(tb_rhi_table *table, uint32_t index)
     tb_rhi_slot *const slot = tb_rhi_table_at(table, index);
     const uint32_t generation = slot->generation;
 
-    *slot = (tb_rhi_slot){0};
+    *slot = TB_LITERAL(tb_rhi_slot){0};
     slot->generation = generation;
     if (table->vacant_count == table->vacant_capacity)
     {
@@ -114,7 +114,7 @@ static void tb_rhi_table_release(tb_rhi_table *table)
     }
     tb_free(table->chunks);
     tb_free(table->vacant);
-    *table = (tb_rhi_table){0};
+    *table = TB_LITERAL(tb_rhi_table){0};
 }
 
 tb_rhi_slot *tb_rhi_slot_of(tb_rhi_device *device, tb_rhi_kind kind, uint32_t index,
@@ -190,7 +190,7 @@ tb_rhi_result tb_rhi_indices_take(tb_rhi_index_pool *pool, bool read, uint32_t w
     bool full = false;
 
     TB_ASSERT(writes <= TB_RHI_MAX_MIPS);
-    *indices = (tb_rhi_indices){.read = TB_RHI_NO_INDEX, .write = TB_RHI_NO_INDEX};
+    *indices = TB_LITERAL(tb_rhi_indices){.read = TB_RHI_NO_INDEX, .write = TB_RHI_NO_INDEX};
     if (read)
     {
         indices->read = tb_rhi_index_take(pool);
@@ -214,7 +214,7 @@ tb_rhi_result tb_rhi_indices_take(tb_rhi_index_pool *pool, bool read, uint32_t w
     if (full)
     {
         tb_rhi_indices_give(pool, indices);
-        *indices = (tb_rhi_indices){.read = TB_RHI_NO_INDEX, .write = TB_RHI_NO_INDEX};
+        *indices = TB_LITERAL(tb_rhi_indices){.read = TB_RHI_NO_INDEX, .write = TB_RHI_NO_INDEX};
         return tb_rhi_fail(error, TB_RHI_OUT_OF_MEMORY,
                            "every one of the %u bindless indices is in use", pool->capacity);
     }
@@ -333,7 +333,7 @@ void tb_rhi_retire(tb_rhi_device *device, tb_rhi_kind kind, uint32_t index, uint
         device->retired = (tb_rhi_retired *)tb_realloc_array(
             device->retired, device->retired_capacity, sizeof(*device->retired));
     }
-    device->retired[device->retired_count] = (tb_rhi_retired){
+    device->retired[device->retired_count] = TB_LITERAL(tb_rhi_retired){
         .kind = kind, .object = slot->object, .indices = slot->indices, .after = device->submitted};
     device->retired_count++;
     tb_rhi_release_description(kind, slot);
@@ -612,7 +612,7 @@ tb_rhi_result tb_rhi_buffer_create(tb_rhi_device *device, const tb_rhi_buffer_de
 
     TB_ASSERT(device != NULL && desc != NULL && buffer != NULL);
     TB_ASSERT_MSG(desc->size > 0, "a buffer of no bytes");
-    *buffer = (tb_rhi_buffer){0};
+    *buffer = TB_LITERAL(tb_rhi_buffer){0};
     tb_mutex_lock(&device->lock);
     result =
         tb_rhi_indices_take(&device->resources, (desc->usage & TB_RHI_BUFFER_SHADER_READ) != 0,
@@ -740,7 +740,7 @@ tb_rhi_result tb_rhi_texture_create(tb_rhi_device *device, const tb_rhi_texture_
     tb_rhi_result result = TB_RHI_OK;
 
     TB_ASSERT(device != NULL && desc != NULL && texture != NULL);
-    *texture = (tb_rhi_texture){0};
+    *texture = TB_LITERAL(tb_rhi_texture){0};
     filled = tb_rhi_texture_defaults(desc);
     tb_rhi_texture_check(&filled);
     if (filled.width > device->info.max_texture_size ||
@@ -836,7 +836,7 @@ tb_rhi_result tb_rhi_sampler_create(tb_rhi_device *device, const tb_rhi_sampler_
 
     TB_ASSERT(device != NULL && desc != NULL && sampler != NULL);
     TB_ASSERT_MSG(desc->anisotropy <= 16, "anisotropy above 16");
-    *sampler = (tb_rhi_sampler){0};
+    *sampler = TB_LITERAL(tb_rhi_sampler){0};
     tb_mutex_lock(&device->lock);
     result = tb_rhi_indices_take(&device->samplers, true, 0, &indices, error);
     tb_mutex_unlock(&device->lock);
@@ -899,7 +899,7 @@ tb_rhi_result tb_rhi_shader_create_with_origin(tb_rhi_device *device,
     TB_ASSERT_MSG(desc->code != NULL && desc->size > 0, "a shader of no bytes");
     TB_ASSERT_MSG(desc->entry == NULL || tb_str_length(desc->entry) < TB_RHI_ENTRY_CAPACITY,
                   "an entry point's name too long");
-    *shader = (tb_rhi_shader){0};
+    *shader = TB_LITERAL(tb_rhi_shader){0};
     (void)tb_fmt_buffer(entry, sizeof(entry), "%s", desc->entry == NULL ? "main" : desc->entry);
     kept = *desc;
     kept.entry = entry;
@@ -987,7 +987,7 @@ tb_rhi_result tb_rhi_graphics_pipeline_create(tb_rhi_device *device,
         TB_ASSERT_MSG(desc->attributes[index].buffer < desc->buffer_count,
                       "an attribute of a vertex buffer the pipeline lacks");
     }
-    *pipeline = (tb_rhi_pipeline){0};
+    *pipeline = TB_LITERAL(tb_rhi_pipeline){0};
     vertex = tb_rhi_shader_slot(device, desc->vertex, TB_RHI_STAGE_VERTEX);
     if (desc->pixel.generation != 0)
     {
@@ -1041,7 +1041,7 @@ tb_rhi_result tb_rhi_compute_pipeline_create(tb_rhi_device *device,
     tb_rhi_result result = TB_RHI_OK;
 
     TB_ASSERT(device != NULL && desc != NULL && pipeline != NULL);
-    *pipeline = (tb_rhi_pipeline){0};
+    *pipeline = TB_LITERAL(tb_rhi_pipeline){0};
     compute = tb_rhi_shader_slot(device, desc->compute, TB_RHI_STAGE_COMPUTE);
     result = device->table->compute_pipeline_create(device->state, desc, compute->object,
                                                     &compute->desc.shader->desc, &object, error);
@@ -1090,14 +1090,14 @@ void tb_rhi_register_images(tb_rhi_swap_chain *chain, const tb_rhi_swap_chain_im
                                                 none, "swap chain", &slot);
         chain->images[index].generation = slot->generation;
         slot->chain_owned = true;
-        slot->desc.texture = (tb_rhi_texture_desc){.kind = TB_RHI_TEXTURE_2D,
-                                                   .format = images->format,
-                                                   .width = images->width,
-                                                   .height = images->height,
-                                                   .layers = 1,
-                                                   .mips = 1,
-                                                   .samples = 1,
-                                                   .usage = TB_RHI_TEXTURE_RENDER_TARGET};
+        slot->desc.texture = TB_LITERAL(tb_rhi_texture_desc){.kind = TB_RHI_TEXTURE_2D,
+                                                             .format = images->format,
+                                                             .width = images->width,
+                                                             .height = images->height,
+                                                             .layers = 1,
+                                                             .mips = 1,
+                                                             .samples = 1,
+                                                             .usage = TB_RHI_TEXTURE_RENDER_TARGET};
     }
     chain->image_count = images->count;
     tb_mutex_unlock(&device->lock);
@@ -1111,7 +1111,7 @@ void tb_rhi_unregister_images(tb_rhi_swap_chain *chain)
     for (uint32_t index = 0; index < chain->image_count; index++)
     {
         tb_rhi_table_give(&device->tables[TB_RHI_KIND_TEXTURE], chain->images[index].index);
-        chain->images[index] = (tb_rhi_texture){0};
+        chain->images[index] = TB_LITERAL(tb_rhi_texture){0};
     }
     chain->image_count = 0;
     tb_mutex_unlock(&device->lock);
@@ -1120,7 +1120,7 @@ void tb_rhi_unregister_images(tb_rhi_swap_chain *chain)
 bool tb_rhi_display_of(tb_rhi_device *device, struct tb_window *window, tb_rhi_display *display)
 {
     TB_ASSERT(device != NULL && window != NULL && display != NULL);
-    *display = (tb_rhi_display){0};
+    *display = TB_LITERAL(tb_rhi_display){0};
     if (device->table->display_of == NULL)
     {
         return false;
@@ -1134,7 +1134,7 @@ tb_rhi_result tb_rhi_swap_chain_create(tb_rhi_device *device, struct tb_window *
                                        tb_rhi_swap_chain **chain, tb_rhi_error *error)
 {
     tb_rhi_swap_chain_desc filled = TB_ZERO;
-    tb_rhi_swap_chain_images images = {0};
+    tb_rhi_swap_chain_images images = TB_ZERO;
     tb_rhi_swap_chain *made = NULL;
     void *object = NULL;
     tb_rhi_result result = TB_RHI_OK;
@@ -1226,7 +1226,7 @@ tb_rhi_result tb_rhi_swap_chain_present(tb_rhi_swap_chain *chain)
 tb_rhi_result tb_rhi_swap_chain_resize(tb_rhi_swap_chain *chain, uint32_t width, uint32_t height,
                                        bool vsync, tb_rhi_error *error)
 {
-    tb_rhi_swap_chain_images images = {0};
+    tb_rhi_swap_chain_images images = TB_ZERO;
     tb_rhi_device *device = NULL;
     tb_rhi_result result = TB_RHI_OK;
 

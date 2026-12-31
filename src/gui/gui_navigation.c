@@ -173,7 +173,7 @@ bool tb_gui_map_key(tb_gui *gui, tb_key key, uint32_t modifiers, tb_gui_nav acti
             &gui->blocks, navigation->keys, navigation->key_capacity, sizeof(*navigation->keys));
     }
     navigation->keys[navigation->key_count] =
-        (tb_gui_key_binding){.key = key, .modifiers = modifiers, .action = action};
+        TB_LITERAL(tb_gui_key_binding){.key = key, .modifiers = modifiers, .action = action};
     navigation->key_count++;
     return true;
 }
@@ -282,7 +282,7 @@ void tb_gui_feed_navigation(tb_gui *gui, tb_gui_nav action)
             sizeof(*navigation->actions));
     }
     navigation->actions[navigation->action_count] =
-        (tb_gui_fed_action){.action = action, .position = gui->queue_count};
+        TB_LITERAL(tb_gui_fed_action){.action = action, .position = gui->queue_count};
     navigation->action_count++;
 }
 
@@ -373,7 +373,7 @@ static tb_gui_nav_record *tb_gui_record_made(tb_widget widget)
             sizeof(*navigation->records));
     }
     tb_gui_nav_record *const made = &navigation->records[navigation->record_count];
-    *made = (tb_gui_nav_record){.widget = widget};
+    *made = TB_LITERAL(tb_gui_nav_record){.widget = widget};
     navigation->record_count++;
     return made;
 }
@@ -746,7 +746,7 @@ void tb_gui_remember_focus(tb_gui *gui, tb_widget holder)
             sizeof(*navigation->memories));
     }
     navigation->memories[navigation->memory_count] =
-        (tb_gui_focus_memory){.holder = holder.index, .focus = gui->focus};
+        TB_LITERAL(tb_gui_focus_memory){.holder = holder.index, .focus = gui->focus};
     navigation->memory_count++;
 }
 
@@ -952,8 +952,8 @@ static uint32_t tb_gui_nearest(tb_gui *gui, uint32_t scope, tb_canvas_rect from,
             const float distance = hypotf(fmaxf(gap.along, 0.0f), gap.across);
             if (gap.along >= -TB_GUI_NAV_EPSILON && tb_gui_beats(&best, gap.overlaps, distance))
             {
-                best =
-                    (tb_gui_nav_best){.index = at, .distance = distance, .overlaps = gap.overlaps};
+                best = TB_LITERAL(tb_gui_nav_best){
+                    .index = at, .distance = distance, .overlaps = gap.overlaps};
             }
         }
         at = tb_gui_walk_next(gui, at, scope, walked);

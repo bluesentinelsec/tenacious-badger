@@ -79,9 +79,9 @@ static bool tb_reflex_available(tb_rhi_device *device, tb_latency_error *error)
 
 static void tb_reflex_set_mode(void *state, tb_latency_mode mode)
 {
-    static const uint32_t modes[] = {[TB_LATENCY_OFF] = TB_SL_REFLEX_OFF,
-                                     [TB_LATENCY_ON] = TB_SL_REFLEX_LOW_LATENCY,
-                                     [TB_LATENCY_BOOST] = TB_SL_REFLEX_BOOST};
+    static const uint32_t modes[] = {TB_ENTRY(TB_LATENCY_OFF, TB_SL_REFLEX_OFF),
+                                     TB_ENTRY(TB_LATENCY_ON, TB_SL_REFLEX_LOW_LATENCY),
+                                     TB_ENTRY(TB_LATENCY_BOOST, TB_SL_REFLEX_BOOST)};
     const tb_reflex *const reflex = (const tb_reflex *)state;
     const tb_sl_reflex_options options = {.base = TB_SL_REFLEX_OPTIONS_BASE, .mode = modes[mode]};
 
@@ -96,7 +96,7 @@ static bool tb_reflex_fail(tb_latency_error *error, const char *what, int result
 
 static bool tb_reflex_read(tb_reflex *reflex)
 {
-    reflex->state.base = (tb_sl_base)TB_SL_REFLEX_STATE_BASE;
+    reflex->state.base = TB_LITERAL(tb_sl_base) TB_SL_REFLEX_STATE_BASE;
     return reflex->get_state(&reflex->state) == TB_SL_OK;
 }
 
@@ -235,7 +235,7 @@ static bool tb_reflex_report(void *state, tb_latency_report *report)
     {
         return false;
     }
-    *report = (tb_latency_report){
+    *report = TB_LITERAL(tb_latency_report){
         .frame = last->frame,
         .submit_seconds = tb_reflex_seconds(last->simulation_start, last->submit_end),
         .gpu_seconds = (double)last->gpu_active_microseconds / TB_REFLEX_MICROSECONDS,

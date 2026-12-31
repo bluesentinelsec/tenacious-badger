@@ -210,8 +210,8 @@ tb_game_loop *tb_game_loop_create(const tb_game_loop_options *options)
     }
     else
     {
-        loop->clock =
-            (tb_game_clock){.now = tb_game_platform_now, .wait_until = tb_game_platform_wait_until};
+        loop->clock = TB_LITERAL(tb_game_clock){.now = tb_game_platform_now,
+                                                .wait_until = tb_game_platform_wait_until};
     }
     tb_engine_settings_window_options(loop->settings, NULL, &loop->window_options);
     loop->backend =
@@ -398,7 +398,7 @@ static void tb_game_loop_plug(tb_game_loop *loop, size_t slot, const tb_gamepad_
         .type = TB_GAMEPAD_EVENT_CONNECTED, .slot = slot, .player = TB_INPUT_NO_PLAYER};
 
     pad->connected = true;
-    pad->info = info != NULL ? *info : (tb_gamepad_info){0};
+    pad->info = info != NULL ? *info : TB_LITERAL(tb_gamepad_info) TB_ZERO;
     event.info = pad->info;
     if (loop->input != NULL)
     {
@@ -460,9 +460,9 @@ static void tb_game_loop_unplug(tb_game_loop *loop, size_t slot)
     {
         tb_game_loop_lose(loop, slot, &event);
     }
-    pad->state = (tb_gamepad_state){0};
+    pad->state = TB_LITERAL(tb_gamepad_state){0};
     tb_game_loop_feed_pad(loop, slot);
-    *pad = (tb_game_pad){0};
+    *pad = TB_LITERAL(tb_game_pad){0};
     if (loop->input != NULL)
     {
         tb_input_assign_device(loop->input, TB_INPUT_DEVICE_GAMEPAD(slot), TB_INPUT_NO_PLAYER);
@@ -660,7 +660,7 @@ bool tb_game_loop_action_prompt(const tb_game_loop *loop, size_t player, tb_inpu
 {
     TB_ASSERT(loop != NULL);
     TB_ASSERT(prompt != NULL);
-    *prompt = (tb_input_window_prompt){.glyph = ""};
+    *prompt = TB_LITERAL(tb_input_window_prompt){.glyph = ""};
     if (loop->input == NULL)
     {
         return false;

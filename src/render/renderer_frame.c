@@ -112,9 +112,9 @@ tb_vec4 tb_renderer_display_clear(const tb_renderer *renderer, tb_vec4 display)
     }
     /* coverage-on */
     const float exposure = tb_renderer_exposure_scale(renderer);
-    return (tb_vec4){tb_renderer_display_channel(display.x, exposure),
-                     tb_renderer_display_channel(display.y, exposure),
-                     tb_renderer_display_channel(display.z, exposure), display.w};
+    return TB_LITERAL(tb_vec4){tb_renderer_display_channel(display.x, exposure),
+                               tb_renderer_display_channel(display.y, exposure),
+                               tb_renderer_display_channel(display.z, exposure), display.w};
 }
 
 bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_vec4 clear)
@@ -216,8 +216,8 @@ void tb_renderer_add_draw(tb_renderer *renderer, const tb_renderer_draw *draw)
     if (!draw->skinned)
     {
         renderer->draws[renderer->draw_count].bounds = tb_sphere_transformed(
-            &draw->transform, (tb_shadow_sphere){.center = draw->mesh->bound_center,
-                                                 .radius = draw->mesh->bound_radius});
+            &draw->transform, TB_LITERAL(tb_shadow_sphere){.center = draw->mesh->bound_center,
+                                                           .radius = draw->mesh->bound_radius});
     }
     tb_renderer_motion_follow(renderer, &renderer->draws[renderer->draw_count]);
     renderer->draw_count++;
@@ -246,7 +246,7 @@ void tb_renderer_draw_custom(tb_renderer *renderer, tb_renderer_draw_function *d
         renderer->customs = (tb_renderer_custom *)tb_realloc_array(
             renderer->customs, renderer->custom_capacity, sizeof(*renderer->customs));
     }
-    renderer->customs[renderer->custom_count] = (tb_renderer_custom){draw, context};
+    renderer->customs[renderer->custom_count] = TB_LITERAL(tb_renderer_custom){draw, context};
     renderer->custom_count++;
 }
 
@@ -343,7 +343,7 @@ static void tb_renderer_upload_draws(tb_renderer *renderer, const tb_renderer_vi
 static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recording *recording)
 {
     const tb_mat4 projection = tb_renderer_projection(renderer);
-    tb_renderer_view seen = {0};
+    tb_renderer_view seen = TB_ZERO;
     tb_vec2 jitter = {0};
 
     if (renderer->quality.temporal_aa)
@@ -369,8 +369,8 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
     seen.clip = recording->clip;
     seen.previous_clip =
         renderer->previous_clip_known ? renderer->previous_clip : recording->unjittered_clip;
-    seen.jitter = (tb_vec2){2.0f * jitter.x / (float)renderer->render_width,
-                            -2.0f * jitter.y / (float)renderer->render_height};
+    seen.jitter = TB_LITERAL(tb_vec2){2.0f * jitter.x / (float)renderer->render_width,
+                                      -2.0f * jitter.y / (float)renderer->render_height};
     if (renderer->deferred)
     {
         tb_renderer_upload_draws(renderer, &seen, &recording->seen);
@@ -484,13 +484,13 @@ static void tb_renderer_access_skinned(const tb_renderer_recording *recording,
 {
     if (recording->skinning.vertices.id != 0)
     {
-        pass->accesses[pass->access_count] = (tb_render_graph_access){
+        pass->accesses[pass->access_count] = TB_LITERAL(tb_render_graph_access){
             .buffer = recording->skinning.vertices, .state = TB_RHI_STATE_GEOMETRY};
         pass->access_count++;
     }
     if (recording->skinning.previous.id != 0)
     {
-        pass->accesses[pass->access_count] = (tb_render_graph_access){
+        pass->accesses[pass->access_count] = TB_LITERAL(tb_render_graph_access){
             .buffer = recording->skinning.previous, .state = TB_RHI_STATE_GEOMETRY};
         pass->access_count++;
     }
@@ -507,8 +507,8 @@ static void tb_renderer_access_shadows(const tb_renderer_recording *recording,
     {
         if (maps[index].id != 0)
         {
-            pass->accesses[pass->access_count] =
-                (tb_render_graph_access){.texture = maps[index], .state = TB_RHI_STATE_SHADER_READ};
+            pass->accesses[pass->access_count] = TB_LITERAL(tb_render_graph_access){
+                .texture = maps[index], .state = TB_RHI_STATE_SHADER_READ};
             pass->access_count++;
         }
     }
@@ -811,7 +811,7 @@ static void tb_renderer_add_forward_passes(tb_renderer *renderer, tb_renderer_re
         .name = "scene", .execute = tb_renderer_record_scene, .context = recording};
 
     tb_renderer_access_skinned(recording, &pass);
-    pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_CLEAR};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_CLEAR};
     memcpy(pass.colors[0].clear, &renderer->clear, sizeof(pass.colors[0].clear));
     pass.color_count = 1;
     recording->depth = tb_render_graph_create_texture(
@@ -819,13 +819,15 @@ static void tb_renderer_add_forward_passes(tb_renderer *renderer, tb_renderer_re
         TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RENDERER_DEPTH_FORMAT,
                      .width = renderer->width, .height = renderer->height),
         "depth");
-    pass.depth = (tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_CLEAR};
+    pass.depth =
+        TB_LITERAL(tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_CLEAR};
     tb_render_graph_add_pass(renderer->graph, &pass);
     if (recording->lines_offset[1] != UINT64_MAX)
     {
-        pass = (tb_render_graph_pass){
+        pass = TB_LITERAL(tb_render_graph_pass){
             .name = "debug on top", .execute = tb_renderer_record_overlay, .context = recording};
-        pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_KEEP};
+        pass.colors[0] =
+            TB_LITERAL(tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_KEEP};
         pass.color_count = 1;
         tb_render_graph_add_pass(renderer->graph, &pass);
     }
@@ -850,8 +852,8 @@ static void tb_renderer_add_gbuffer_pass(tb_renderer *renderer, tb_renderer_reco
         recording->gbuffer[target] = tb_renderer_target(renderer, formats[target], names[target]);
         /* The lighting pass reads the G-buffer only where depth says a
          * mesh was drawn, so what was there before need not be cleared. */
-        pass.colors[target] =
-            (tb_render_graph_color){.texture = recording->gbuffer[target], .load = TB_RHI_LOAD_ANY};
+        pass.colors[target] = TB_LITERAL(tb_render_graph_color){
+            .texture = recording->gbuffer[target], .load = TB_RHI_LOAD_ANY};
     }
     /* Motion is read everywhere. */
     recording->gbuffer[TB_RENDERER_GBUFFER_MOTION] = tb_render_graph_create_texture(
@@ -861,12 +863,13 @@ static void tb_renderer_add_gbuffer_pass(tb_renderer *renderer, tb_renderer_reco
                      .clear = {TB_RENDERER_NO_MOTION, TB_RENDERER_NO_MOTION}),
         "motion");
     pass.colors[TB_RENDERER_GBUFFER_MOTION] =
-        (tb_render_graph_color){.texture = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION],
-                                .load = TB_RHI_LOAD_CLEAR,
-                                .clear = {TB_RENDERER_NO_MOTION, TB_RENDERER_NO_MOTION}};
+        TB_LITERAL(tb_render_graph_color){.texture = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION],
+                                          .load = TB_RHI_LOAD_CLEAR,
+                                          .clear = {TB_RENDERER_NO_MOTION, TB_RENDERER_NO_MOTION}};
     pass.color_count = TB_RENDERER_GBUFFER_TARGETS;
     recording->depth = tb_renderer_target(renderer, TB_RENDERER_DEPTH_FORMAT, "depth");
-    pass.depth = (tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_CLEAR};
+    pass.depth =
+        TB_LITERAL(tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_CLEAR};
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
@@ -892,15 +895,15 @@ static void tb_renderer_add_scene_behind_pass(tb_renderer *renderer,
     recording->settled = tb_renderer_rays_settle(renderer, &recording->rays, recording->scene);
     recording->behind[0] = tb_renderer_target(renderer, TB_RENDERER_SCENE_FORMAT, "light behind");
     recording->behind[1] = tb_renderer_target(renderer, TB_RENDERER_BEHIND_FORMAT, "depth behind");
-    pass.accesses[0] =
-        (tb_render_graph_access){.texture = recording->settled, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[1] =
-        (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->settled,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[1] = TB_LITERAL(tb_render_graph_access){.texture = recording->depth,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 2;
     pass.colors[0] =
-        (tb_render_graph_color){.texture = recording->behind[0], .load = TB_RHI_LOAD_ANY};
+        TB_LITERAL(tb_render_graph_color){.texture = recording->behind[0], .load = TB_RHI_LOAD_ANY};
     pass.colors[1] =
-        (tb_render_graph_color){.texture = recording->behind[1], .load = TB_RHI_LOAD_ANY};
+        TB_LITERAL(tb_render_graph_color){.texture = recording->behind[1], .load = TB_RHI_LOAD_ANY};
     pass.color_count = 2;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
@@ -925,25 +928,27 @@ static void tb_renderer_add_transparent_pass(tb_renderer *renderer,
     tb_renderer_access_shadows(recording, &pass);
     for (size_t copy = 0; copy < 2 && tb_renderer_reads_behind(renderer); copy++)
     {
-        pass.accesses[pass.access_count] = (tb_render_graph_access){
+        pass.accesses[pass.access_count] = TB_LITERAL(tb_render_graph_access){
             .texture = recording->behind[copy], .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count++;
     }
     if (recording->fog.gathered.id != 0)
     {
-        pass.accesses[pass.access_count] = (tb_render_graph_access){
+        pass.accesses[pass.access_count] = TB_LITERAL(tb_render_graph_access){
             .texture = recording->fog.gathered, .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count++;
     }
-    pass.colors[0] = (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_KEEP};
-    pass.colors[1] = (tb_render_graph_color){
+    pass.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_KEEP};
+    pass.colors[1] = TB_LITERAL(tb_render_graph_color){
         .texture = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION], .load = TB_RHI_LOAD_KEEP};
     recording->temporal.seen_through =
         tb_renderer_target(renderer, TB_RENDERER_SEEN_THROUGH_FORMAT, "surfaces seen through");
-    pass.colors[2] = (tb_render_graph_color){.texture = recording->temporal.seen_through,
-                                             .load = TB_RHI_LOAD_CLEAR};
+    pass.colors[2] = TB_LITERAL(tb_render_graph_color){.texture = recording->temporal.seen_through,
+                                                       .load = TB_RHI_LOAD_CLEAR};
     pass.color_count = 3;
-    pass.depth = (tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_KEEP};
+    pass.depth =
+        TB_LITERAL(tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_KEEP};
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
@@ -975,34 +980,35 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
     recording->occlusion.normal = recording->gbuffer[1];
     tb_renderer_occlusion_record(renderer, &recording->occlusion);
     recording->scene = tb_renderer_target(renderer, TB_RENDERER_SCENE_FORMAT, "scene color");
-    pass = (tb_render_graph_pass){
+    pass = TB_LITERAL(tb_render_graph_pass){
         .name = "lighting", .execute = tb_renderer_record_lighting, .context = recording};
     for (uint32_t target = 0; target < TB_RENDERER_GBUFFER_MOTION; target++)
     {
-        pass.accesses[target] = (tb_render_graph_access){.texture = recording->gbuffer[target],
-                                                         .state = TB_RHI_STATE_SHADER_READ};
+        pass.accesses[target] = TB_LITERAL(tb_render_graph_access){
+            .texture = recording->gbuffer[target], .state = TB_RHI_STATE_SHADER_READ};
     }
-    pass.accesses[TB_RENDERER_GBUFFER_MOTION] =
-        (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[TB_RENDERER_GBUFFER_MOTION] = TB_LITERAL(tb_render_graph_access){
+        .texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = TB_RENDERER_GBUFFER_MOTION + 1u;
     tb_renderer_access_shadows(recording, &pass);
     for (size_t effect = 0; effect < TB_RAY_EFFECT_COUNT; effect++)
     {
         if (recording->rays.signals[effect].output.id != 0)
         {
-            pass.accesses[pass.access_count] =
-                (tb_render_graph_access){.texture = recording->rays.signals[effect].output,
-                                         .state = TB_RHI_STATE_SHADER_READ};
+            pass.accesses[pass.access_count] = TB_LITERAL(tb_render_graph_access){
+                .texture = recording->rays.signals[effect].output,
+                .state = TB_RHI_STATE_SHADER_READ};
             pass.access_count++;
         }
     }
     if (recording->occlusion.output.id != 0)
     {
-        pass.accesses[pass.access_count] = (tb_render_graph_access){
+        pass.accesses[pass.access_count] = TB_LITERAL(tb_render_graph_access){
             .texture = recording->occlusion.output, .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count++;
     }
-    pass.colors[0] = (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_ANY};
     if (recording->lighting == UINT64_MAX)
     {
         /* The frame's uploads had no room for the lighting: the clear color. */
@@ -1011,31 +1017,33 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
     }
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
-    recording->reflection = (tb_reflection_recording){.projection = recording->projection,
-                                                      .lighting = recording->lighting,
-                                                      .base_color = recording->gbuffer[0],
-                                                      .normal = recording->gbuffer[1],
-                                                      .surface = recording->gbuffer[2],
-                                                      .depth = recording->depth,
-                                                      .occlusion = recording->occlusion.output,
-                                                      .scene = recording->scene};
+    recording->reflection =
+        TB_LITERAL(tb_reflection_recording){.projection = recording->projection,
+                                            .lighting = recording->lighting,
+                                            .base_color = recording->gbuffer[0],
+                                            .normal = recording->gbuffer[1],
+                                            .surface = recording->gbuffer[2],
+                                            .depth = recording->depth,
+                                            .occlusion = recording->occlusion.output,
+                                            .scene = recording->scene};
     tb_renderer_reflection_record(renderer, &recording->reflection);
     if (renderer->custom_count > 0 || recording->sky != UINT64_MAX)
     {
-        pass = (tb_render_graph_pass){
+        pass = TB_LITERAL(tb_render_graph_pass){
             .name = "forward", .execute = tb_renderer_record_forward, .context = recording};
-        pass.colors[0] =
-            (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_KEEP};
+        pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = recording->scene,
+                                                           .load = TB_RHI_LOAD_KEEP};
         pass.color_count = 1;
-        pass.depth = (tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_KEEP};
+        pass.depth = TB_LITERAL(tb_render_graph_depth){.texture = recording->depth,
+                                                       .load = TB_RHI_LOAD_KEEP};
         tb_render_graph_add_pass(renderer->graph, &pass);
     }
-    recording->fog = (tb_fog_recording){.lighting = recording->lighting,
-                                        .depth = recording->depth,
-                                        .shadows = recording->shadows.map,
-                                        .light_shadows = recording->light_shadows.atlas,
-                                        .scene = recording->scene,
-                                        .clip = recording->unjittered_clip};
+    recording->fog = TB_LITERAL(tb_fog_recording){.lighting = recording->lighting,
+                                                  .depth = recording->depth,
+                                                  .shadows = recording->shadows.map,
+                                                  .light_shadows = recording->light_shadows.atlas,
+                                                  .scene = recording->scene,
+                                                  .clip = recording->unjittered_clip};
     tb_renderer_fog_record(renderer, &recording->fog);
     tb_renderer_add_transparent_pass(renderer, recording);
     if (recording->temporal.constants != UINT64_MAX)
@@ -1057,65 +1065,66 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
             tb_renderer_temporal_record(renderer, &recording->temporal);
         }
     }
-    recording->exposure = (tb_exposure_recording){
+    recording->exposure = TB_LITERAL(tb_exposure_recording){
         .scene = recording->temporal.constants != UINT64_MAX ? recording->temporal.output
                                                              : recording->scene};
     tb_renderer_exposure_record(renderer, &recording->exposure);
     recording->pictured = recording->exposure.scene;
-    recording->lens = (tb_lens_recording){.projection = recording->projection,
-                                          .scene = recording->pictured,
-                                          .depth = recording->depth};
+    recording->lens = TB_LITERAL(tb_lens_recording){.projection = recording->projection,
+                                                    .scene = recording->pictured,
+                                                    .depth = recording->depth};
     tb_renderer_lens_record(renderer, &recording->lens);
     if (recording->lens.output.id != 0)
     {
         recording->pictured = recording->lens.output;
     }
-    recording->motion_blur =
-        (tb_motion_blur_recording){.jitter = recording->temporal.jitter,
-                                   .scene = recording->pictured,
-                                   .depth = recording->depth,
-                                   .motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION],
-                                   .projection = recording->projection};
+    recording->motion_blur = TB_LITERAL(tb_motion_blur_recording){
+        .jitter = recording->temporal.jitter,
+        .scene = recording->pictured,
+        .depth = recording->depth,
+        .motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION],
+        .projection = recording->projection};
     tb_renderer_motion_blur_record(renderer, recording->unjittered_clip, &recording->motion_blur);
     if (recording->motion_blur.output.id != 0)
     {
         recording->pictured = recording->motion_blur.output;
     }
-    recording->bloom = (tb_bloom_recording){.scene = recording->pictured};
+    recording->bloom = TB_LITERAL(tb_bloom_recording){.scene = recording->pictured};
     tb_renderer_bloom_record(renderer, &recording->bloom);
-    pass = (tb_render_graph_pass){
+    pass = TB_LITERAL(tb_render_graph_pass){
         .name = "tonemap", .execute = tb_renderer_record_tonemap, .context = recording};
-    pass.accesses[0] =
-        (tb_render_graph_access){.texture = recording->pictured, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->pictured,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;
     if (recording->exposure.output.id != 0)
     {
-        pass.accesses[1] = (tb_render_graph_access){.texture = recording->exposure.output,
-                                                    .state = TB_RHI_STATE_SHADER_READ};
+        pass.accesses[1] = TB_LITERAL(tb_render_graph_access){.texture = recording->exposure.output,
+                                                              .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count = 2;
     }
     if (recording->bloom.output.id != 0)
     {
-        pass.accesses[pass.access_count] = (tb_render_graph_access){
+        pass.accesses[pass.access_count] = TB_LITERAL(tb_render_graph_access){
             .texture = recording->bloom.output, .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count++;
     }
     /* The bars beside the viewport are cleared to the policy's color; the
      * scene covers the whole of the viewport's target. */
-    pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_CLEAR};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_CLEAR};
     memcpy(pass.colors[0].clear, &renderer->viewport_policy.bar_color,
            sizeof(pass.colors[0].clear));
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
     if (recording->lines_offset[0] != UINT64_MAX || recording->lines_offset[1] != UINT64_MAX)
     {
-        pass = (tb_render_graph_pass){.name = "debug lines",
-                                      .execute = tb_renderer_record_output_lines,
-                                      .context = recording};
-        pass.accesses[0] = (tb_render_graph_access){.texture = recording->depth,
-                                                    .state = TB_RHI_STATE_SHADER_READ};
+        pass = TB_LITERAL(tb_render_graph_pass){.name = "debug lines",
+                                                .execute = tb_renderer_record_output_lines,
+                                                .context = recording};
+        pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->depth,
+                                                              .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count = 1;
-        pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_KEEP};
+        pass.colors[0] =
+            TB_LITERAL(tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_KEEP};
         pass.color_count = 1;
         tb_render_graph_add_pass(renderer->graph, &pass);
     }
@@ -1193,14 +1202,14 @@ static void tb_renderer_keep_capture(tb_renderer *renderer, uint64_t submission,
     renderer->captured_height = renderer->height;
     tb_free(padded);
     tb_rhi_buffer_destroy(renderer->device, renderer->capture);
-    renderer->capture = (tb_rhi_buffer){0};
+    renderer->capture = TB_LITERAL(tb_rhi_buffer){0};
 }
 
 tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
 {
     tb_renderer_recording recording = {0};
     tb_renderer_capturing capturing = {0};
-    tb_canvas_recording canvas = {0};
+    tb_canvas_recording canvas = TB_ZERO;
     tb_generation_recording generation = {0};
     tb_finish_recording finish = {0};
     tb_render_graph_texture chain = {0};
@@ -1273,19 +1282,20 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
         renderer->captured = NULL;
         renderer->captured_width = 0;
         renderer->captured_height = 0;
-        capturing = (tb_renderer_capturing){renderer, chain, (renderer->width * 4u + 255u) & ~255u};
+        capturing = TB_LITERAL(tb_renderer_capturing){renderer, chain,
+                                                      (renderer->width * 4u + 255u) & ~255u};
         if (tb_rhi_buffer_create(renderer->device,
                                  TB_TEMPORARY(tb_rhi_buffer_desc,
                                               .size = (uint64_t)capturing.pitch * renderer->height,
                                               .memory = TB_RHI_MEMORY_READBACK, .name = "capture"),
                                  &renderer->capture, NULL) == TB_RHI_OK)
         {
-            pass = (tb_render_graph_pass){.name = "capture",
-                                          .never_cull = true,
-                                          .execute = tb_renderer_record_capture,
-                                          .context = &capturing};
-            pass.accesses[0] =
-                (tb_render_graph_access){.texture = chain, .state = TB_RHI_STATE_COPY_SOURCE};
+            pass = TB_LITERAL(tb_render_graph_pass){.name = "capture",
+                                                    .never_cull = true,
+                                                    .execute = tb_renderer_record_capture,
+                                                    .context = &capturing};
+            pass.accesses[0] = TB_LITERAL(tb_render_graph_access){
+                .texture = chain, .state = TB_RHI_STATE_COPY_SOURCE};
             pass.access_count = 1;
             tb_render_graph_add_pass(renderer->graph, &pass);
         }
@@ -1305,7 +1315,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     {
         /* The frame ran none of its work: there is nothing to keep. */
         tb_rhi_buffer_destroy(renderer->device, renderer->capture);
-        renderer->capture = (tb_rhi_buffer){0};
+        renderer->capture = TB_LITERAL(tb_rhi_buffer){0};
     }
     renderer->capture_next = false;
     if (result != TB_RHI_OK)

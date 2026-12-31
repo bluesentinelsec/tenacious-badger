@@ -59,7 +59,8 @@ typedef struct tb_ray_constants
 /* How many times each effect is filtered, by twice the distance each; one of two
  * pixels a cell once less, which reaches as far. */
 static const uint32_t tb_ray_filters[TB_RAY_EFFECT_COUNT] = {
-    [TB_RAY_SHADOWS] = 3u, [TB_RAY_REFLECTIONS] = 3u, [TB_RAY_BOUNCE] = 5u, [TB_RAY_LIGHTS] = 3u};
+    TB_ENTRY(TB_RAY_SHADOWS, 3u), TB_ENTRY(TB_RAY_REFLECTIONS, 3u), TB_ENTRY(TB_RAY_BOUNCE, 5u),
+    TB_ENTRY(TB_RAY_LIGHTS, 3u)};
 
 /* ---------------------------------------------------------------------------
  * Making and forgetting.
@@ -72,17 +73,17 @@ static tb_rhi_result tb_rays_make_pipelines(tb_renderer *renderer, tb_rhi_error 
         const char *path;
         const char *entry;
     } shaders[TB_RAY_PIPELINE_COUNT] = {
-        [TB_RAY_PIPELINE_SHADOWS] = {"/Engine/Private/RayEffects.hlsl", "ShadowsCS"},
-        [TB_RAY_PIPELINE_REFLECTIONS] = {"/Engine/Private/RayEffects.hlsl", "ReflectionsCS"},
-        [TB_RAY_PIPELINE_BOUNCE] = {"/Engine/Private/RayEffects.hlsl", "BounceCS"},
-        [TB_RAY_PIPELINE_LIGHTS] = {"/Engine/Private/RayEffects.hlsl", "LightsCS"},
-        [TB_RAY_PIPELINE_PATH_REFLECTIONS] = {"/Engine/Private/RayEffects.hlsl",
-                                              "PathReflectionsCS"},
-        [TB_RAY_PIPELINE_PATH_BOUNCE] = {"/Engine/Private/RayEffects.hlsl", "PathBounceCS"},
-        [TB_RAY_PIPELINE_GEOMETRY] = {"/Engine/Private/RayGeometry.hlsl", "MainCS"},
-        [TB_RAY_PIPELINE_ACCUMULATE] = {"/Engine/Private/Denoise.hlsl", "AccumulateCS"},
-        [TB_RAY_PIPELINE_FILTER] = {"/Engine/Private/Denoise.hlsl", "FilterCS"},
-        [TB_RAY_PIPELINE_UPSAMPLE] = {"/Engine/Private/Denoise.hlsl", "UpsampleCS"}};
+        TB_ENTRY(TB_RAY_PIPELINE_SHADOWS, {"/Engine/Private/RayEffects.hlsl", "ShadowsCS"}),
+        TB_ENTRY(TB_RAY_PIPELINE_REFLECTIONS, {"/Engine/Private/RayEffects.hlsl", "ReflectionsCS"}),
+        TB_ENTRY(TB_RAY_PIPELINE_BOUNCE, {"/Engine/Private/RayEffects.hlsl", "BounceCS"}),
+        TB_ENTRY(TB_RAY_PIPELINE_LIGHTS, {"/Engine/Private/RayEffects.hlsl", "LightsCS"}),
+        TB_ENTRY(TB_RAY_PIPELINE_PATH_REFLECTIONS,
+                 {"/Engine/Private/RayEffects.hlsl", "PathReflectionsCS"}),
+        TB_ENTRY(TB_RAY_PIPELINE_PATH_BOUNCE, {"/Engine/Private/RayEffects.hlsl", "PathBounceCS"}),
+        TB_ENTRY(TB_RAY_PIPELINE_GEOMETRY, {"/Engine/Private/RayGeometry.hlsl", "MainCS"}),
+        TB_ENTRY(TB_RAY_PIPELINE_ACCUMULATE, {"/Engine/Private/Denoise.hlsl", "AccumulateCS"}),
+        TB_ENTRY(TB_RAY_PIPELINE_FILTER, {"/Engine/Private/Denoise.hlsl", "FilterCS"}),
+        TB_ENTRY(TB_RAY_PIPELINE_UPSAMPLE, {"/Engine/Private/Denoise.hlsl", "UpsampleCS"})};
     tb_rhi_result result = TB_RHI_OK;
 
     for (size_t index = 0; index < TB_RAY_PIPELINE_COUNT && result == TB_RHI_OK; index++)
@@ -113,12 +114,12 @@ static void tb_rays_destroy_pipelines(tb_renderer *renderer)
     for (size_t index = 0; index < TB_RAY_PIPELINE_COUNT; index++)
     {
         tb_rhi_pipeline_destroy(renderer->device, renderer->rays.pipelines[index]);
-        renderer->rays.pipelines[index] = (tb_rhi_pipeline){0};
+        renderer->rays.pipelines[index] = TB_LITERAL(tb_rhi_pipeline){0};
     }
     for (size_t side = 0; side < 2; side++)
     {
         tb_rhi_pipeline_destroy(renderer->device, renderer->rays.seen_through[side]);
-        renderer->rays.seen_through[side] = (tb_rhi_pipeline){0};
+        renderer->rays.seen_through[side] = TB_LITERAL(tb_rhi_pipeline){0};
     }
 }
 
@@ -155,7 +156,7 @@ static void tb_rays_destroy_history(tb_renderer *renderer, tb_ray_history *histo
     {
         tb_rhi_texture_destroy(renderer->device, history->textures[index]);
     }
-    *history = (tb_ray_history){0};
+    *history = TB_LITERAL(tb_ray_history) TB_ZERO;
 }
 
 static void tb_rays_destroy_histories(tb_renderer *renderer)
@@ -184,7 +185,7 @@ void tb_renderer_rays_forget(tb_renderer *renderer)
     for (size_t index = 0; index < rays->mesh_count; index++)
     {
         tb_rhi_acceleration_destroy(renderer->device, rays->meshes[index].structure);
-        rays->meshes[index].structure = (tb_rhi_acceleration){0};
+        rays->meshes[index].structure = TB_LITERAL(tb_rhi_acceleration){0};
         rays->meshes[index].built = false;
     }
     for (size_t index = 0; index < rays->skin_count; index++)
@@ -193,10 +194,10 @@ void tb_renderer_rays_forget(tb_renderer *renderer)
     }
     rays->skin_count = 0;
     tb_rhi_acceleration_destroy(renderer->device, rays->scene);
-    rays->scene = (tb_rhi_acceleration){0};
+    rays->scene = TB_LITERAL(tb_rhi_acceleration){0};
     rays->scene_capacity = 0;
     tb_rhi_buffer_destroy(renderer->device, rays->scratch);
-    rays->scratch = (tb_rhi_buffer){0};
+    rays->scratch = TB_LITERAL(tb_rhi_buffer){0};
     rays->scratch_capacity = 0;
     rays->effects = 0;
     tb_rays_destroy_histories(renderer);
@@ -213,7 +214,7 @@ void tb_renderer_rays_destroy(tb_renderer *renderer)
     tb_free(rays->builds);
     tb_free(rays->geometries);
     tb_free(rays->instances);
-    *rays = (tb_rays){0};
+    *rays = TB_LITERAL(tb_rays) TB_ZERO;
 }
 
 size_t tb_renderer_rays_add_mesh(tb_renderer *renderer)
@@ -235,7 +236,7 @@ size_t tb_renderer_rays_add_mesh(tb_renderer *renderer)
     {
         rays->mesh_count++;
     }
-    rays->meshes[slot] = (tb_ray_mesh){.used = true};
+    rays->meshes[slot] = TB_LITERAL(tb_ray_mesh){.used = true};
     return slot;
 }
 
@@ -245,7 +246,7 @@ void tb_renderer_rays_remove_mesh(tb_renderer *renderer, size_t slot)
 
     /* The frames before may trace it: it goes once the GPU is done. */
     tb_rhi_acceleration_destroy(renderer->device, mesh->structure);
-    *mesh = (tb_ray_mesh){0};
+    *mesh = TB_LITERAL(tb_ray_mesh) TB_ZERO;
 }
 
 /* ---------------------------------------------------------------------------
@@ -260,13 +261,14 @@ static bool tb_rays_geometry_of(tb_renderer *renderer, const tb_renderer_draw *d
     const tb_mesh *const mesh = draw->mesh;
     const size_t stride = draw->skinned ? sizeof(tb_skinned_vertex) : sizeof(tb_mesh_vertex);
 
-    *geometry = (tb_rhi_ray_geometry){.vertices = mesh->vertices,
-                                      .vertex_stride = sizeof(tb_mesh_vertex),
-                                      .vertex_count = (uint32_t)(mesh->vertex_bytes / stride),
-                                      .indices = mesh->indices,
-                                      .index_count = mesh->index_count,
-                                      .index_format = TB_RHI_FORMAT_R32_UINT,
-                                      .opaque = true};
+    *geometry =
+        TB_LITERAL(tb_rhi_ray_geometry){.vertices = mesh->vertices,
+                                        .vertex_stride = sizeof(tb_mesh_vertex),
+                                        .vertex_count = (uint32_t)(mesh->vertex_bytes / stride),
+                                        .indices = mesh->indices,
+                                        .index_count = mesh->index_count,
+                                        .index_format = TB_RHI_FORMAT_R32_UINT,
+                                        .opaque = true};
     if (draw->skinned_on_cpu)
     {
         geometry->vertices = renderer->frames[renderer->slot].upload;
@@ -316,10 +318,10 @@ static void tb_rays_add_build(tb_rays *rays, tb_rhi_acceleration target,
             rays->geometries, rays->build_capacity, sizeof(*rays->geometries));
     }
     rays->builds[rays->build_count] =
-        (tb_rhi_acceleration_build){.target = target,
-                                    .geometry_count = 1,
-                                    .scratch_offset = rays->build_scratch,
-                                    .update = update};
+        TB_LITERAL(tb_rhi_acceleration_build){.target = target,
+                                              .geometry_count = 1,
+                                              .scratch_offset = rays->build_scratch,
+                                              .update = update};
     rays->geometries[rays->build_count] = *geometry;
     rays->build_scratch += scratch;
     rays->build_count++;
@@ -361,7 +363,7 @@ static tb_rhi_acceleration tb_rays_bent(tb_renderer *renderer, size_t index,
     }
     if (index == rays->skin_count)
     {
-        rays->skins[index] = (tb_ray_skin){0};
+        rays->skins[index] = TB_LITERAL(tb_ray_skin) TB_ZERO;
         rays->skin_count++;
     }
     skin = &rays->skins[index];
@@ -386,7 +388,7 @@ static tb_rhi_ray_instance tb_rays_instance(const tb_renderer_draw *draw,
 {
     const tb_vec4 *const columns = draw->transform.columns;
 
-    return (tb_rhi_ray_instance){
+    return TB_LITERAL(tb_rhi_ray_instance){
         .bottom = bottom,
         .transform = {{columns[0].x, columns[1].x, columns[2].x, columns[3].x},
                       {columns[0].y, columns[1].y, columns[2].y, columns[3].y},
@@ -416,7 +418,7 @@ static void tb_rays_make_scene(tb_renderer *renderer, uint32_t instances)
         capacity *= 2u;
     }
     tb_rhi_acceleration_destroy(renderer->device, rays->scene);
-    rays->scene = (tb_rhi_acceleration){0};
+    rays->scene = TB_LITERAL(tb_rhi_acceleration){0};
     desc.max_instances = capacity;
     if (tb_rhi_acceleration_create(renderer->device, &desc, &rays->scene, &error) != TB_RHI_OK)
     {
@@ -446,7 +448,7 @@ static void tb_rays_make_scratch(tb_renderer *renderer)
         capacity *= 2u;
     }
     tb_rhi_buffer_destroy(renderer->device, rays->scratch);
-    rays->scratch = (tb_rhi_buffer){0};
+    rays->scratch = TB_LITERAL(tb_rhi_buffer){0};
     if (tb_rhi_buffer_create(renderer->device,
                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = capacity,
                                           .usage = TB_RHI_BUFFER_STORAGE,
@@ -465,7 +467,7 @@ static bool tb_rays_place(tb_renderer *renderer, const tb_renderer_draw *draw, u
                           uint64_t records, size_t count, size_t *skins)
 {
     tb_rays *const rays = &renderer->rays;
-    tb_rhi_ray_geometry geometry = {0};
+    tb_rhi_ray_geometry geometry = TB_ZERO;
     tb_rhi_acceleration bottom = {0};
     tb_ray_record record = {0};
 
@@ -625,7 +627,7 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
     tb_rays *const rays = &renderer->rays;
     const tb_renderer_quality *const quality = &renderer->quality;
     const tb_rhi_buffer uploads = renderer->frames[renderer->slot].upload;
-    tb_ray_constants constants = {0};
+    tb_ray_constants constants = TB_ZERO;
     uint64_t records = 0;
     uint64_t instances = 0;
     size_t count = 0;
@@ -669,11 +671,11 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
         rays->builds[index].geometries = &rays->geometries[index];
         rays->builds[index].scratch = rays->scratch;
     }
-    rays->scene_build = (tb_rhi_acceleration_build){.target = rays->scene,
-                                                    .instances = uploads,
-                                                    .instance_offset = instances,
-                                                    .instance_count = (uint32_t)count,
-                                                    .scratch = rays->scratch};
+    rays->scene_build = TB_LITERAL(tb_rhi_acceleration_build){.target = rays->scene,
+                                                              .instances = uploads,
+                                                              .instance_offset = instances,
+                                                              .instance_count = (uint32_t)count,
+                                                              .scratch = rays->scratch};
     rays->settles_behind = renderer->reconstructing && renderer->transmissive_count > 0;
     tb_rays_size_histories(renderer);
     constants.to_previous = renderer->previous_clip;
@@ -682,8 +684,8 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
     constants.scene[2] = rays->frame;
     constants.scene[3] = rays->history_valid && renderer->previous_clip_known ? 1u : 0u;
     constants.cone =
-        (tb_vec4){tb_rays_pixel_span(renderer), TB_RAY_FARTHEST, rays->previous_jitter.x - jitter.x,
-                  rays->previous_jitter.y - jitter.y};
+        TB_LITERAL(tb_vec4){tb_rays_pixel_span(renderer), TB_RAY_FARTHEST,
+                            rays->previous_jitter.x - jitter.x, rays->previous_jitter.y - jitter.y};
     memcpy(recording->scene, constants.scene, sizeof(recording->scene));
     recording->cone = constants.cone;
     rays->previous_jitter = jitter;
@@ -738,15 +740,15 @@ static tb_ray_indices tb_rays_shared(const tb_ray_recording *recording,
 {
     const tb_ray_grid *const grid = &recording->grids[spacing - 1u];
 
-    return (tb_ray_indices){.base_color = tb_rays_index(recording, pass, recording->base_color),
-                            .normal = tb_rays_index(recording, pass, recording->normal),
-                            .surface = tb_rays_index(recording, pass, recording->surface),
-                            .depth = tb_rays_index(recording, pass, recording->depth),
-                            .motion = tb_rays_index(recording, pass, recording->motion),
-                            .geometry = tb_rays_index(recording, pass, grid->geometry),
-                            .geometry_before =
-                                tb_rays_index(recording, pass, grid->geometry_before),
-                            .spacing = spacing};
+    return TB_LITERAL(tb_ray_indices){
+        .base_color = tb_rays_index(recording, pass, recording->base_color),
+        .normal = tb_rays_index(recording, pass, recording->normal),
+        .surface = tb_rays_index(recording, pass, recording->surface),
+        .depth = tb_rays_index(recording, pass, recording->depth),
+        .motion = tb_rays_index(recording, pass, recording->motion),
+        .geometry = tb_rays_index(recording, pass, grid->geometry),
+        .geometry_before = tb_rays_index(recording, pass, grid->geometry_before),
+        .spacing = spacing};
 }
 
 static void tb_rays_dispatch(const tb_ray_recording *recording, tb_rhi_command_list *list,
@@ -781,10 +783,11 @@ static void tb_rays_execute_geometry(const tb_render_graph_pass_context *pass)
 static void tb_rays_execute_trace(const tb_render_graph_pass_context *pass)
 {
     static const tb_ray_pipeline pipelines[TB_RAY_EFFECT_COUNT][2] = {
-        [TB_RAY_SHADOWS] = {TB_RAY_PIPELINE_SHADOWS, TB_RAY_PIPELINE_SHADOWS},
-        [TB_RAY_REFLECTIONS] = {TB_RAY_PIPELINE_REFLECTIONS, TB_RAY_PIPELINE_PATH_REFLECTIONS},
-        [TB_RAY_BOUNCE] = {TB_RAY_PIPELINE_BOUNCE, TB_RAY_PIPELINE_PATH_BOUNCE},
-        [TB_RAY_LIGHTS] = {TB_RAY_PIPELINE_LIGHTS, TB_RAY_PIPELINE_LIGHTS}};
+        TB_ENTRY(TB_RAY_SHADOWS, {TB_RAY_PIPELINE_SHADOWS, TB_RAY_PIPELINE_SHADOWS}),
+        TB_ENTRY(TB_RAY_REFLECTIONS,
+                 {TB_RAY_PIPELINE_REFLECTIONS, TB_RAY_PIPELINE_PATH_REFLECTIONS}),
+        TB_ENTRY(TB_RAY_BOUNCE, {TB_RAY_PIPELINE_BOUNCE, TB_RAY_PIPELINE_PATH_BOUNCE}),
+        TB_ENTRY(TB_RAY_LIGHTS, {TB_RAY_PIPELINE_LIGHTS, TB_RAY_PIPELINE_LIGHTS})};
     const tb_ray_signal *const signal = (const tb_ray_signal *)pass->context;
     const bool paths = (signal->recording->renderer->rays.effects & TB_RAY_PATHS) != 0;
     tb_ray_indices indices = tb_rays_shared(signal->recording, pass, signal->spacing);
@@ -854,7 +857,7 @@ static void tb_rays_access(tb_render_graph_pass *pass, tb_render_graph_texture t
                            tb_rhi_state state)
 {
     pass->accesses[pass->access_count] =
-        (tb_render_graph_access){.texture = texture, .state = state};
+        TB_LITERAL(tb_render_graph_access){.texture = texture, .state = state};
     pass->access_count++;
 }
 
@@ -901,10 +904,11 @@ static void tb_rays_record_signal(tb_renderer *renderer, tb_ray_recording *recor
                                   tb_ray_effect effect)
 {
     static const char *const names[TB_RAY_EFFECT_COUNT][3] = {
-        [TB_RAY_SHADOWS] = {"ray shadows", "denoise shadows", "upsample shadows"},
-        [TB_RAY_REFLECTIONS] = {"ray reflections", "denoise reflections", "upsample reflections"},
-        [TB_RAY_BOUNCE] = {"ray bounce", "denoise bounce", "upsample bounce"},
-        [TB_RAY_LIGHTS] = {"ray lights", "denoise lights", "upsample lights"}};
+        TB_ENTRY(TB_RAY_SHADOWS, {"ray shadows", "denoise shadows", "upsample shadows"}),
+        TB_ENTRY(TB_RAY_REFLECTIONS,
+                 {"ray reflections", "denoise reflections", "upsample reflections"}),
+        TB_ENTRY(TB_RAY_BOUNCE, {"ray bounce", "denoise bounce", "upsample bounce"}),
+        TB_ENTRY(TB_RAY_LIGHTS, {"ray lights", "denoise lights", "upsample lights"})};
     const uint32_t spacing = tb_rays_spacing(renderer, effect);
     const uint32_t filters = tb_rays_filters(effect, spacing);
     tb_rays *const rays = &renderer->rays;
@@ -932,7 +936,7 @@ static void tb_rays_record_signal(tb_renderer *renderer, tb_ray_recording *recor
                                     "signal before");
     signal->now =
         tb_rays_import(renderer, &rays->signals[effect], rays->history_written, "signal now");
-    pass = (tb_render_graph_pass){
+    pass = TB_LITERAL(tb_render_graph_pass){
         .name = names[effect][1], .execute = tb_rays_execute_denoise, .context = signal};
     tb_rays_read_gbuffer(recording, spacing, &pass);
     tb_rays_access(&pass, recording->grids[spacing - 1u].geometry, TB_RHI_STATE_SHADER_READ);
@@ -947,7 +951,7 @@ static void tb_rays_record_signal(tb_renderer *renderer, tb_ray_recording *recor
         return;
     }
 
-    pass = (tb_render_graph_pass){
+    pass = TB_LITERAL(tb_render_graph_pass){
         .name = names[effect][2], .execute = tb_rays_execute_upsample, .context = signal};
     tb_rays_read_gbuffer(recording, spacing, &pass);
     tb_rays_access(&pass, recording->grids[spacing - 1u].geometry, TB_RHI_STATE_SHADER_READ);
@@ -998,13 +1002,13 @@ void tb_renderer_rays_record(tb_renderer *renderer, tb_ray_recording *recording)
         tb_render_graph_import_buffer(renderer->graph, rays->scratch, rays->scratch_state,
                                       TB_RHI_STATE_STORAGE, "acceleration scratch");
     rays->scratch_state = TB_RHI_STATE_STORAGE;
-    pass.accesses[0] =
-        (tb_render_graph_access){.buffer = recording->scratch, .state = TB_RHI_STATE_STORAGE};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.buffer = recording->scratch,
+                                                          .state = TB_RHI_STATE_STORAGE};
     pass.access_count = 1;
     if (recording->skinned.id != 0)
     {
-        pass.accesses[1] =
-            (tb_render_graph_access){.buffer = recording->skinned, .state = TB_RHI_STATE_GEOMETRY};
+        pass.accesses[1] = TB_LITERAL(tb_render_graph_access){.buffer = recording->skinned,
+                                                              .state = TB_RHI_STATE_GEOMETRY};
         pass.access_count = 2;
     }
     tb_render_graph_add_pass(renderer->graph, &pass);

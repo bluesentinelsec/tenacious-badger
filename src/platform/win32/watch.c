@@ -225,7 +225,7 @@ static void tb_win32_watch_release(tb_win32_watch *watch)
 /* Starts the read that the watch waits on. */
 static tb_watch_result tb_win32_watch_start(tb_win32_watch *watch)
 {
-    watch->overlapped = (OVERLAPPED){0};
+    watch->overlapped = TB_LITERAL(OVERLAPPED){0};
     watch->overlapped.hEvent = watch->signal;
     (void)ResetEvent(watch->signal);
     if (!ReadDirectoryChangesW(watch->directory, watch->buffer, watch->buffer_size,

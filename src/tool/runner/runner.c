@@ -40,8 +40,9 @@ static char *tb_runner_package_path(void)
     }
     tb_path_result result = TB_PATH_OK;
     char *path = tb_path_join_new(
-        NULL, tb_fs_native_style(), (tb_path_view){directory, tb_str_length(directory)},
-        (tb_path_view){tb_runner_package_file, tb_str_length(tb_runner_package_file)}, &result);
+        NULL, tb_fs_native_style(), TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+        TB_LITERAL(tb_path_view){tb_runner_package_file, tb_str_length(tb_runner_package_file)},
+        &result);
     tb_free(directory);
     return path;
 }

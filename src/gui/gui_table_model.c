@@ -94,7 +94,7 @@ void tb_gui_table_model_follow(tb_table_model *model, tb_widget table, tb_table_
             &model->blocks, model->tables, model->table_capacity, sizeof(*model->tables));
     }
     model->tables[model->table_count] =
-        (tb_gui_model_table){.table = table, .holder = holder, .follows = follows};
+        TB_LITERAL(tb_gui_model_table){.table = table, .holder = holder, .follows = follows};
     model->table_count++;
 }
 
@@ -162,7 +162,7 @@ size_t tb_table_model_insert(tb_table_model *model, size_t index, const char *co
     memmove(row + model->columns, row, (model->rows - at) * model->columns * sizeof(*row));
     for (size_t column = 0; column < model->columns; column++)
     {
-        row[column] = (tb_gui_string){0};
+        row[column] = TB_LITERAL(tb_gui_string){0};
         if (column < cell_count && cells[column] != NULL)
         {
             tb_gui_string_set(&model->blocks, &row[column], tb_text_from_cstr(cells[column]));
@@ -306,11 +306,11 @@ static bool tb_gui_model_set_text(void *user, size_t row, size_t column, tb_text
 tb_table_view_source tb_table_model_source(tb_table_model *model)
 {
     TB_ASSERT(model != NULL);
-    return (tb_table_view_source){.user = model,
-                                  .row_count = tb_gui_model_row_count,
-                                  .cell_text = tb_gui_model_cell_text,
-                                  .compare = tb_gui_model_compare,
-                                  .set_text = tb_gui_model_set_text};
+    return TB_LITERAL(tb_table_view_source){.user = model,
+                                            .row_count = tb_gui_model_row_count,
+                                            .cell_text = tb_gui_model_cell_text,
+                                            .compare = tb_gui_model_compare,
+                                            .set_text = tb_gui_model_set_text};
 }
 
 tb_table_model *tb_gui_table_model_of_source(const tb_table_view_source *source)

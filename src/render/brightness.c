@@ -59,7 +59,7 @@ bool tb_renderer_brightens(tb_renderer *renderer)
 void tb_renderer_brightness_stop(tb_renderer *renderer)
 {
     tb_rhi_pipeline_destroy(renderer->device, renderer->brightness_pipeline);
-    renderer->brightness_pipeline = (tb_rhi_pipeline){0};
+    renderer->brightness_pipeline = TB_LITERAL(tb_rhi_pipeline){0};
     renderer->brightness_refused = false;
 }
 
@@ -83,11 +83,11 @@ void tb_renderer_brightness_record(tb_renderer *renderer, tb_finish_recording *r
     tb_render_graph_pass pass = {
         .name = "brightness", .execute = tb_brightness_execute, .context = recording};
 
-    *recording = (tb_finish_recording){.renderer = renderer, .source = source};
+    *recording = TB_LITERAL(tb_finish_recording){.renderer = renderer, .source = source};
     pass.accesses[0] =
-        (tb_render_graph_access){.texture = source, .state = TB_RHI_STATE_SHADER_READ};
+        TB_LITERAL(tb_render_graph_access){.texture = source, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;
-    pass.colors[0] = (tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }

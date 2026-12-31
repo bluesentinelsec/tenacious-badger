@@ -58,7 +58,7 @@ tb_sprite_sheet *tb_sprite_sheet_create(const tb_allocator *allocator)
     tb_sprite_sheet *const sheet = TB_ALLOCATOR_NEW(allocator, tb_sprite_sheet);
     const tb_allocator resolved = tb_allocator_resolve(allocator);
 
-    *sheet = (tb_sprite_sheet){.allocator = resolved};
+    *sheet = TB_LITERAL(tb_sprite_sheet){.allocator = resolved};
     sheet->frames = TB_ARRAY_CREATE(&sheet->allocator, sprite_frame_record);
     sheet->animations = TB_ARRAY_CREATE(&sheet->allocator, sprite_animation_record);
     sheet->frame_names =

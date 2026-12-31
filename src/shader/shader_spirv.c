@@ -376,7 +376,7 @@ static uint32_t intern(spv_writer *w, uint32_t opcode, uint32_t type, const uint
                        uint32_t count, uint32_t salt)
 {
     TB_ASSERT(count + 3u <= KEY_WORDS);
-    spv_interned key = {0};
+    spv_interned key = TB_ZERO;
     key.key[0] = opcode;
     key.key[1] = salt;
     key.key[2] = type;

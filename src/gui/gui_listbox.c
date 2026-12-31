@@ -91,9 +91,9 @@ enum
 };
 
 static const tb_style_element tb_gui_listbox_elements[TB_GUI_LISTBOX_ELEMENTS] = {
-    [TB_GUI_LISTBOX_SELECTION] = {"selection", TB_STYLE_COLOR},
-    [TB_GUI_LISTBOX_HOT] = {"hot_color", TB_STYLE_COLOR},
-    [TB_GUI_LISTBOX_ACTIVE] = {"active_color", TB_STYLE_COLOR},
+    TB_ENTRY(TB_GUI_LISTBOX_SELECTION, {"selection", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_LISTBOX_HOT, {"hot_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_LISTBOX_ACTIVE, {"active_color", TB_STYLE_COLOR}),
     TB_GUI_BAR_STYLE_ELEMENTS(TB_GUI_LISTBOX_ACTIVE + 1)};
 
 static const tb_widget_style_desc tb_gui_listbox_style = {.name = "Listbox",
@@ -142,7 +142,7 @@ static void tb_gui_listbox_insert_text(tb_gui_listbox *listbox, size_t index, tb
     }
     memmove(&listbox->items[index + 1], &listbox->items[index],
             (listbox->count - index) * sizeof(*listbox->items));
-    listbox->items[index] = (tb_gui_listbox_item){0};
+    listbox->items[index] = TB_LITERAL(tb_gui_listbox_item) TB_ZERO;
     tb_gui_string_set(listbox->blocks, &listbox->items[index].text, text);
     listbox->count++;
 }
@@ -217,7 +217,7 @@ bool tb_listbox_set_item_color(tb_widget listbox, size_t index, const tb_vec4 *c
         return false;
     }
     data->items[index].colored = color != NULL;
-    data->items[index].color = color != NULL ? *color : (tb_vec4){0};
+    data->items[index].color = color != NULL ? *color : TB_LITERAL(tb_vec4){0};
     return true;
 }
 
@@ -382,11 +382,12 @@ bool tb_listbox_activate(tb_widget listbox, size_t index)
 
 static tb_gui_bar tb_gui_listbox_bar(tb_widget widget, const tb_gui_listbox *listbox)
 {
-    return (tb_gui_bar){.track = listbox->track,
-                        .vertical = true,
-                        .offset = listbox->offset,
-                        .view = listbox->view.height,
-                        .content = (float)listbox->count * tb_gui_listbox_row_height(widget)};
+    return TB_LITERAL(tb_gui_bar){.track = listbox->track,
+                                  .vertical = true,
+                                  .offset = listbox->offset,
+                                  .view = listbox->view.height,
+                                  .content =
+                                      (float)listbox->count * tb_gui_listbox_row_height(widget)};
 }
 
 static size_t tb_gui_listbox_row_at(tb_widget widget, const tb_gui_listbox *listbox, tb_vec2 point)
@@ -405,9 +406,9 @@ static tb_canvas_rect tb_gui_listbox_row_rect(tb_widget widget, const tb_gui_lis
                                               size_t row)
 {
     const float row_height = tb_gui_listbox_row_height(widget);
-    return (tb_canvas_rect){listbox->view.x,
-                            listbox->view.y + (float)row * row_height - listbox->offset,
-                            listbox->view.width, row_height};
+    return TB_LITERAL(tb_canvas_rect){listbox->view.x,
+                                      listbox->view.y + (float)row * row_height - listbox->offset,
+                                      listbox->view.width, row_height};
 }
 
 static void tb_gui_listbox_scroll(tb_widget widget, tb_gui_listbox *listbox, float offset)
@@ -465,13 +466,14 @@ static tb_vec2 tb_gui_listbox_measure(tb_widget widget, const void *data)
 {
     const tb_gui_listbox *const listbox = (const tb_gui_listbox *)data;
     const float border = tb_style_in(widget, 0)->border_width;
-    const float ems = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO).size * TB_GUI_LISTBOX_EMS;
+    const float ems =
+        tb_gui_widget_font(widget, TB_LITERAL(tb_font_spec) TB_ZERO).size * TB_GUI_LISTBOX_EMS;
     const float width = listbox->width > 0.0f ? listbox->width : ems;
     const size_t rows = tb_gui_listbox_rows_shown(listbox);
     const float bar = listbox->count > rows ? tb_gui_bar_width(widget) : 0.0f;
 
-    return (tb_vec2){width + bar + 2.0f * border,
-                     (float)rows * tb_gui_listbox_row_height(widget) + 2.0f * border};
+    return TB_LITERAL(tb_vec2){width + bar + 2.0f * border,
+                               (float)rows * tb_gui_listbox_row_height(widget) + 2.0f * border};
 }
 
 static void tb_gui_listbox_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
@@ -488,7 +490,8 @@ static void tb_gui_listbox_arrange(tb_widget widget, void *data, tb_canvas_rect 
     {
         listbox->view.width = fmaxf(inner.width - bar, 0.0f);
     }
-    listbox->track = (tb_canvas_rect){inner.x + listbox->view.width, inner.y, bar, inner.height};
+    listbox->track =
+        TB_LITERAL(tb_canvas_rect){inner.x + listbox->view.width, inner.y, bar, inner.height};
     tb_gui_listbox_scroll(widget, listbox, listbox->offset);
 }
 
@@ -771,7 +774,7 @@ static bool tb_gui_listbox_get_items(tb_widget widget, const void *data, tb_gui_
         /* The last line's break is not kept. */
         at = at > 0 ? at - 1 : 0;
         bytes[at] = '\0';
-        listbox->joined = (tb_gui_string){.bytes = bytes, .length = at};
+        listbox->joined = TB_LITERAL(tb_gui_string){.bytes = bytes, .length = at};
     }
     *value = tb_gui_text(tb_gui_string_text(&listbox->joined));
     return true;
@@ -921,7 +924,7 @@ const tb_widget_class *tb_listbox_class(void)
 
 tb_widget tb_listbox(tb_widget parent, const tb_listbox_desc *desc)
 {
-    const tb_listbox_desc chosen = desc != NULL ? *desc : (tb_listbox_desc)TB_ZERO;
+    const tb_listbox_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_listbox_desc) TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_listbox_kind);
     const tb_gui_value values[] = {tb_gui_enum((int32_t)chosen.selectmode),
                                    tb_gui_float(chosen.width), tb_gui_int(chosen.height),

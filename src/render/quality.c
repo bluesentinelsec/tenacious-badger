@@ -290,7 +290,7 @@ static float tb_quality_scale(tb_renderer *renderer)
 
     if (quality->target_frame_rate <= 0.0f)
     {
-        renderer->resolution = (tb_resolution_pacer){0};
+        renderer->resolution = TB_LITERAL(tb_resolution_pacer){0};
         return quality->render_scale;
     }
     return tb_resolution_pacer_frame(
@@ -328,7 +328,7 @@ void tb_renderer_quality_begin_frame(tb_renderer *renderer)
     if (tb_renderer_upscaler_begin_frame(renderer))
     {
         renderer->quality.temporal_aa = true;
-        renderer->resolution = (tb_resolution_pacer){0};
+        renderer->resolution = TB_LITERAL(tb_resolution_pacer){0};
     }
     /* A history of a viewport of another size, of frames drawn another way, or
      * seen through another kind of projection does not follow from this frame.
@@ -383,7 +383,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     water = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_WATER]);
     blur = tb_setting_choice(engine->graphics.motion_blur);
     taa = tb_setting_choice(engine->graphics.anti_aliasing) == TB_QUALITY_ANTI_ALIASING_TAA;
-    *quality = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
+    *quality = TB_LITERAL(tb_renderer_quality) TB_RENDERER_QUALITY_INIT;
     quality->render_scale = mode < TB_QUALITY_UPSCALER_MODE_CUSTOM
                                 ? tb_quality_mode_scales[mode]
                                 : (float)tb_setting_number(engine->graphics.render_scale);

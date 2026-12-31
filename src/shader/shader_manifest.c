@@ -23,7 +23,7 @@ typedef struct field
     size_t column; /* From 1. */
 } field;
 
-typedef struct reader
+typedef struct manifest_reader
 {
     tb_arena *arena;
     tb_allocator allocator;
@@ -31,10 +31,10 @@ typedef struct reader
     tb_array *entries;     /* tb_shader_manifest_entry */
     tb_array *diagnostics; /* tb_shader_diagnostic */
     size_t error_count;
-} reader;
+} manifest_reader;
 
 /* Report an error at a line and a column of the manifest. */
-static void report(reader *state, size_t line, size_t column, const char *message)
+static void report(manifest_reader *state, size_t line, size_t column, const char *message)
 {
     tb_shader_diagnostic diagnostic = TB_ZERO;
     diagnostic.severity = TB_SHADER_ERROR;
@@ -47,7 +47,7 @@ static void report(reader *state, size_t line, size_t column, const char *messag
 }
 
 /* Report the field that is one define too many. */
-static void report_too_many(reader *state, size_t line, const field *extra)
+static void report_too_many(manifest_reader *state, size_t line, const field *extra)
 {
     report(state, line, extra->column,
            tb_fmt_string(&state->allocator, "a shader has at most %zu defines",
@@ -79,7 +79,7 @@ static bool is_identifier(const char *text, size_t length)
     return true;
 }
 
-static const char *copy_text(reader *state, const char *text, size_t length)
+static const char *copy_text(manifest_reader *state, const char *text, size_t length)
 {
     char *const copy = (char *)tb_arena_alloc(state->arena, length + 1, 1);
     memcpy(copy, text, length);
@@ -89,8 +89,8 @@ static const char *copy_text(reader *state, const char *text, size_t length)
 
 /* Split a line, its comment left out, into fields; false, reported, when it
  * has more than MOST_FIELDS. */
-static bool split(reader *state, const char *line, size_t length, size_t number, field *fields,
-                  size_t *count)
+static bool split(manifest_reader *state, const char *line, size_t length, size_t number,
+                  field *fields, size_t *count)
 {
     size_t at = 0;
     *count = 0;
@@ -134,14 +134,15 @@ static bool find_stage(const field *text, tb_shader_stage *stage)
 }
 
 /* Report a field as what it is not. */
-static void report_field(reader *state, size_t number, const field *text, const char *what)
+static void report_field(manifest_reader *state, size_t number, const field *text, const char *what)
 {
     report(state, number, text->column,
            tb_fmt_string(&state->allocator, "'%.*s' is %s", (int)text->length, text->text, what));
 }
 
 /* Read a define, `NAME` or `NAME=VALUE`; false after an error. */
-static bool read_define(reader *state, const field *text, size_t number, tb_shader_define *define)
+static bool read_define(manifest_reader *state, const field *text, size_t number,
+                        tb_shader_define *define)
 {
     const char *const equals = (const char *)memchr(text->text, '=', text->length);
     const size_t name_length = equals == NULL ? text->length : (size_t)(equals - text->text);
@@ -160,7 +161,7 @@ static bool read_define(reader *state, const field *text, size_t number, tb_shad
 }
 
 /* The names of a field `@NAME,NAME`; false, reported, where one is no name. */
-static bool read_backends(reader *state, const field *text, size_t number,
+static bool read_backends(manifest_reader *state, const field *text, size_t number,
                           tb_shader_manifest_entry *entry)
 {
     size_t count = 1;
@@ -192,7 +193,7 @@ static bool read_backends(reader *state, const field *text, size_t number,
 }
 
 /* Read one line's shader, from its fields, of which there is one at least. */
-static void read_entry(reader *state, const field *fields, size_t count, size_t number)
+static void read_entry(manifest_reader *state, const field *fields, size_t count, size_t number)
 {
     tb_shader_manifest_entry entry = {0};
     size_t first_define = FIXED_FIELDS;
@@ -254,7 +255,7 @@ tb_shader_result tb_shader_manifest_read(const char *text, size_t length, const 
 {
     const tb_shader_manifest empty = {0};
     *manifest = empty;
-    reader state = {0};
+    manifest_reader state = {0};
     state.arena = arena;
     state.allocator = tb_arena_allocator(arena);
     state.name = copy_text(&state, name, tb_str_length(name));

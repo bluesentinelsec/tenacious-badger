@@ -89,9 +89,9 @@ enum
     TB_GUI_FIELD_ELEMENTS
 };
 #define TB_GUI_FIELD_STYLE_ELEMENTS                                                                \
-    [TB_GUI_FIELD_SELECTION] = {"selection", TB_STYLE_COLOR},                                      \
-    [TB_GUI_FIELD_PLACEHOLDER] = {"placeholder_color", TB_STYLE_COLOR},                            \
-    [TB_GUI_FIELD_CARET] = {"caret_color", TB_STYLE_COLOR}
+    TB_ENTRY(TB_GUI_FIELD_SELECTION, {"selection", TB_STYLE_COLOR}),                               \
+        TB_ENTRY(TB_GUI_FIELD_PLACEHOLDER, {"placeholder_color", TB_STYLE_COLOR}),                 \
+        TB_ENTRY(TB_GUI_FIELD_CARET, {"caret_color", TB_STYLE_COLOR})
 
 /* The states the look of a kind follows. */
 #define TB_GUI_VALUES_STATES                                                                       \

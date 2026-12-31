@@ -214,11 +214,11 @@ static void tb_font_store_edge(tb_font_edges *edges, float x0, float y0, float x
     const float clamped_x1 = fminf(fmaxf(x1, 0.0f), edges->width);
     if (y0 <= y1)
     {
-        *edge = (tb_font_edge){clamped_x0, y0, clamped_x1, y1, 1.0f};
+        *edge = TB_LITERAL(tb_font_edge){clamped_x0, y0, clamped_x1, y1, 1.0f};
     }
     else
     {
-        *edge = (tb_font_edge){clamped_x1, y1, clamped_x0, y0, -1.0f};
+        *edge = TB_LITERAL(tb_font_edge){clamped_x1, y1, clamped_x0, y0, -1.0f};
     }
 }
 
@@ -674,7 +674,7 @@ static void tb_font_bound(tb_font_bounds *bounds, tb_font_point point, float sca
     }
     if (!bounds->any)
     {
-        *bounds = (tb_font_bounds){x, y, x, y, true};
+        *bounds = TB_LITERAL(tb_font_bounds){x, y, x, y, true};
         return;
     }
     bounds->left = fminf(bounds->left, x);
@@ -714,7 +714,7 @@ static tb_font_result tb_font_measure_outline(const tb_font *font, uint16_t glyp
     const float scale = tb_font_scale(font, options->pixels_per_em);
     tb_font_glyph_metrics metrics = {0};
     tb_font_get_glyph_metrics(font, glyph, &metrics);
-    *image = (tb_font_glyph_image){0};
+    *image = TB_LITERAL(tb_font_glyph_image){0};
     image->advance = (float)metrics.advance_width * scale;
     image->left_side_bearing = (float)metrics.left_side_bearing * scale;
     if (scale == 0.0f)
@@ -787,7 +787,7 @@ static tb_font_result tb_font_measure_or_draw(const tb_font *font, uint16_t glyp
     TB_ASSERT(arena != NULL);
     TB_ASSERT(image != NULL);
     TB_ASSERT(options->mode == TB_FONT_RASTER_SMOOTH || options->mode == TB_FONT_RASTER_ALIASED);
-    *image = (tb_font_glyph_image){0};
+    *image = TB_LITERAL(tb_font_glyph_image){0};
     tb_font_error local_error = {TB_FONT_OK, "", ""};
     const tb_arena_mark mark = tb_arena_get_mark(arena);
     tb_font_outline outline = {0};
@@ -810,7 +810,7 @@ done:
     }
     if (result != TB_FONT_OK)
     {
-        *image = (tb_font_glyph_image){0};
+        *image = TB_LITERAL(tb_font_glyph_image){0};
     }
     if (error != NULL)
     {

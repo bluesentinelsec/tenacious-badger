@@ -144,7 +144,7 @@ static tb_zip_written *tb_zip_remember(tb_zip_writer *writer, const tb_zip_entry
         writer->capacity = capacity;
     }
     written = &writer->entries[writer->count];
-    *written = (tb_zip_written){0};
+    *written = TB_LITERAL(tb_zip_written){0};
     written->name = (char *)tb_allocator_alloc(&writer->allocator, entry->name_length + 1, 1);
     memcpy(written->name, entry->name, entry->name_length);
     written->name[entry->name_length] = '\0';

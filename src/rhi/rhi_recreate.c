@@ -171,7 +171,7 @@ finish:
         device->state = fresh;
         if (error != NULL)
         {
-            *error = (tb_rhi_error)TB_RHI_ERROR_INIT;
+            *error = TB_LITERAL(tb_rhi_error) TB_RHI_ERROR_INIT;
         }
     }
     for (size_t i = tb_array_length(changes); i > 0; i--)

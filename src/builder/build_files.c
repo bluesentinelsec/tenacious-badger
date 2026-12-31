@@ -24,7 +24,7 @@
 
 static tb_path_view tb_build_view(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 /* ---------------------------------------------------------------------------
@@ -71,7 +71,7 @@ void tb_build_strings_release(tb_build_strings *strings)
         tb_str_free(NULL, strings->items[index]);
     }
     tb_free(strings->items);
-    *strings = (tb_build_strings){0};
+    *strings = TB_LITERAL(tb_build_strings){0};
 }
 
 /* ---------------------------------------------------------------------------

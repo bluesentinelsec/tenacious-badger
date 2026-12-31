@@ -47,7 +47,7 @@ const char *tb_bitmap_result_name(tb_bitmap_result result)
 tb_bitmap_result tb_bitmap_fail(tb_bitmap_error *error, tb_bitmap_result result, size_t offset,
                                 const char *reason)
 {
-    *error = (tb_bitmap_error){.result = result, .offset = offset, .reason = reason};
+    *error = TB_LITERAL(tb_bitmap_error){.result = result, .offset = offset, .reason = reason};
     return result;
 }
 
@@ -100,7 +100,7 @@ bool tb_bitmap_limits_of(const tb_bitmap_decode_options *options, tb_bitmap_limi
     const tb_bitmap_decode_options none = {0};
     const tb_bitmap_decode_options *const given = options != NULL ? options : &none;
 
-    *limits = (tb_bitmap_limits){
+    *limits = TB_LITERAL(tb_bitmap_limits){
         .max_side = given->max_side != 0 ? given->max_side : TB_BITMAP_DEFAULT_MAX_SIDE,
         .max_pixels = given->max_pixels != 0 ? given->max_pixels : TB_BITMAP_DEFAULT_MAX_PIXELS,
         .max_bytes = given->max_bytes != 0 ? given->max_bytes : TB_BITMAP_DEFAULT_MAX_BYTES,
@@ -148,7 +148,7 @@ static tb_bitmap_error *tb_bitmap_begin(tb_bitmap **bitmap, tb_bitmap_error *err
     TB_ASSERT(bitmap != NULL);
     *bitmap = NULL;
     tb_bitmap_error *const found = error != NULL ? error : ignored;
-    *found = (tb_bitmap_error){.offset = TB_BITMAP_NO_OFFSET, .reason = ""};
+    *found = TB_LITERAL(tb_bitmap_error){.offset = TB_BITMAP_NO_OFFSET, .reason = ""};
     return found;
 }
 
@@ -274,8 +274,8 @@ tb_bitmap_result tb_bitmap_read(tb_stream *stream, const tb_bitmap_decode_option
 static tb_bitmap_result tb_bitmap_open_file(const char *path, tb_stream *stream,
                                             tb_bitmap_error *error)
 {
-    const tb_fs_result opened =
-        tb_stream_open_file((tb_path_view){path, tb_str_length(path)}, TB_FILE_READ, NULL, stream);
+    const tb_fs_result opened = tb_stream_open_file(
+        TB_LITERAL(tb_path_view){path, tb_str_length(path)}, TB_FILE_READ, NULL, stream);
 
     if (opened == TB_FS_OK)
     {

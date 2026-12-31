@@ -1,5 +1,7 @@
 /* The names of the registers in a signal context are not part of POSIX. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 
 #include "../posix/crash_context.h"
 

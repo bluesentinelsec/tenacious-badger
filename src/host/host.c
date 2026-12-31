@@ -551,13 +551,14 @@ static void tb_host_draw_fade(tb_host *host)
     tb_canvas_set_layer(host->renderer, TB_HOST_FADE_LAYER + 1);
     tb_canvas_fill_rect(
         host->renderer,
-        (tb_canvas_rect){TB_HOST_PROGRESS_MARGIN, down, across, TB_HOST_PROGRESS_HEIGHT},
+        TB_LITERAL(tb_canvas_rect){TB_HOST_PROGRESS_MARGIN, down, across, TB_HOST_PROGRESS_HEIGHT},
         tb_host_progress_track);
-    tb_canvas_fill_rect(host->renderer,
-                        (tb_canvas_rect){TB_HOST_PROGRESS_MARGIN, down,
-                                         across * tb_host_director_progress(host->director),
-                                         TB_HOST_PROGRESS_HEIGHT},
-                        tb_host_shell_color(host->shell, TB_UI_COLOR_ACCENT));
+    tb_canvas_fill_rect(
+        host->renderer,
+        TB_LITERAL(tb_canvas_rect){TB_HOST_PROGRESS_MARGIN, down,
+                                   across * tb_host_director_progress(host->director),
+                                   TB_HOST_PROGRESS_HEIGHT},
+        tb_host_shell_color(host->shell, TB_UI_COLOR_ACCENT));
 }
 
 static void tb_host_recover(tb_host *host)
@@ -776,7 +777,7 @@ static void tb_host_save_capture(tb_host *host)
     tb_stream stream = {0};
     bool saved = false;
 
-    if (pixels != NULL && tb_stream_open_file((tb_path_view){path, tb_str_length(path)},
+    if (pixels != NULL && tb_stream_open_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)},
                                               TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE,
                                               NULL, &stream) == TB_FS_OK)
     {
@@ -879,10 +880,10 @@ static bool tb_host_beside(const char *relative, char path[TB_HOST_PATH_CAPACITY
     {
         return false;
     }
-    return tb_path_join(style, (tb_path_view){executable, tb_str_length(executable)},
-                        (tb_path_view){relative, tb_str_length(relative)}, joined, sizeof(joined),
-                        &required) == TB_PATH_OK &&
-           tb_path_normalize(style, (tb_path_view){joined, tb_str_length(joined)}, path,
+    return tb_path_join(style, TB_LITERAL(tb_path_view){executable, tb_str_length(executable)},
+                        TB_LITERAL(tb_path_view){relative, tb_str_length(relative)}, joined,
+                        sizeof(joined), &required) == TB_PATH_OK &&
+           tb_path_normalize(style, TB_LITERAL(tb_path_view){joined, tb_str_length(joined)}, path,
                              TB_HOST_PATH_CAPACITY, &required) == TB_PATH_OK;
 }
 
@@ -901,7 +902,7 @@ static bool tb_host_files(const char *relative, char path[TB_HOST_PATH_CAPACITY]
     }
     (void)tb_fmt_buffer(resources, sizeof(resources), "%s/%s", TB_HOST_BUNDLE_RESOURCES, relative);
     if (tb_host_beside(resources, bundled) &&
-        tb_fs_query((tb_path_view){bundled, tb_str_length(bundled)}, &info) == TB_FS_OK &&
+        tb_fs_query(TB_LITERAL(tb_path_view){bundled, tb_str_length(bundled)}, &info) == TB_FS_OK &&
         info.kind == TB_FS_DIRECTORY)
     {
         (void)tb_fmt_buffer(path, TB_HOST_PATH_CAPACITY, "%s", bundled);

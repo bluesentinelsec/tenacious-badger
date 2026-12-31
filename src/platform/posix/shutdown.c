@@ -1,4 +1,6 @@
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #define _DARWIN_C_SOURCE
 /* The shutdown driver of Linux and macOS: SIGINT, SIGTERM and SIGHUP, each
  * caught by a handler that records the request in atomics and writes one
@@ -178,7 +180,7 @@ static void tb_posix_shutdown_drain(void)
 
 static bool tb_posix_shutdown_handler_is_ours(int number)
 {
-    struct sigaction current = {0};
+    struct sigaction current = TB_ZERO;
     if (sigaction(number, NULL, &current) != 0)
     {
         return false;
@@ -189,7 +191,7 @@ static bool tb_posix_shutdown_handler_is_ours(int number)
 
 static bool tb_posix_shutdown_is_ignored(int number)
 {
-    struct sigaction current = {0};
+    struct sigaction current = TB_ZERO;
     if (sigaction(number, NULL, &current) != 0)
     {
         return false;
@@ -215,7 +217,7 @@ static void tb_posix_shutdown_release_signals(void)
 
 tb_shutdown_result tb_shutdown_driver_install(void)
 {
-    struct sigaction action = {0};
+    struct sigaction action = TB_ZERO;
 
     if (!tb_posix_shutdown_make_pipe())
     {

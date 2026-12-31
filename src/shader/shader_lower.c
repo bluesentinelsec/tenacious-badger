@@ -1311,7 +1311,7 @@ static void report_recursion(tb_shader_lowerer *lowerer)
             continue;
         }
         size_t depth = 0;
-        stack[depth++] = (visit){(uint32_t)root, 0};
+        stack[depth++] = TB_LITERAL(visit){(uint32_t)root, 0};
         states[root] = WALKING;
         while (depth > 0)
         {
@@ -1338,7 +1338,7 @@ static void report_recursion(tb_shader_lowerer *lowerer)
             if (states[callee] == UNSEEN)
             {
                 states[callee] = WALKING;
-                stack[depth++] = (visit){callee, 0};
+                stack[depth++] = TB_LITERAL(visit){callee, 0};
             }
         }
     }

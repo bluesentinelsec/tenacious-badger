@@ -1,4 +1,6 @@
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #define _DARWIN_C_SOURCE
 /* The terminal driver of Linux and macOS: termios for raw mode, TIOCGWINSZ
  * for the size, SIGWINCH for resizes, and select() to wait, which, unlike
@@ -147,7 +149,7 @@ static void tb_posix_terminal_on_signal(int number, siginfo_t *information, void
 
 static bool tb_posix_terminal_handler_is_ours(int number)
 {
-    struct sigaction current = {0};
+    struct sigaction current = TB_ZERO;
     if (sigaction(number, NULL, &current) != 0)
     {
         return false;
@@ -158,7 +160,7 @@ static bool tb_posix_terminal_handler_is_ours(int number)
 
 static void tb_posix_terminal_catch_signals(void)
 {
-    struct sigaction action = {0};
+    struct sigaction action = TB_ZERO;
     action.sa_sigaction = tb_posix_terminal_on_signal;
     action.sa_flags = SA_SIGINFO | SA_ONSTACK;
     (void)sigemptyset(&action.sa_mask);
@@ -217,7 +219,7 @@ static bool tb_posix_terminal_set_flags(int descriptor)
 
 static tb_terminal_result tb_posix_terminal_watch_resizes(tb_terminal_error *error)
 {
-    struct sigaction action = {0};
+    struct sigaction action = TB_ZERO;
 
     if (pipe(tb_posix_terminal_resize_pipe) != 0)
     {
@@ -261,7 +263,7 @@ static void tb_posix_terminal_close_pipe(void)
 
 static void tb_posix_terminal_unwatch_resizes(void)
 {
-    struct sigaction current = {0};
+    struct sigaction current = TB_ZERO;
     if (sigaction(SIGWINCH, NULL, &current) == 0 && (current.sa_flags & SA_SIGINFO) != 0 &&
         current.sa_sigaction == tb_posix_terminal_on_resize)
     {
@@ -523,7 +525,7 @@ tb_terminal_result tb_posix_terminal_open_descriptors(int input, int output,
     *terminal = tb_terminal_create(&tb_posix_terminal_driver, native, options);
     if (error != NULL)
     {
-        *error = (tb_terminal_error)TB_TERMINAL_ERROR_INIT;
+        *error = TB_LITERAL(tb_terminal_error) TB_TERMINAL_ERROR_INIT;
     }
     return TB_TERMINAL_OK;
 }

@@ -166,7 +166,7 @@ static tb_package_written *tb_package_remember(tb_package_writer *writer, const 
         writer->capacity = capacity;
     }
     written = &writer->entries[writer->count];
-    *written = (tb_package_written){.name = copy, .name_length = name_length};
+    *written = TB_LITERAL(tb_package_written){.name = copy, .name_length = name_length};
     writer->count++;
     return written;
 }

@@ -125,7 +125,7 @@ void tb_evdev_layout_make(const tb_evdev_device *device, tb_evdev_layout *layout
 {
     bool right_stick_on_z = false;
 
-    *layout = (tb_evdev_layout){0};
+    *layout = TB_LITERAL(tb_evdev_layout) TB_ZERO;
     for (size_t axis = 0; axis < TB_GAMEPAD_AXIS_COUNT; axis++)
     {
         layout->axes[axis] = TB_EVDEV_NO_AXIS;
@@ -328,7 +328,7 @@ void tb_evdev_apply(const tb_evdev_device *device, const tb_evdev_layout *layout
 void tb_evdev_resync(const tb_evdev_device *device, const tb_evdev_layout *layout,
                      const uint8_t *keys_down, const int32_t *values, tb_gamepad_state *state)
 {
-    *state = (tb_gamepad_state){.connected = true};
+    *state = TB_LITERAL(tb_gamepad_state){.connected = true};
     for (uint32_t code = 0; code < TB_EVDEV_KEY_COUNT; code++)
     {
         if (tb_evdev_has_key(device, code))
@@ -576,7 +576,7 @@ void tb_evdev_joystick_resync(const tb_evdev_device *device, const tb_evdev_joys
 {
     TB_ASSERT(device != NULL && joystick != NULL && state != NULL);
     TB_ASSERT(keys_down != NULL && values != NULL);
-    *state = (tb_joystick_state){0};
+    *state = TB_LITERAL(tb_joystick_state) TB_ZERO;
     for (uint32_t code = 0; code < TB_EVDEV_KEY_COUNT; code++)
     {
         tb_joystick_set_button(state, joystick->buttons[code],

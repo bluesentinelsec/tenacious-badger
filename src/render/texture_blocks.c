@@ -152,9 +152,10 @@ static tb_level_rows tb_level_rows_of(const tb_rhi_texture_desc *desc, uint32_t 
     const size_t row = (size_t)((tb_rhi_mip_size(desc->width, mip) + side - 1u) / side) *
                        tb_rhi_format_size(desc->format);
 
-    return (tb_level_rows){.row = row,
-                           .pitch = tb_copy_aligned(row, TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT),
-                           .rows = (tb_rhi_mip_size(desc->height, mip) + side - 1u) / side};
+    return TB_LITERAL(tb_level_rows){
+        .row = row,
+        .pitch = tb_copy_aligned(row, TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT),
+        .rows = (tb_rhi_mip_size(desc->height, mip) + side - 1u) / side};
 }
 
 /* A level's texels, read back from its blocks, for tb_free(). Never NULL. */

@@ -46,8 +46,8 @@ static void tb_gamepad_mux_release(tb_gamepad_mux *mux, tb_gamepad_pad *pads)
             {
                 continue;
             }
-            mux->owners[slot] = (tb_gamepad_mux_owner){0};
-            pads[slot] = (tb_gamepad_pad){0};
+            mux->owners[slot] = TB_LITERAL(tb_gamepad_mux_owner){0};
+            pads[slot] = TB_LITERAL(tb_gamepad_pad) TB_ZERO;
             from->slots[pad] = TB_GAMEPAD_MUX_NONE;
         }
     }
@@ -86,7 +86,7 @@ static void tb_gamepad_mux_assign(tb_gamepad_mux *mux, tb_gamepad_pad *pads)
                     continue;
                 }
                 mux->serial++;
-                mux->owners[slot] = (tb_gamepad_mux_owner){
+                mux->owners[slot] = TB_LITERAL(tb_gamepad_mux_owner){
                     .used = true, .source = source, .pad = pad, .serial = mux->serial};
                 from->slots[pad] = slot;
                 from->serials[pad] = from->pads[pad].serial;

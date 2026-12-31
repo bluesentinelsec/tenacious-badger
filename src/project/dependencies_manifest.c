@@ -213,7 +213,7 @@ void tb_dependencies_manifest_from_document(tb_data_document *document,
     TB_ASSERT(document != NULL && manifest != NULL && manifest->storage == NULL);
     arena = tb_arena_create(TB_DEPENDENCIES_ARENA_CHUNK);
     root = tb_data_root(document);
-    *manifest = (tb_dependency_manifest)TB_DEPENDENCY_MANIFEST_INIT;
+    *manifest = TB_LITERAL(tb_dependency_manifest) TB_DEPENDENCY_MANIFEST_INIT;
     manifest->storage = arena;
     manifest->module = tb_dependencies_text(arena, root, "module");
     manifest->type = tb_dependencies_text(arena, root, "type");
@@ -253,7 +253,7 @@ void tb_dependencies_manifest_release(tb_dependency_manifest *manifest)
 {
     TB_ASSERT(manifest != NULL);
     tb_arena_destroy((tb_arena *)manifest->storage);
-    *manifest = (tb_dependency_manifest)TB_DEPENDENCY_MANIFEST_INIT;
+    *manifest = TB_LITERAL(tb_dependency_manifest) TB_DEPENDENCY_MANIFEST_INIT;
 }
 
 /* -------------------------------------------------------------------------

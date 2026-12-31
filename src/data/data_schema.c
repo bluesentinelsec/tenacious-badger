@@ -314,7 +314,7 @@ tb_data_result tb_data_write_schema(const tb_data_registry *registry, const char
         return TB_DATA_NOT_FOUND;
     }
     root = tb_data_find_type(registry, format->info.root_type);
-    schema = (tb_data_schema_writer){
+    schema = TB_LITERAL(tb_data_schema_writer){
         .registry = registry,
         .writer = tb_json_writer_create(sink, TB_JSON_INDENTED, &registry->blocks.allocator)};
     {

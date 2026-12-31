@@ -49,7 +49,7 @@ tb_aabb tb_aabb_from_points(const tb_vec3 *points, size_t count)
     TB_ASSERT_MSG(points != NULL || count == 0, "points != NULL");
     if (count == 0)
     {
-        return (tb_aabb){0};
+        return TB_LITERAL(tb_aabb) TB_ZERO;
     }
     tb_aabb box = {.minimum = points[0], .maximum = points[0]};
 
@@ -93,7 +93,7 @@ tb_vec3 tb_aabb_extents(tb_aabb box)
 
 static tb_vec3 tb_vec3_abs(tb_vec3 a)
 {
-    return (tb_vec3){fabsf(a.x), fabsf(a.y), fabsf(a.z)};
+    return TB_LITERAL(tb_vec3){fabsf(a.x), fabsf(a.y), fabsf(a.z)};
 }
 
 /* Arvo's method: the center moves as a point, and each new extent is the sum
@@ -263,7 +263,7 @@ tb_frustum tb_frustum_from_matrix(tb_mat4 view_projection)
     const tb_vec4 y = rows.columns[1];
     const tb_vec4 z = rows.columns[2];
     const tb_vec4 w = rows.columns[3];
-    tb_frustum frustum = {0};
+    tb_frustum frustum = TB_ZERO;
 
     frustum.planes[TB_FRUSTUM_LEFT] = tb_frustum_plane(tb_vec4_add(w, x));
     frustum.planes[TB_FRUSTUM_RIGHT] = tb_frustum_plane(tb_vec4_sub(w, x));

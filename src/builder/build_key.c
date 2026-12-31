@@ -86,7 +86,7 @@ static void tb_build_key_hex(const uint8_t key[TB_PACKAGE_KEY_SIZE],
 /* The key from a password: SHA-256 of the label and the password. */
 static void tb_build_key_from_password(const char *password, uint8_t key[TB_PACKAGE_KEY_SIZE])
 {
-    tb_sha256_state hash = {0};
+    tb_sha256_state hash = TB_ZERO;
     tb_sha256_init(&hash);
     tb_sha256_update(&hash, TB_BUILD_KEY_LABEL, sizeof(TB_BUILD_KEY_LABEL) - 1);
     tb_sha256_update(&hash, password, tb_str_length(password));

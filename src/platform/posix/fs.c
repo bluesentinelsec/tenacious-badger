@@ -488,7 +488,7 @@ tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory)
         result = TB_FS_NO_MEMORY;
         goto cleanup;
     }
-    *state = (tb_native_directory){0};
+    *state = TB_LITERAL(tb_native_directory){0};
     state->handle = opendir(name);
     if (state->handle == NULL)
     {
@@ -560,7 +560,8 @@ tb_fs_result tb_native_fs_home(char **path)
     environment = getenv("HOME");
     if (environment != NULL && environment[0] == '/')
     {
-        return tb_native_fs_copy_path((tb_path_view){environment, strlen(environment)}, path);
+        return tb_native_fs_copy_path(TB_LITERAL(tb_path_view){environment, strlen(environment)},
+                                      path);
     }
     capacity = 4096;
     for (;;)
@@ -591,8 +592,8 @@ tb_fs_result tb_native_fs_home(char **path)
         }
         else
         {
-            result =
-                tb_native_fs_copy_path((tb_path_view){found->pw_dir, strlen(found->pw_dir)}, path);
+            result = tb_native_fs_copy_path(
+                TB_LITERAL(tb_path_view){found->pw_dir, strlen(found->pw_dir)}, path);
         }
         free(buffer);
         return result;

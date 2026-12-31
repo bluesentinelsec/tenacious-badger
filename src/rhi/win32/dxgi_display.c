@@ -121,7 +121,7 @@ void tb_dxgi_display_of(tb_dxgi_display *asked, tb_dxgi_create_factory create_fa
     tb_window_native native = TB_ZERO;
     HMONITOR monitor = NULL;
 
-    *display = (tb_rhi_display){0};
+    *display = TB_LITERAL(tb_rhi_display){0};
     tb_window_native_of(window, &native);
     if (native.backend != TB_WINDOW_BACKEND_WIN32)
     {
@@ -141,7 +141,7 @@ void tb_dxgi_display_of(tb_dxgi_display *asked, tb_dxgi_create_factory create_fa
     }
     if (monitor != asked->monitor)
     {
-        asked->found = (tb_rhi_display){0};
+        asked->found = TB_LITERAL(tb_rhi_display){0};
         tb_dxgi_find_display(asked->factory, monitor, &asked->found);
         asked->monitor = monitor;
     }
@@ -156,5 +156,5 @@ void tb_dxgi_display_forget(tb_dxgi_display *asked)
     {
         (void)IDXGIFactory6_Release(asked->factory);
     }
-    *asked = (tb_dxgi_display){0};
+    *asked = TB_LITERAL(tb_dxgi_display){0};
 }

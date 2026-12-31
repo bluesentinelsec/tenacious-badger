@@ -86,7 +86,8 @@ static void tb_ui_text_item(tb_ui *ui, tb_ui_font font, tb_text text, tb_vec4 co
 
     if (lines)
     {
-        tb_ui_draw_text(ui, font, text, (tb_vec2){item.x, item.y}, color, 0.0f, tb_ui_clip(ui), 0);
+        tb_ui_draw_text(ui, font, text, TB_LITERAL(tb_vec2){item.x, item.y}, color, 0.0f,
+                        tb_ui_clip(ui), 0);
     }
     else
     {
@@ -151,7 +152,7 @@ void tb_ui_text_wrapped(tb_ui *ui, const char *text)
                                    : container->right - container->left;
     size = tb_ui_measure(ui, TB_UI_FONT_REGULAR, whole, width);
     item = tb_ui_next_item(ui, width, size.y, false);
-    tb_ui_draw_text(ui, TB_UI_FONT_REGULAR, whole, (tb_vec2){item.x, item.y},
+    tb_ui_draw_text(ui, TB_UI_FONT_REGULAR, whole, TB_LITERAL(tb_vec2){item.x, item.y},
                     tb_ui_color_of(ui, TB_UI_COLOR_TEXT), width, tb_ui_clip(ui), 0);
     tb_ui_set_last(ui, 0, item, tb_ui_mouse_over(ui, item));
 }
@@ -213,7 +214,7 @@ void tb_ui_plot(tb_ui *ui, const char *label, const float *values, size_t count,
     if (label != NULL)
     {
         tb_ui_draw_text(ui, TB_UI_FONT_REGULAR, tb_text_from_cstr(label),
-                        (tb_vec2){item.x + ui->theme.frame_padding.x, item.y + padding.y},
+                        TB_LITERAL(tb_vec2){item.x + ui->theme.frame_padding.x, item.y + padding.y},
                         tb_ui_color_of(ui, TB_UI_COLOR_TEXT_DIM), 0.0f,
                         tb_ui_rect_intersect(tb_ui_clip(ui), item), 0);
     }
@@ -276,11 +277,11 @@ static tb_canvas_rect tb_ui_mark_item(tb_ui *ui, tb_text shown, tb_canvas_rect *
         tb_ui_next_item(ui, size + gap + tb_ui_measure(ui, TB_UI_FONT_REGULAR, shown, 0.0f).x,
                         ui->frame_height, false);
 
-    *mark = (tb_canvas_rect){item.x, item.y + (item.height - size) * 0.5f, size, size};
-    tb_ui_text_in(
-        ui, TB_UI_FONT_REGULAR, shown,
-        (tb_canvas_rect){item.x + size + gap, item.y, item.width - size - gap, item.height}, false,
-        tb_ui_color_of(ui, TB_UI_COLOR_TEXT), 0);
+    *mark = TB_LITERAL(tb_canvas_rect){item.x, item.y + (item.height - size) * 0.5f, size, size};
+    tb_ui_text_in(ui, TB_UI_FONT_REGULAR, shown,
+                  TB_LITERAL(tb_canvas_rect){item.x + size + gap, item.y, item.width - size - gap,
+                                             item.height},
+                  false, tb_ui_color_of(ui, TB_UI_COLOR_TEXT), 0);
     return item;
 }
 
@@ -393,10 +394,10 @@ bool tb_ui_selectable(tb_ui *ui, const char *label, bool selected)
     {
         tb_ui_fill(ui, item, 0.0f, tb_ui_color_of(ui, TB_UI_COLOR_HEADER_HOT), id);
     }
-    tb_ui_text_in(
-        ui, TB_UI_FONT_REGULAR, tb_ui_label_text(label),
-        (tb_canvas_rect){item.x + padding, item.y, item.width - 2.0f * padding, item.height}, false,
-        tb_ui_color_of(ui, TB_UI_COLOR_TEXT), id);
+    tb_ui_text_in(ui, TB_UI_FONT_REGULAR, tb_ui_label_text(label),
+                  TB_LITERAL(tb_canvas_rect){item.x + padding, item.y, item.width - 2.0f * padding,
+                                             item.height},
+                  false, tb_ui_color_of(ui, TB_UI_COLOR_TEXT), id);
     tb_ui_set_last(ui, id, item, interaction.hot);
     return interaction.clicked;
 }
@@ -460,7 +461,7 @@ static bool tb_ui_slider_in(tb_ui *ui, tb_ui_id id, tb_canvas_rect field, double
     tb_ui_field(ui, field, &interaction, id);
     if (filled > 0.0f)
     {
-        tb_ui_fill(ui, (tb_canvas_rect){field.x, field.y, filled, field.height},
+        tb_ui_fill(ui, TB_LITERAL(tb_canvas_rect){field.x, field.y, filled, field.height},
                    ui->theme.frame_rounding, fill, id);
     }
     tb_ui_format_value(text, sizeof(text), chosen, format, whole);
@@ -657,7 +658,7 @@ bool tb_ui_combo(tb_ui *ui, const char *label, size_t *selected, const char *con
     if (interaction.pressed || tb_ui_keys_press(ui, &interaction))
     {
         ui->popup_owner = ui->popup_owner == id ? 0 : id;
-        ui->popup_rect = (tb_canvas_rect){0};
+        ui->popup_rect = TB_LITERAL(tb_canvas_rect){0};
     }
     changed = tb_ui_combo_keys(ui, &interaction, selected, count);
 
@@ -671,14 +672,16 @@ bool tb_ui_combo(tb_ui *ui, const char *label, size_t *selected, const char *con
     if (*selected < count)
     {
         tb_ui_text_in(ui, TB_UI_FONT_REGULAR, tb_ui_label_text(items[*selected]),
-                      (tb_canvas_rect){field.x + padding, field.y,
-                                       fmaxf(field.width - padding - arrow, 0.0f), field.height},
+                      TB_LITERAL(tb_canvas_rect){field.x + padding, field.y,
+                                                 fmaxf(field.width - padding - arrow, 0.0f),
+                                                 field.height},
                       false, tb_ui_color_of(ui, TB_UI_COLOR_TEXT), id);
     }
-    tb_ui_chevron(ui,
-                  (tb_vec2){field.x + field.width - arrow * 0.5f, field.y + field.height * 0.5f},
-                  ui->fonts[TB_UI_FONT_REGULAR].cap_height * 0.8f, true,
-                  tb_ui_color_of(ui, TB_UI_COLOR_TEXT), id);
+    tb_ui_chevron(
+        ui,
+        TB_LITERAL(tb_vec2){field.x + field.width - arrow * 0.5f, field.y + field.height * 0.5f},
+        ui->fonts[TB_UI_FONT_REGULAR].cap_height * 0.8f, true, tb_ui_color_of(ui, TB_UI_COLOR_TEXT),
+        id);
     if (ui->popup_owner == id)
     {
         changed = tb_ui_combo_list(ui, id, field, selected, items, count) || changed;
@@ -722,13 +725,13 @@ static void tb_ui_disclosure(tb_ui *ui, tb_canvas_rect item, tb_text shown, bool
 {
     const float arrow = ui->frame_height;
 
-    tb_ui_chevron(ui, (tb_vec2){item.x + arrow * 0.5f, item.y + item.height * 0.5f},
+    tb_ui_chevron(ui, TB_LITERAL(tb_vec2){item.x + arrow * 0.5f, item.y + item.height * 0.5f},
                   ui->fonts[TB_UI_FONT_REGULAR].cap_height * 0.8f, open,
                   tb_ui_color_of(ui, TB_UI_COLOR_TEXT), id);
-    tb_ui_text_in(
-        ui, font, shown,
-        (tb_canvas_rect){item.x + arrow, item.y, fmaxf(item.width - arrow, 0.0f), item.height},
-        false, tb_ui_color_of(ui, TB_UI_COLOR_TEXT), id);
+    tb_ui_text_in(ui, font, shown,
+                  TB_LITERAL(tb_canvas_rect){item.x + arrow, item.y,
+                                             fmaxf(item.width - arrow, 0.0f), item.height},
+                  false, tb_ui_color_of(ui, TB_UI_COLOR_TEXT), id);
 }
 
 bool tb_ui_header(tb_ui *ui, const char *label, bool default_open)
@@ -805,7 +808,7 @@ void tb_ui_progress(tb_ui *ui, float fraction, const char *overlay)
     tb_ui_fill(ui, item, ui->theme.frame_rounding, tb_ui_color_of(ui, TB_UI_COLOR_FRAME), 0);
     if (kept > 0.0f)
     {
-        tb_ui_fill(ui, (tb_canvas_rect){item.x, item.y, item.width * kept, item.height},
+        tb_ui_fill(ui, TB_LITERAL(tb_canvas_rect){item.x, item.y, item.width * kept, item.height},
                    ui->theme.frame_rounding, tb_ui_color_of(ui, TB_UI_COLOR_ACCENT), 0);
     }
     tb_ui_outline(ui, item, ui->theme.frame_rounding, ui->theme.border,
@@ -829,7 +832,8 @@ static void tb_ui_swatch(tb_ui *ui, tb_canvas_rect rect, tb_vec4 color,
     const float cell = (rect.width - half) / (float)(TB_UI_SWATCH_CHECKS / 2);
     const float rows = rect.height / cell;
 
-    tb_ui_fill(ui, rect, ui->theme.frame_rounding, (tb_vec4){color.x, color.y, color.z, 1.0f}, id);
+    tb_ui_fill(ui, rect, ui->theme.frame_rounding,
+               TB_LITERAL(tb_vec4){color.x, color.y, color.z, 1.0f}, id);
     if (color.w < 1.0f)
     {
         for (int row = 0; (float)row < rows; row++)
@@ -840,11 +844,12 @@ static void tb_ui_swatch(tb_ui *ui, tb_canvas_rect rect, tb_vec4 color,
                 const tb_canvas_rect square = {
                     rect.x + half + (float)column * cell, rect.y + (float)row * cell, cell,
                     fminf(cell, rect.y + rect.height - (rect.y + (float)row * cell))};
-                tb_ui_fill(ui, square, 0.0f, (tb_vec4){light, light, light, 1.0f}, id);
+                tb_ui_fill(ui, square, 0.0f, TB_LITERAL(tb_vec4){light, light, light, 1.0f}, id);
             }
         }
-        tb_ui_fill(ui, (tb_canvas_rect){rect.x + half, rect.y, rect.width - half, rect.height},
-                   0.0f, color, id);
+        tb_ui_fill(
+            ui, TB_LITERAL(tb_canvas_rect){rect.x + half, rect.y, rect.width - half, rect.height},
+            0.0f, color, id);
     }
     tb_ui_outline(ui, rect, ui->theme.frame_rounding, ui->theme.border,
                   tb_ui_color_of(ui, interaction->hot ? TB_UI_COLOR_TEXT_DIM : TB_UI_COLOR_BORDER),
@@ -868,11 +873,11 @@ bool tb_ui_color_swatch(tb_ui *ui, const char *label, tb_vec4 color)
     const float gap = shown.length > 0 ? ui->theme.item_spacing.x * 0.75f : 0.0f;
     item = tb_ui_next_item(ui, width + gap + tb_ui_measure(ui, TB_UI_FONT_REGULAR, shown, 0.0f).x,
                            ui->frame_height, false);
-    mark = (tb_canvas_rect){item.x, item.y + 2.0f, width, item.height - 4.0f};
-    tb_ui_text_in(
-        ui, TB_UI_FONT_REGULAR, shown,
-        (tb_canvas_rect){item.x + width + gap, item.y, item.width - width - gap, item.height},
-        false, tb_ui_color_of(ui, TB_UI_COLOR_TEXT), 0);
+    mark = TB_LITERAL(tb_canvas_rect){item.x, item.y + 2.0f, width, item.height - 4.0f};
+    tb_ui_text_in(ui, TB_UI_FONT_REGULAR, shown,
+                  TB_LITERAL(tb_canvas_rect){item.x + width + gap, item.y, item.width - width - gap,
+                                             item.height},
+                  false, tb_ui_color_of(ui, TB_UI_COLOR_TEXT), 0);
     interaction = tb_ui_interact(ui, id, mark, true);
     tb_ui_swatch(ui, mark, color, &interaction, id);
     tb_ui_set_last(ui, id, item, interaction.hot);
@@ -901,7 +906,8 @@ bool tb_ui_color_edit(tb_ui *ui, const char *label, tb_vec4 *color)
     const float swatch = ui->frame_height;
     const float width = fmaxf((field.width - swatch - 4.0f * gap) / 4.0f, 0.0f);
     const tb_ui_interaction still = {0};
-    tb_ui_swatch(ui, (tb_canvas_rect){field.x, field.y, swatch, field.height}, *color, &still, id);
+    tb_ui_swatch(ui, TB_LITERAL(tb_canvas_rect){field.x, field.y, swatch, field.height}, *color,
+                 &still, id);
     for (size_t channel = 0; channel < 4; channel++)
     {
         const tb_canvas_rect rect = {field.x + swatch + gap + (float)channel * (width + gap),
@@ -916,8 +922,8 @@ bool tb_ui_color_edit(tb_ui *ui, const char *label, tb_vec4 *color)
         *values[channel] = (float)value;
         /* Each channel is marked by its color on its left, as Unreal marks
          * a vector's axes. */
-        tb_ui_fill(ui, (tb_canvas_rect){rect.x, rect.y, 3.0f, rect.height}, 0.0f, marks[channel],
-                   0);
+        tb_ui_fill(ui, TB_LITERAL(tb_canvas_rect){rect.x, rect.y, 3.0f, rect.height}, 0.0f,
+                   marks[channel], 0);
     }
     tb_ui_set_last(ui, id, field, false);
     return changed;
@@ -945,17 +951,18 @@ void tb_ui_tooltip(tb_ui *ui, const char *text)
 
     layer.kind = TB_UI_CONTAINER_POPUP;
     layer.layer = ui->layer + TB_UI_POPUP_LAYERS + 1;
-    layer.clip = (tb_canvas_rect){0.0f, 0.0f, ui->size.x, ui->size.y};
+    layer.clip = TB_LITERAL(tb_canvas_rect){0.0f, 0.0f, ui->size.x, ui->size.y};
     layer.id_depth = ui->id_count;
     tb_ui_push_container(ui, &layer);
-    tb_ui_fill(
-        ui, (tb_canvas_rect){rect.x - 1.0f, rect.y + 1.0f, rect.width + 2.0f, rect.height + 2.0f},
-        ui->theme.frame_rounding + 1.0f, tb_ui_color_of(ui, TB_UI_COLOR_SHADOW), 0);
+    tb_ui_fill(ui,
+               TB_LITERAL(tb_canvas_rect){rect.x - 1.0f, rect.y + 1.0f, rect.width + 2.0f,
+                                          rect.height + 2.0f},
+               ui->theme.frame_rounding + 1.0f, tb_ui_color_of(ui, TB_UI_COLOR_SHADOW), 0);
     tb_ui_fill(ui, rect, ui->theme.frame_rounding, tb_ui_color_of(ui, TB_UI_COLOR_POPUP), 0);
     tb_ui_outline(ui, rect, ui->theme.frame_rounding, ui->theme.border,
                   tb_ui_color_of(ui, TB_UI_COLOR_BUTTON), 0);
     tb_ui_draw_text(ui, TB_UI_FONT_REGULAR, whole,
-                    (tb_vec2){rect.x + padding.x, rect.y + padding.y},
+                    TB_LITERAL(tb_vec2){rect.x + padding.x, rect.y + padding.y},
                     tb_ui_color_of(ui, TB_UI_COLOR_TEXT), TB_UI_TOOLTIP_WIDTH, layer.clip, 0);
     ui->container_count--;
 }

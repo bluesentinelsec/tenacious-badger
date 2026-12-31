@@ -214,7 +214,7 @@ static TB_NORETURN void tb_arena_release_failed(void)
 static void tb_arena_initialize(tb_arena *arena, unsigned char *end, size_t chunk_size,
                                 bool is_growable)
 {
-    *arena = (tb_arena){0};
+    *arena = TB_LITERAL(tb_arena) TB_ZERO;
     arena->first.begin = (unsigned char *)arena + sizeof(*arena);
     arena->first.end = end;
     arena->current = &arena->first;
@@ -330,7 +330,7 @@ tb_arena *tb_arena_try_create_reserved_with_operations(size_t size,
     tb_arena_initialize(arena, (unsigned char *)arena + info.page_size, 0, false);
     arena->reserved = (tb_arena_reserved *)((unsigned char *)arena + sizeof(*arena));
     tb_sanitizer_unpoison(arena->reserved, sizeof(*arena->reserved));
-    *arena->reserved = (tb_arena_reserved){0};
+    *arena->reserved = TB_LITERAL(tb_arena_reserved) TB_ZERO;
     arena->first.begin = (unsigned char *)arena->reserved + sizeof(*arena->reserved);
     arena->cursor = arena->first.begin;
     arena->reserved->region = region;

@@ -310,7 +310,7 @@ static void *wrap(const tb_shader_hlsl *hlsl, const void *code, size_t code_size
 bool tb_shader_dxbc_read(const void *bytes, size_t size, tb_shader_dxbc_shader *shader)
 {
     const uint8_t *const at = (const uint8_t *)bytes;
-    const tb_shader_dxbc_shader empty = {0};
+    const tb_shader_dxbc_shader empty = TB_ZERO;
     *shader = empty;
     if (bytes == NULL || size < TB_SHADER_DXBC_HEADER_BYTES ||
         get_u32(at) != TB_SHADER_DXBC_MAGIC || get_u32(at + 4) != TB_SHADER_DXBC_VERSION)

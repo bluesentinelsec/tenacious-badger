@@ -109,7 +109,7 @@ void tb_dependencies_remove_tree(const char *path)
 
 tb_dependency_scope tb_dependencies_platform_scope(tb_dependency_platform platform)
 {
-    tb_system_os os = {0};
+    tb_system_os os = TB_ZERO;
 
     switch (platform)
     {
@@ -190,7 +190,7 @@ bool tb_dependencies_tag_version(const char *tag, const char *directory, tb_semv
     const char *rest = tag;
 
     TB_ASSERT(tag != NULL && version != NULL);
-    *version = (tb_semver)TB_SEMVER_INIT;
+    *version = TB_LITERAL(tb_semver) TB_SEMVER_INIT;
     if (directory != NULL && directory[0] != '\0')
     {
         const size_t length = tb_str_length(directory);
@@ -206,7 +206,7 @@ bool tb_dependencies_tag_version(const char *tag, const char *directory, tb_semv
     }
     if (tb_semver_parse(rest + 1, version, NULL) != TB_SEMVER_OK || version->build_length > 0)
     {
-        *version = (tb_semver)TB_SEMVER_INIT;
+        *version = TB_LITERAL(tb_semver) TB_SEMVER_INIT;
         return false;
     }
     return true;

@@ -82,7 +82,7 @@ static void tb_anim_sum_add(tb_anim_sum *sum, const tb_anim_transform *transform
      * grows, and is never 0 once a rotation of length 1 has been added. */
     if (tb_quat_dot(sum->rotation, rotation) < 0.0f)
     {
-        rotation = (tb_quat){-rotation.x, -rotation.y, -rotation.z, -rotation.w};
+        rotation = TB_LITERAL(tb_quat){-rotation.x, -rotation.y, -rotation.z, -rotation.w};
     }
     sum->translation = tb_vec3_add(sum->translation, tb_vec3_scale(transform->translation, weight));
     sum->scale = tb_vec3_add(sum->scale, tb_vec3_scale(transform->scale, weight));
@@ -94,7 +94,8 @@ static void tb_anim_sum_add(tb_anim_sum *sum, const tb_anim_transform *transform
 
 static tb_anim_transform tb_anim_sum_result(const tb_anim_sum *sum)
 {
-    return (tb_anim_transform){sum->translation, tb_quat_normalize(sum->rotation), sum->scale};
+    return TB_LITERAL(tb_anim_transform){sum->translation, tb_quat_normalize(sum->rotation),
+                                         sum->scale};
 }
 
 /* ---------------------------------------------------------------------------
@@ -289,7 +290,7 @@ static void tb_anim_track_copy(tb_anim_track *track, const tb_anim_channel *chan
     {
         float *const value = &track->values[key * floats + first];
         const tb_quat rotation =
-            tb_quat_normalize((tb_quat){value[0], value[1], value[2], value[3]});
+            tb_quat_normalize(TB_LITERAL(tb_quat){value[0], value[1], value[2], value[3]});
         value[0] = rotation.x;
         value[1] = rotation.y;
         value[2] = rotation.z;
@@ -443,7 +444,7 @@ static void tb_anim_track_sample_cubic(const tb_anim_track *track, size_t key, f
     if (track->path == TB_ANIM_ROTATION)
     {
         const tb_quat rotation =
-            tb_quat_normalize((tb_quat){value[0], value[1], value[2], value[3]});
+            tb_quat_normalize(TB_LITERAL(tb_quat){value[0], value[1], value[2], value[3]});
         value[0] = rotation.x;
         value[1] = rotation.y;
         value[2] = rotation.z;
@@ -490,8 +491,9 @@ static void tb_anim_track_sample(const tb_anim_track *track, float time, float v
     t = (time - track->times[key]) / (track->times[key + 1] - track->times[key]);
     if (track->path == TB_ANIM_ROTATION)
     {
-        const tb_quat blended = tb_quat_slerp((tb_quat){from[0], from[1], from[2], from[3]},
-                                              (tb_quat){to[0], to[1], to[2], to[3]}, t);
+        const tb_quat blended =
+            tb_quat_slerp(TB_LITERAL(tb_quat){from[0], from[1], from[2], from[3]},
+                          TB_LITERAL(tb_quat){to[0], to[1], to[2], to[3]}, t);
         value[0] = blended.x;
         value[1] = blended.y;
         value[2] = blended.z;
@@ -526,15 +528,15 @@ static tb_anim_transform tb_anim_clip_joint(const tb_anim_clip *clip, size_t joi
         tb_anim_track_sample(&clip->tracks[track], time, value);
         if (path == TB_ANIM_TRANSLATION)
         {
-            result.translation = (tb_vec3){value[0], value[1], value[2]};
+            result.translation = TB_LITERAL(tb_vec3){value[0], value[1], value[2]};
         }
         else if (path == TB_ANIM_ROTATION)
         {
-            result.rotation = (tb_quat){value[0], value[1], value[2], value[3]};
+            result.rotation = TB_LITERAL(tb_quat){value[0], value[1], value[2], value[3]};
         }
         else
         {
-            result.scale = (tb_vec3){value[0], value[1], value[2]};
+            result.scale = TB_LITERAL(tb_vec3){value[0], value[1], value[2]};
         }
     }
     return result;
@@ -578,7 +580,7 @@ void tb_anim_blend(const tb_anim_transform *const *poses, const float *weights, 
     total = tb_anim_weight_sum(weights, pose_count);
     for (size_t joint = 0; joint < joint_count; joint++)
     {
-        tb_anim_sum blend = {0};
+        tb_anim_sum blend = TB_ZERO;
         if (total <= 0.0f)
         {
             result[joint] = poses[0][joint];
@@ -616,7 +618,8 @@ void tb_anim_add(const tb_anim_transform *base, const tb_anim_transform *additiv
             onto.translation, tb_vec3_scale(tb_vec3_sub(to.translation, from.translation), weight));
         added.rotation = tb_quat_normalize(
             tb_quat_mul(onto.rotation, tb_quat_slerp(tb_quat_identity(), turn, weight)));
-        added.scale = tb_vec3_mul(onto.scale, tb_vec3_lerp((tb_vec3){1, 1, 1}, ratio, weight));
+        added.scale =
+            tb_vec3_mul(onto.scale, tb_vec3_lerp(TB_LITERAL(tb_vec3){1, 1, 1}, ratio, weight));
         result[joint] = added;
     }
 }
@@ -664,7 +667,7 @@ void tb_anim_skinning_matrices(const tb_skeleton *skeleton, const tb_mat4 *model
 tb_mat4 tb_anim_skin_matrix(const tb_mat4 *skinning, size_t matrix_count, const uint16_t joints[4],
                             const float weights[4])
 {
-    tb_mat4 result = {0};
+    tb_mat4 result = TB_ZERO;
 
     TB_ASSERT(skinning != NULL && matrix_count > 0 && joints != NULL && weights != NULL);
     for (size_t influence = 0; influence < 4; influence++)
@@ -690,7 +693,7 @@ static tb_anim_transform tb_anim_instance_joint(const tb_anim_instance *instance
                                                 float total)
 {
     const tb_anim_transform rest = instance->skeleton->rest[joint];
-    tb_anim_sum blend = {0};
+    tb_anim_sum blend = TB_ZERO;
 
     if (total <= 0.0f)
     {

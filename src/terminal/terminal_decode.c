@@ -54,7 +54,7 @@ typedef struct tb_decode_csi
 void tb_terminal_decoder_init(tb_terminal_decoder *decoder, const tb_allocator *allocator)
 {
     TB_ASSERT(decoder != NULL);
-    *decoder = (tb_terminal_decoder){0};
+    *decoder = TB_LITERAL(tb_terminal_decoder) TB_ZERO;
     decoder->paste = TB_ARRAY_CREATE(allocator, char);
 }
 
@@ -62,12 +62,12 @@ void tb_terminal_decoder_release(tb_terminal_decoder *decoder)
 {
     TB_ASSERT(decoder != NULL);
     tb_array_destroy(decoder->paste);
-    *decoder = (tb_terminal_decoder){0};
+    *decoder = TB_LITERAL(tb_terminal_decoder) TB_ZERO;
 }
 
 static void tb_decode_key(tb_terminal_event *event, tb_terminal_key key, uint32_t modifiers)
 {
-    *event = (tb_terminal_event)TB_ZERO;
+    *event = TB_LITERAL(tb_terminal_event) TB_ZERO;
     event->type = TB_TERMINAL_EVENT_KEY;
     event->key = key;
     event->modifiers = modifiers;
@@ -218,7 +218,7 @@ static size_t tb_decode_csi_parse(const unsigned char *bytes, size_t length, siz
     size_t index = start;
     bool in_part = false;
 
-    *csi = (tb_decode_csi){0};
+    *csi = TB_LITERAL(tb_decode_csi){0};
     if (index < length &&
         (bytes[index] == '<' || bytes[index] == '?' || bytes[index] == '>' || bytes[index] == '='))
     {
@@ -270,7 +270,7 @@ static size_t tb_decode_csi_parse(const unsigned char *bytes, size_t length, siz
 static tb_decode_outcome tb_decode_mouse(const tb_decode_csi *csi, tb_terminal_event *event)
 {
     const uint32_t code = csi->values[0];
-    *event = (tb_terminal_event)TB_ZERO;
+    *event = TB_LITERAL(tb_terminal_event) TB_ZERO;
     event->type = TB_TERMINAL_EVENT_MOUSE;
     if ((code & TB_DECODE_MOUSE_SHIFT) != 0)
     {
@@ -431,7 +431,7 @@ static tb_decode_outcome tb_decode_csi_event(const tb_decode_csi *csi, tb_termin
     }
     if ((csi->final == 'I' || csi->final == 'O') && csi->count == 1 && csi->values[0] == 0)
     {
-        *event = (tb_terminal_event)TB_ZERO;
+        *event = TB_LITERAL(tb_terminal_event) TB_ZERO;
         event->type = TB_TERMINAL_EVENT_FOCUS;
         event->focused = csi->final == 'I';
         return TB_DECODE_EVENT;

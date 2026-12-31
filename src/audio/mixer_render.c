@@ -88,7 +88,7 @@ static void start_voice(tb_mixer *mixer, const tb_mixer_command *play)
     tb_mixer_slot *const slot = &mixer->slots[play->handle.slot];
     tb_mixer_track *const track = &slot->track;
     tb_mixer_finish(slot);
-    *track = (tb_mixer_track){0};
+    *track = TB_LITERAL(tb_mixer_track){0};
     track->clip = play->clip;
     track->stream = play->stream;
     track->handle = play->handle;
@@ -104,9 +104,10 @@ static void start_voice(tb_mixer *mixer, const tb_mixer_command *play)
     }
     if (play->desc.loop)
     {
-        track->loop = track->clip->loop_count != 0 ? track->clip->loops[play->desc.loop_index]
-                                                   : (tb_sound_loop){.end = track->clip->frames,
-                                                                     .kind = TB_SOUND_LOOP_FORWARD};
+        track->loop = track->clip->loop_count != 0
+                          ? track->clip->loops[play->desc.loop_index]
+                          : TB_LITERAL(tb_sound_loop){.end = track->clip->frames,
+                                                      .kind = TB_SOUND_LOOP_FORWARD};
         const size_t length = track->loop.end - track->loop.start;
         track->cycle =
             track->loop.kind == TB_SOUND_LOOP_PING_PONG && length > 1 ? 2 * (length - 1) : length;

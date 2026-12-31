@@ -11,13 +11,14 @@
 #include "badger/color.h"
 #include "badger/command.h"
 #include "badger/fmt.h"
+#include "badger/platform.h"
 #include "badger/process.h"
 #include "badger/project_new.h"
 #include "badger/str.h"
 #include "badger/vcs.h"
 
+#include <stdint.h>
 #include <stdlib.h>
-#include <time.h>
 
 /* Bytes enough for a path, an answer or a line. */
 #define TB_NEW_LINE_CAPACITY 4096
@@ -28,8 +29,9 @@
 /* A choice's value, padded so its detail lines up. */
 #define TB_NEW_CHOICE_WIDTH 14
 
-/* The year a run without a clock writes in a copyright line. */
-#define TB_NEW_BASE_YEAR 1900
+/* The year that the system's time is counted from. */
+#define TB_NEW_FIRST_YEAR 1970
+#define TB_NEW_NANOSECONDS_A_DAY (INT64_C(86400) * INT64_C(1000000000))
 
 /* The exit code of a project not made, cancelled or failed, and of one that was made and
  * could not be put on GitHub. */
@@ -954,14 +956,25 @@ static void tb_new_style(tb_new_run *run, const tb_new_flags *flags)
 /* The current year, for the copyright line. */
 static int tb_new_year(void)
 {
-    const time_t now = time(NULL);
-    const struct tm *const calendar = gmtime(&now);
-    return calendar != NULL ? calendar->tm_year + TB_NEW_BASE_YEAR : TB_NEW_BASE_YEAR;
+    int64_t days = tb_platform_utc_nanoseconds() / TB_NEW_NANOSECONDS_A_DAY;
+    int year = TB_NEW_FIRST_YEAR;
+
+    for (;;)
+    {
+        const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+        const int64_t length = leap ? 366 : 365;
+        if (days < length)
+        {
+            return year;
+        }
+        days -= length;
+        year++;
+    }
 }
 
 int tb_host_command_new(const tb_command_call *call)
 {
-    tb_new_flags flags = {0};
+    tb_new_flags flags = TB_ZERO;
     const tb_cli_option options[] = {
         {.long_name = "name",
          .name = "TEXT",

@@ -212,7 +212,7 @@ static void tb_gltf_normalize(tb_vec3 *normals, size_t count)
     {
         const float length = tb_vec3_length(normals[vertex]);
         normals[vertex] = length > 1e-20f ? tb_vec3_scale(normals[vertex], 1.0f / length)
-                                          : (tb_vec3){0.0f, 1.0f, 0.0f};
+                                          : TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f};
     }
 }
 

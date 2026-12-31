@@ -144,19 +144,19 @@ static void tb_script_scene_detach(void *context, void *state)
 void tb_script_scene_behavior(tb_script *script, tb_scene_behavior *behavior)
 {
     TB_ASSERT(script != NULL && behavior != NULL);
-    *behavior = (tb_scene_behavior){.component = "script",
-                                    .context = script,
-                                    .attach = tb_script_scene_attach,
-                                    .enter = tb_script_scene_enter,
-                                    .ready = tb_script_scene_ready,
-                                    .fixed_update = tb_script_scene_fixed_update,
-                                    .update = tb_script_scene_update,
-                                    .late_update = tb_script_scene_late_update,
-                                    .input = tb_script_scene_input,
-                                    .enabled = tb_script_scene_enabled,
-                                    .disabled = tb_script_scene_disabled,
-                                    .paused = tb_script_scene_paused,
-                                    .resumed = tb_script_scene_resumed,
-                                    .leave = tb_script_scene_leave,
-                                    .detach = tb_script_scene_detach};
+    *behavior = TB_LITERAL(tb_scene_behavior){.component = "script",
+                                              .context = script,
+                                              .attach = tb_script_scene_attach,
+                                              .enter = tb_script_scene_enter,
+                                              .ready = tb_script_scene_ready,
+                                              .fixed_update = tb_script_scene_fixed_update,
+                                              .update = tb_script_scene_update,
+                                              .late_update = tb_script_scene_late_update,
+                                              .input = tb_script_scene_input,
+                                              .enabled = tb_script_scene_enabled,
+                                              .disabled = tb_script_scene_disabled,
+                                              .paused = tb_script_scene_paused,
+                                              .resumed = tb_script_scene_resumed,
+                                              .leave = tb_script_scene_leave,
+                                              .detach = tb_script_scene_detach};
 }

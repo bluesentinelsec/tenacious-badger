@@ -72,10 +72,10 @@ typedef struct tb_memory_piece
     char padding[TB_MEMORY_CACHE_LINE_SIZE - sizeof(tb_platform_atomic_size)];
 } tb_memory_piece;
 
-static tb_memory_piece tb_memory_live_blocks[TB_MEMORY_PIECE_COUNT] = {0};
+static tb_memory_piece tb_memory_live_blocks[TB_MEMORY_PIECE_COUNT] = TB_ZERO;
 
 /* The allocations ever made, counted in pieces as the live blocks are. */
-static tb_memory_piece tb_memory_made_blocks[TB_MEMORY_PIECE_COUNT] = {0};
+static tb_memory_piece tb_memory_made_blocks[TB_MEMORY_PIECE_COUNT] = TB_ZERO;
 
 /* Threads that have allocated or freed so far. */
 static tb_platform_atomic_size tb_memory_thread_count = {0};
@@ -151,7 +151,7 @@ void tb_memory_set_failure_handler(tb_memory_failure_handler *handler, void *con
 void tb_memory_get_original_functions(tb_memory_functions *functions)
 {
     TB_ASSERT(functions != NULL);
-    *functions = (tb_memory_functions)TB_MEMORY_ORIGINAL_FUNCTIONS;
+    *functions = TB_LITERAL(tb_memory_functions) TB_MEMORY_ORIGINAL_FUNCTIONS;
 }
 
 void tb_memory_get_functions(tb_memory_functions *functions)

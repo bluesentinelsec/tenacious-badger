@@ -20,7 +20,7 @@ static tb_anim_transform tb_gltf_split_matrix(const float m[16])
     tb_vec3 scale = {tb_vec3_length(axes[0]), tb_vec3_length(axes[1]), tb_vec3_length(axes[2])};
     tb_anim_transform transform = TB_ANIM_TRANSFORM_INIT;
 
-    transform.translation = (tb_vec3){m[12], m[13], m[14]};
+    transform.translation = TB_LITERAL(tb_vec3){m[12], m[13], m[14]};
     if (tb_vec3_dot(tb_vec3_cross(axes[0], axes[1]), axes[2]) < 0.0f)
     {
         scale.x = -scale.x; /* a mirror: one axis takes it */
@@ -33,8 +33,8 @@ static tb_anim_transform tb_gltf_split_matrix(const float m[16])
     axes[0] = tb_vec3_scale(axes[0], 1.0f / scale.x);
     axes[1] = tb_vec3_scale(axes[1], 1.0f / scale.y);
     axes[2] = tb_vec3_scale(axes[2], 1.0f / scale.z);
-    transform.rotation =
-        tb_quat_normalize(tb_quat_from_mat3((tb_mat3){.columns = {axes[0], axes[1], axes[2]}}));
+    transform.rotation = tb_quat_normalize(
+        tb_quat_from_mat3(TB_LITERAL(tb_mat3){.columns = {axes[0], axes[1], axes[2]}}));
     return transform;
 }
 
@@ -60,7 +60,7 @@ static bool tb_gltf_read_transform(const tb_json_value *node, tb_anim_transform 
         return false;
     }
     const tb_quat turned = {rotation[0], rotation[1], rotation[2], rotation[3]};
-    *transform = (tb_anim_transform){
+    *transform = TB_LITERAL(tb_anim_transform){
         .translation = {translation[0], translation[1], translation[2]},
         .rotation =
             tb_quat_dot(turned, turned) > 0.0f ? tb_quat_normalize(turned) : tb_quat_identity(),

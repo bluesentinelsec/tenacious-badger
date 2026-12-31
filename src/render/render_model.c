@@ -202,9 +202,9 @@ static tb_mesh *tb_render_model_rigid(tb_renderer *renderer, const tb_model_prim
 
     for (size_t index = 0; index < source->vertex_count; index++)
     {
-        vertices[index] = (tb_mesh_vertex){.position = source->positions[index],
-                                           .normal = source->normals[index],
-                                           .uv = source->uvs[index]};
+        vertices[index] = TB_LITERAL(tb_mesh_vertex){.position = source->positions[index],
+                                                     .normal = source->normals[index],
+                                                     .uv = source->uvs[index]};
     }
     if (full)
     {
@@ -231,9 +231,9 @@ static tb_skinned_mesh *tb_render_model_skinned(tb_renderer *renderer,
 
     for (size_t index = 0; index < source->vertex_count; index++)
     {
-        vertices[index] = (tb_skinned_vertex){.position = source->positions[index],
-                                              .normal = source->normals[index],
-                                              .uv = source->uvs[index]};
+        vertices[index] = TB_LITERAL(tb_skinned_vertex){.position = source->positions[index],
+                                                        .normal = source->normals[index],
+                                                        .uv = source->uvs[index]};
         memcpy(vertices[index].joints, source->joints[index], sizeof(vertices[index].joints));
         memcpy(vertices[index].weights, source->weights[index], sizeof(vertices[index].weights));
     }
@@ -307,7 +307,7 @@ tb_model_result tb_render_model_create(tb_renderer *renderer, const tb_model *so
                                        const tb_render_model_options *options,
                                        tb_render_model **model, tb_model_error *error)
 {
-    const tb_render_model_options defaults = {0};
+    const tb_render_model_options defaults = TB_ZERO;
 
     TB_ASSERT(renderer != NULL && source != NULL && model != NULL);
     *model = NULL;

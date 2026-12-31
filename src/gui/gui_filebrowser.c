@@ -267,7 +267,7 @@ char *tb_gui_path_under(const tb_blocks *blocks, const char *directory, tb_text 
 {
     const tb_path_style style = tb_fs_native_style();
     const tb_path_view given = {path.bytes, path.length};
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     tb_path_result result = TB_PATH_OK;
     char *joined = NULL;
     char *normal = NULL;
@@ -284,14 +284,14 @@ char *tb_gui_path_under(const tb_blocks *blocks, const char *directory, tb_text 
         {
             return NULL;
         }
-        joined =
-            tb_path_join_new(&blocks->allocator, style,
-                             (tb_path_view){directory, tb_str_length(directory)}, given, &result);
+        joined = tb_path_join_new(&blocks->allocator, style,
+                                  TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                                  given, &result);
         if (joined == NULL)
         {
             return NULL;
         }
-        from = (tb_path_view){joined, tb_str_length(joined)};
+        from = TB_LITERAL(tb_path_view){joined, tb_str_length(joined)};
     }
     normal = tb_path_normalize_new(&blocks->allocator, style, from, &result);
     tb_str_free(&blocks->allocator, joined);
@@ -562,7 +562,7 @@ static bool tb_gui_browser_set_text(void *user, size_t row, size_t column, tb_te
         const tb_path_view target = {new_path, tb_str_length(new_path)};
         result = tb_fs_query(target, &info) == TB_FS_OK
                      ? TB_FS_EXISTS
-                     : tb_fs_rename((tb_path_view){from, tb_str_length(from)}, target);
+                     : tb_fs_rename(TB_LITERAL(tb_path_view){from, tb_str_length(from)}, target);
     }
     if (result == TB_FS_OK)
     {
@@ -628,10 +628,10 @@ static bool tb_gui_browser_icon_drag(void *user, size_t index, tb_gui_drag_desc 
     {
         return false;
     }
-    *desc = (tb_gui_drag_desc){.type = "file",
-                               .data = path,
-                               .size = tb_str_length(path) + 1,
-                               .text = browser->names + browser->items[row].name};
+    *desc = TB_LITERAL(tb_gui_drag_desc){.type = "file",
+                                         .data = path,
+                                         .size = tb_str_length(path) + 1,
+                                         .text = browser->names + browser->items[row].name};
     return true;
 }
 
@@ -664,7 +664,8 @@ static void tb_gui_browser_add(tb_gui_browser *browser, tb_text name)
     const char *const path = tb_gui_browser_join(browser, name);
     tb_fs_info info = TB_ZERO;
 
-    if (path == NULL || tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info) != TB_FS_OK)
+    if (path == NULL ||
+        tb_fs_query(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, &info) != TB_FS_OK)
     {
         /* Gone since it was listed, or not to be looked at: not shown. */
         return;
@@ -677,11 +678,11 @@ static void tb_gui_browser_add(tb_gui_browser *browser, tb_text name)
                                                   browser->capacity * sizeof(*browser->items));
     }
     browser->items[browser->count] =
-        (tb_gui_file_item){.name = tb_gui_browser_keep_name(browser, name),
-                           .name_length = name.length,
-                           .directory = info.kind == TB_FS_DIRECTORY,
-                           .size = info.kind == TB_FS_REGULAR ? info.size : 0,
-                           .modified = info.modified_seconds};
+        TB_LITERAL(tb_gui_file_item){.name = tb_gui_browser_keep_name(browser, name),
+                                     .name_length = name.length,
+                                     .directory = info.kind == TB_FS_DIRECTORY,
+                                     .size = info.kind == TB_FS_REGULAR ? info.size : 0,
+                                     .modified = info.modified_seconds};
     browser->count++;
 }
 
@@ -767,7 +768,8 @@ static bool tb_gui_browser_open(tb_gui_browser *browser, const char *path)
     tb_directory opened = {0};
 
     if (absolute == NULL ||
-        tb_directory_open((tb_path_view){absolute, tb_str_length(absolute)}, &opened) != TB_FS_OK)
+        tb_directory_open(TB_LITERAL(tb_path_view){absolute, tb_str_length(absolute)}, &opened) !=
+            TB_FS_OK)
     {
         tb_blocks_free(tb_gui_browser_blocks(browser), absolute);
         return false;
@@ -1073,7 +1075,7 @@ static void tb_gui_browser_destroy(tb_widget widget, void *data)
     tb_blocks_free(&widget.gui->blocks, browser->items);
     tb_blocks_free(&widget.gui->blocks, browser->names);
     tb_blocks_free(&widget.gui->blocks, browser->scratch);
-    *browser = (tb_gui_browser){0};
+    *browser = TB_LITERAL(tb_gui_browser) TB_ZERO;
 }
 
 /* Keys its views did not use: Backspace goes up, F5 reads again, and F2
@@ -1161,7 +1163,7 @@ static void tb_gui_browser_make_bar(tb_gui_browser *browser, tb_widget bar)
 
 tb_widget tb_file_browser(tb_widget parent, const tb_file_browser_desc *desc)
 {
-    const tb_file_browser_desc chosen = desc != NULL ? *desc : (tb_file_browser_desc){0};
+    const tb_file_browser_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_file_browser_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_browser_kind);
     tb_gui_browser *const browser = tb_gui_browser_of(widget);
 
@@ -1174,9 +1176,9 @@ tb_widget tb_file_browser(tb_widget parent, const tb_file_browser_desc *desc)
     browser->directories_only = chosen.directories_only;
     browser->folder_image = chosen.folder_image;
     browser->file_image = chosen.file_image;
-    browser->command = (tb_gui_command){chosen.command, chosen.user};
-    browser->activate_command = (tb_gui_command){chosen.activate_command, chosen.user};
-    browser->directory_command = (tb_gui_command){chosen.directory_command, chosen.user};
+    browser->command = TB_LITERAL(tb_gui_command){chosen.command, chosen.user};
+    browser->activate_command = TB_LITERAL(tb_gui_command){chosen.activate_command, chosen.user};
+    browser->directory_command = TB_LITERAL(tb_gui_command){chosen.directory_command, chosen.user};
     browser->patterns = chosen.patterns != NULL
                             ? tb_blocks_copy_string(&widget.gui->blocks, chosen.patterns)
                             : NULL;
@@ -1263,7 +1265,7 @@ bool tb_file_browser_up(tb_widget widget)
 {
     tb_gui_browser *const browser = tb_gui_browser_of(widget);
     tb_path_result result = TB_PATH_OK;
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     bool went = false;
 
     if (browser == NULL || browser->directory == NULL)
@@ -1333,10 +1335,10 @@ bool tb_file_browser_entry(tb_widget widget, size_t index, tb_file_entry *entry)
     {
         return false;
     }
-    *entry = (tb_file_entry){.name = tb_gui_browser_name(browser, index),
-                             .directory = browser->items[index].directory,
-                             .size = browser->items[index].size,
-                             .modified_seconds = browser->items[index].modified};
+    *entry = TB_LITERAL(tb_file_entry){.name = tb_gui_browser_name(browser, index),
+                                       .directory = browser->items[index].directory,
+                                       .size = browser->items[index].size,
+                                       .modified_seconds = browser->items[index].modified};
     return true;
 }
 
@@ -1521,8 +1523,9 @@ bool tb_file_browser_make_directory(tb_widget widget, const char *name)
         made = tb_text_from_cstr(name);
         const char *const path =
             tb_gui_browser_is_name(made) ? tb_gui_browser_join(browser, made) : NULL;
-        result = path != NULL ? tb_fs_make_directory((tb_path_view){path, tb_str_length(path)})
-                              : TB_FS_INVALID;
+        result = path != NULL
+                     ? tb_fs_make_directory(TB_LITERAL(tb_path_view){path, tb_str_length(path)})
+                     : TB_FS_INVALID;
     }
     /* Without a name: "New folder", or the first "New folder N" not taken. */
     for (int32_t number = 1;
@@ -1533,8 +1536,9 @@ bool tb_file_browser_make_directory(tb_widget widget, const char *name)
                                   : tb_fmt_buffer(tried, sizeof(tried), "New folder %d", number);
         made = tb_text_make(tried, length);
         const char *const path = tb_gui_browser_join(browser, made);
-        result = path != NULL ? tb_fs_make_directory((tb_path_view){path, tb_str_length(path)})
-                              : TB_FS_INVALID;
+        result = path != NULL
+                     ? tb_fs_make_directory(TB_LITERAL(tb_path_view){path, tb_str_length(path)})
+                     : TB_FS_INVALID;
     }
     if (result != TB_FS_OK)
     {

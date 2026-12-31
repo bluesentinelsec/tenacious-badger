@@ -157,7 +157,7 @@ void tb_clipboard_store_clear(tb_clipboard_store *store)
         tb_free(store->items[index].bytes);
     }
     tb_free(store->items);
-    *store = (tb_clipboard_store){0};
+    *store = TB_LITERAL(tb_clipboard_store){0};
 }
 
 void tb_clipboard_store_set(tb_clipboard_store *store, const tb_clipboard_item *items, size_t count)

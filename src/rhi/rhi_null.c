@@ -239,7 +239,7 @@ static void tb_rhi_null_display_of(void *state, struct tb_window *window, tb_rhi
 {
     (void)state;
     (void)window;
-    *display = (tb_rhi_display){.hdr = true, .peak = 1000.0f, .sdr_white = 200.0f};
+    *display = TB_LITERAL(tb_rhi_display){.hdr = true, .peak = 1000.0f, .sdr_white = 200.0f};
 }
 
 static tb_rhi_result tb_rhi_null_swap_chain_create(void *state, struct tb_window *window,

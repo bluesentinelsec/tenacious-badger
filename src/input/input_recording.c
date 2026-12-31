@@ -125,7 +125,7 @@ uint64_t tb_input_fingerprint(const tb_input *input)
         tb_input_fingerprint_number(&hash, mapping_count);
         for (size_t mapping = 0; mapping < mapping_count; mapping++)
         {
-            tb_input_mapping_info info = {0};
+            tb_input_mapping_info info = TB_ZERO;
 
             tb_input_context_mapping_at(input, context, mapping, &info);
             tb_input_fingerprint_number(&hash, info.action.id);
@@ -151,9 +151,9 @@ uint64_t tb_input_fingerprint(const tb_input *input)
 void tb_input_recording_info_of(const tb_input_recording *recording, tb_input_recording_info *info)
 {
     TB_ASSERT(recording != NULL && info != NULL);
-    *info = (tb_input_recording_info){.tick_count = recording->tick_count,
-                                      .player_count = recording->player_count,
-                                      .definitions = recording->definitions};
+    *info = TB_LITERAL(tb_input_recording_info){.tick_count = recording->tick_count,
+                                                .player_count = recording->player_count,
+                                                .definitions = recording->definitions};
     if (recording->tick_count == 0)
     {
         return;

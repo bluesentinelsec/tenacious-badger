@@ -160,7 +160,7 @@ static void list_vertices(work *w, uint32_t *cache)
                 w->vertices[*known].instance != instance)
             {
                 *known = w->vertex_count;
-                w->vertices[w->vertex_count] = (wanted){number, instance};
+                w->vertices[w->vertex_count] = TB_LITERAL(wanted){number, instance};
                 w->vertex_count++;
             }
             w->references[index * w->per_primitive + at] = *known;
@@ -407,9 +407,9 @@ static soft_bounds pixels_of(const soft_draw *draw, const soft_triangle *t)
                              (right + raised - HALF_PIXEL) / UNITS - pixels,
                              (bottom + raised - HALF_PIXEL) / UNITS - pixels};
 
-    return (soft_bounds){most(box.left, draw->bounds.left), most(box.top, draw->bounds.top),
-                         least(box.right, draw->bounds.right),
-                         least(box.bottom, draw->bounds.bottom)};
+    return TB_LITERAL(soft_bounds){
+        most(box.left, draw->bounds.left), most(box.top, draw->bounds.top),
+        least(box.right, draw->bounds.right), least(box.bottom, draw->bounds.bottom)};
 }
 
 /* How far a pipeline moves depth: some steps of the format, and by the slope. */
@@ -490,7 +490,7 @@ static void add_triangle(const work *w, const corner *const corners[3], const ui
     {
         return;
     }
-    *made = (soft_triangle){.flat = flat, .front = front};
+    *made = TB_LITERAL(soft_triangle){.flat = flat, .front = front};
     for (int at = 0; at < 3; at++)
     {
         const corner *const from = corners[order[at]];
@@ -534,8 +534,11 @@ static void add_line(const work *w, const corner *a, const corner *b, uint32_t f
     const corner *const one[3] = {&sides[0], &sides[1], &sides[2]};
     const corner *const other[3] = {&sides[2], &sides[1], &sides[3]};
 
-    add_triangle(w, one, (const uint32_t[3]){first, first, second}, flat, front);
-    add_triangle(w, other, (const uint32_t[3]){second, first, second}, flat, front);
+    const uint32_t one_vertices[3] = {first, first, second};
+    const uint32_t other_vertices[3] = {second, first, second};
+
+    add_triangle(w, one, one_vertices, flat, front);
+    add_triangle(w, other, other_vertices, flat, front);
 }
 
 static void add_point(const work *w, const corner *a, uint32_t vertex)
@@ -696,8 +699,8 @@ static void add_clipped(const work *w, const uint32_t *vertex, uint32_t count)
     for (uint32_t at = 1; at + 1u < left; at++)
     {
         const corner *const three[3] = {&corners[0], &corners[at], &corners[at + 1u]};
-        add_face(w, three, (const uint32_t[3]){polygon[0], polygon[at], polygon[at + 1u]},
-                 vertex[0]);
+        const uint32_t vertices[3] = {polygon[0], polygon[at], polygon[at + 1u]};
+        add_face(w, three, vertices, vertex[0]);
     }
 }
 

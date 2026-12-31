@@ -333,7 +333,7 @@ static void tb_dualsense_read_format(const tb_dualsense *driver, const tb_dualse
     const uint8_t *const buttons = data + format->buttons;
     const unsigned hat = buttons[0] & TB_DUALSENSE_HAT_MASK;
 
-    *pad = (tb_gamepad_state){.connected = true};
+    *pad = TB_LITERAL(tb_gamepad_state){.connected = true};
     pad->buttons = tb_dualsense_read_bits(buttons, tb_dualsense_bits,
                                           sizeof(tb_dualsense_bits) / sizeof(tb_dualsense_bits[0]));
     if (driver->edge && format->back_buttons)

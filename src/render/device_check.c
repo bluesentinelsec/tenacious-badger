@@ -244,7 +244,7 @@ tb_rhi_result tb_renderer_check_device(tb_renderer *renderer, const tb_renderer_
     tb_rhi_result result = TB_RHI_OK;
 
     TB_ASSERT(renderer != NULL && check != NULL && check->draw != NULL && report != NULL);
-    *report = (tb_renderer_device_report){0};
+    *report = TB_LITERAL(tb_renderer_device_report){0};
     /* Frames drawn one after another are the same only without blending
      * across them. */
     tb_renderer_quality_of(renderer, &saved);

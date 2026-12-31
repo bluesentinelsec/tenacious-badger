@@ -46,17 +46,18 @@ void tb_renderer_hdr_output_from_settings(const struct tb_engine_settings *engin
                                           tb_renderer_hdr_output *output)
 {
     TB_ASSERT(engine != NULL && output != NULL);
-    *output = (tb_renderer_hdr_output){.enabled = tb_setting_boolean(engine->display.hdr),
-                                       .white = (float)tb_setting_number(engine->display.hdr_white),
-                                       .peak = (float)tb_setting_number(engine->display.hdr_peak)};
+    *output = TB_LITERAL(tb_renderer_hdr_output){
+        .enabled = tb_setting_boolean(engine->display.hdr),
+        .white = (float)tb_setting_number(engine->display.hdr_white),
+        .peak = (float)tb_setting_number(engine->display.hdr_peak)};
 }
 
 void tb_renderer_hdr_output_status_of(const tb_renderer *renderer,
                                       tb_renderer_hdr_output_status *status)
 {
     TB_ASSERT(renderer != NULL && status != NULL);
-    *status = (tb_renderer_hdr_output_status){.running = renderer->hdr.on,
-                                              .why_not = renderer->hdr.why_not};
+    *status = TB_LITERAL(tb_renderer_hdr_output_status){.running = renderer->hdr.on,
+                                                        .why_not = renderer->hdr.why_not};
     if (renderer->hdr.on)
     {
         status->white = renderer->hdr.white;
@@ -103,7 +104,7 @@ void tb_renderer_hdr_stop(tb_renderer *renderer)
 
     tb_renderer_output_pipelines_destroy(renderer, &hdr->pipelines);
     tb_rhi_pipeline_destroy(renderer->device, hdr->encode_pipeline);
-    hdr->encode_pipeline = (tb_rhi_pipeline){0};
+    hdr->encode_pipeline = TB_LITERAL(tb_rhi_pipeline){0};
     hdr->on = false;
 }
 
@@ -221,11 +222,11 @@ void tb_renderer_hdr_record(tb_renderer *renderer, tb_finish_recording *recordin
     tb_render_graph_pass pass = {
         .name = "hdr output", .execute = tb_hdr_execute, .context = recording};
 
-    *recording = (tb_finish_recording){.renderer = renderer, .source = source};
+    *recording = TB_LITERAL(tb_finish_recording){.renderer = renderer, .source = source};
     pass.accesses[0] =
-        (tb_render_graph_access){.texture = source, .state = TB_RHI_STATE_SHADER_READ};
+        TB_LITERAL(tb_render_graph_access){.texture = source, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;
-    pass.colors[0] = (tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }

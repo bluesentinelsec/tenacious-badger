@@ -24,29 +24,29 @@
 tb_gui_view tb_gui_compute_view(const tb_gui *gui)
 {
     const tb_viewport *const viewport = &gui->viewport;
-    tb_gui_view view = {0};
+    tb_gui_view view = TB_ZERO;
 
     if (viewport->target_width > 0 && viewport->target_height > 0)
     {
         /* The viewport render mode: laid out, measured and drawn at the
          * target's pixels, one a unit, and upscaled with the 3D scene. */
         view.scale = gui->zoom;
-        view.size = (tb_vec2){viewport->size.x / gui->zoom, viewport->size.y / gui->zoom};
+        view.size = TB_LITERAL(tb_vec2){viewport->size.x / gui->zoom, viewport->size.y / gui->zoom};
         view.target = TB_CANVAS_TARGET_VIEWPORT;
         return view;
     }
-    view.origin = (tb_vec2){(float)viewport->x, (float)viewport->y};
+    view.origin = TB_LITERAL(tb_vec2){(float)viewport->x, (float)viewport->y};
     view.scale = tb_viewport_uniform_scale(viewport) * gui->zoom;
     if (viewport->scale.x == viewport->scale.y)
     {
         /* The viewport's units exactly, such as a whole design size. */
-        view.size = (tb_vec2){viewport->size.x / gui->zoom, viewport->size.y / gui->zoom};
+        view.size = TB_LITERAL(tb_vec2){viewport->size.x / gui->zoom, viewport->size.y / gui->zoom};
         return view;
     }
     /* Stretched: the smaller scale both ways, and the root over the whole
      * viewport. */
-    view.size =
-        (tb_vec2){(float)viewport->width / view.scale, (float)viewport->height / view.scale};
+    view.size = TB_LITERAL(tb_vec2){(float)viewport->width / view.scale,
+                                    (float)viewport->height / view.scale};
     return view;
 }
 
@@ -64,7 +64,7 @@ void tb_gui_axis_free(const tb_blocks *blocks, tb_gui_axis *axis)
     tb_blocks_free(blocks, axis->sizes);
     tb_blocks_free(blocks, axis->occupied);
     tb_blocks_free(blocks, axis->edges);
-    *axis = (tb_gui_axis){0};
+    *axis = TB_LITERAL(tb_gui_axis){0};
 }
 
 /* An axis of `count` tracks, each of no size and empty. */
@@ -91,7 +91,7 @@ static void tb_gui_axis_reset(const tb_blocks *blocks, tb_gui_axis *axis, size_t
 
 static tb_gui_track_config tb_gui_config_of(const tb_gui_axis *axis, size_t index)
 {
-    return index < axis->config_count ? axis->configs[index] : (tb_gui_track_config){0};
+    return index < axis->config_count ? axis->configs[index] : TB_LITERAL(tb_gui_track_config){0};
 }
 
 /* A uniform group's member's share: its weight, 0 counted as 1. */
@@ -330,8 +330,8 @@ tb_vec2 tb_gui_measure(tb_gui *gui, uint32_t index)
     }
     tb_gui_node *const node = tb_gui_node_at(gui, index);
     const tb_vec2 wanted = kind->viewport != NULL ? content : tb_vec2_max(content, grid);
-    node->natural =
-        (tb_vec2){wanted.x + insets.left + insets.right, wanted.y + insets.top + insets.bottom};
+    node->natural = TB_LITERAL(tb_vec2){wanted.x + insets.left + insets.right,
+                                        wanted.y + insets.top + insets.bottom};
     node->measured_epoch = gui->layout_epoch;
     node->axes_natural = true;
     return node->natural;
@@ -471,7 +471,8 @@ static tb_vec2 tb_gui_keep_scroll(tb_vec2 scroll, tb_gui_viewport viewport)
     const float most_x = fmaxf(viewport.content.x - viewport.clip.width, 0.0f);
     const float most_y = fmaxf(viewport.content.y - viewport.clip.height, 0.0f);
 
-    return (tb_vec2){fminf(fmaxf(scroll.x, 0.0f), most_x), fminf(fmaxf(scroll.y, 0.0f), most_y)};
+    return TB_LITERAL(tb_vec2){fminf(fmaxf(scroll.x, 0.0f), most_x),
+                               fminf(fmaxf(scroll.y, 0.0f), most_y)};
 }
 
 void tb_gui_hide(tb_gui *gui, uint32_t index)
@@ -645,15 +646,16 @@ void tb_gui_arrange(tb_gui *gui, uint32_t index, tb_canvas_rect rect)
         tb_gui_place_span(placed, &owner->axes[TB_GUI_COLUMNS], TB_GUI_COLUMNS, &x, &width);
         tb_gui_place_span(placed, &owner->axes[TB_GUI_ROWS], TB_GUI_ROWS, &y, &height);
         /* Its cell's place, or the one its parent's kind gave it. */
-        const tb_canvas_rect place =
-            tb_ui_snap_rect(gui->view.scale,
-                            placed->placed ? placed->place : (tb_canvas_rect){x, y, width, height});
+        const tb_canvas_rect place = tb_ui_snap_rect(
+            gui->view.scale,
+            placed->placed ? placed->place : TB_LITERAL(tb_canvas_rect){x, y, width, height});
         if (tb_gui_moves_to(gui, placed, place))
         {
             if (place.x != placed->rect.x || place.y != placed->rect.y)
             {
-                tb_gui_move(gui, child,
-                            (tb_vec2){place.x - placed->rect.x, place.y - placed->rect.y});
+                tb_gui_move(
+                    gui, child,
+                    TB_LITERAL(tb_vec2){place.x - placed->rect.x, place.y - placed->rect.y});
             }
             continue;
         }
@@ -682,7 +684,8 @@ void tb_gui_layout(tb_gui *gui)
     }
     gui->laid_out_epoch = gui->layout_epoch;
     (void)tb_gui_measure(gui, 0);
-    tb_gui_arrange(gui, 0, (tb_canvas_rect){0.0f, 0.0f, gui->view.size.x, gui->view.size.y});
+    tb_gui_arrange(gui, 0,
+                   TB_LITERAL(tb_canvas_rect){0.0f, 0.0f, gui->view.size.x, gui->view.size.y});
     tb_gui_layout_popups(gui);
 }
 
@@ -698,7 +701,7 @@ static bool tb_gui_pad_fits(tb_vec2 pad)
 bool tb_grid(tb_widget widget, const tb_grid_options *options)
 {
     tb_gui_node *const node = tb_gui_node_of(widget);
-    tb_grid_options chosen = options != NULL ? *options : (tb_grid_options){0};
+    tb_grid_options chosen = options != NULL ? *options : TB_LITERAL(tb_grid_options){0};
 
     if (node == NULL || node->parent == TB_GUI_NO_NODE)
     {
@@ -708,7 +711,8 @@ bool tb_grid(tb_widget widget, const tb_grid_options *options)
     chosen.column_span = chosen.column_span > 0 ? chosen.column_span : 1;
     if (chosen.row < 0 || chosen.column < 0 || chosen.row > INT32_MAX - chosen.row_span ||
         chosen.column > INT32_MAX - chosen.column_span || !tb_gui_pad_fits(chosen.padx) ||
-        !tb_gui_pad_fits(chosen.pady) || !tb_gui_pad_fits((tb_vec2){chosen.ipadx, chosen.ipady}) ||
+        !tb_gui_pad_fits(chosen.pady) ||
+        !tb_gui_pad_fits(TB_LITERAL(tb_vec2){chosen.ipadx, chosen.ipady}) ||
         (chosen.sticky & ~(uint32_t)TB_STICKY_NSEW) != 0)
     {
         return false;
@@ -728,7 +732,7 @@ void tb_grid_forget(tb_widget widget)
         return;
     }
     node->gridded = false;
-    node->grid = (tb_grid_options){0};
+    node->grid = TB_LITERAL(tb_grid_options){0};
     tb_gui_mark_widget_layout(widget.gui, widget.index);
 }
 
@@ -764,13 +768,13 @@ static bool tb_gui_configure(tb_widget container, int axis_index, size_t index,
             &container.gui->blocks, axis->configs, index + 1, sizeof(*axis->configs));
         for (size_t added = axis->config_count; added <= index; added++)
         {
-            axis->configs[added] = (tb_gui_track_config){0};
+            axis->configs[added] = TB_LITERAL(tb_gui_track_config){0};
         }
         axis->config_count = index + 1;
     }
     tb_gui_track_config *const config = &axis->configs[index];
     tb_blocks_free(&container.gui->blocks, config->uniform);
-    *config = (tb_gui_track_config){
+    *config = TB_LITERAL(tb_gui_track_config){
         .weight = track->weight, .minsize = track->minsize, .pad = track->pad};
     if (track->uniform != NULL && track->uniform[0] != '\0')
     {
@@ -810,7 +814,7 @@ void tb_grid_size(tb_widget container, size_t *columns, size_t *rows)
 tb_vec2 tb_grid_request(tb_widget container)
 {
     const tb_gui_node *const node = tb_gui_node_of(container);
-    return node != NULL ? node->grid_request : (tb_vec2){0};
+    return node != NULL ? node->grid_request : TB_LITERAL(tb_vec2){0};
 }
 
 bool tb_grid_bbox(tb_widget container, size_t column, size_t row, size_t column2, size_t row2,
@@ -833,8 +837,8 @@ bool tb_grid_bbox(tb_widget container, size_t column, size_t row, size_t column2
     {
         return false;
     }
-    *rect = (tb_canvas_rect){columns->edges[left], rows->edges[top],
-                             columns->edges[right + 1] - columns->edges[left],
-                             rows->edges[bottom + 1] - rows->edges[top]};
+    *rect = TB_LITERAL(tb_canvas_rect){columns->edges[left], rows->edges[top],
+                                       columns->edges[right + 1] - columns->edges[left],
+                                       rows->edges[bottom + 1] - rows->edges[top]};
     return true;
 }

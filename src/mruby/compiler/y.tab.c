@@ -5316,12 +5316,12 @@ int yyparse(parser_state *p)
     yy_state_t *yyssp = yyss;
 
     /* The semantic value stack: array, bottom, top.  */
-    YYSTYPE yyvsa[YYINITDEPTH] = {0};
+    YYSTYPE yyvsa[YYINITDEPTH] = TB_ZERO;
     YYSTYPE *yyvs = yyvsa;
     YYSTYPE *yyvsp = yyvs;
 
     /* The location stack: array, bottom, top.  */
-    YYLTYPE yylsa[YYINITDEPTH] = {0};
+    YYLTYPE yylsa[YYINITDEPTH] = TB_ZERO;
     YYLTYPE *yyls = yylsa;
     YYLTYPE *yylsp = yyls;
 

@@ -33,7 +33,7 @@ static void tb_gui_image_init(tb_widget widget, void *data)
     tb_gui_image *const image = (tb_gui_image *)data;
 
     (void)widget;
-    image->tint = (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
+    image->tint = TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
 }
 
 /* Destroy the image it loaded, if it loaded one. */
@@ -66,10 +66,10 @@ static tb_vec2 tb_gui_image_size(const tb_gui_image *image)
 
     if (image->image == NULL)
     {
-        return (tb_vec2){0};
+        return TB_LITERAL(tb_vec2){0};
     }
     tb_image_size(image->image, &width, &height);
-    return (tb_vec2){(float)width, (float)height};
+    return TB_LITERAL(tb_vec2){(float)width, (float)height};
 }
 
 static tb_vec2 tb_gui_image_measure(tb_widget widget, const void *data)
@@ -78,8 +78,8 @@ static tb_vec2 tb_gui_image_measure(tb_widget widget, const void *data)
     const tb_vec2 size = tb_gui_image_size(image);
 
     (void)widget;
-    return (tb_vec2){image->width > 0.0f ? image->width : size.x,
-                     image->height > 0.0f ? image->height : size.y};
+    return TB_LITERAL(tb_vec2){image->width > 0.0f ? image->width : size.x,
+                               image->height > 0.0f ? image->height : size.y};
 }
 
 tb_canvas_rect tb_gui_fit_rect(tb_vec2 size, tb_canvas_rect rect, tb_image_fit fit,
@@ -89,31 +89,31 @@ tb_canvas_rect tb_gui_fit_rect(tb_vec2 size, tb_canvas_rect rect, tb_image_fit f
 
     if (!(size.x > 0.0f) || !(size.y > 0.0f))
     {
-        return (tb_canvas_rect){rect.x, rect.y, 0.0f, 0.0f};
+        return TB_LITERAL(tb_canvas_rect){rect.x, rect.y, 0.0f, 0.0f};
     }
     const float contain = fminf(rect.width / size.x, rect.height / size.y);
     const float cover = fmaxf(rect.width / size.x, rect.height / size.y);
     switch (fit)
     {
     case TB_IMAGE_FIT_CONTAIN:
-        drawn = (tb_vec2){size.x * contain, size.y * contain};
+        drawn = TB_LITERAL(tb_vec2){size.x * contain, size.y * contain};
         break;
     case TB_IMAGE_FIT_COVER:
-        drawn = (tb_vec2){size.x * cover, size.y * cover};
+        drawn = TB_LITERAL(tb_vec2){size.x * cover, size.y * cover};
         break;
     case TB_IMAGE_FIT_FILL:
-        drawn = (tb_vec2){rect.width, rect.height};
+        drawn = TB_LITERAL(tb_vec2){rect.width, rect.height};
         break;
     case TB_IMAGE_FIT_SCALE_DOWN:
-        drawn = contain < 1.0f ? (tb_vec2){size.x * contain, size.y * contain} : size;
+        drawn = contain < 1.0f ? TB_LITERAL(tb_vec2){size.x * contain, size.y * contain} : size;
         break;
     case TB_IMAGE_FIT_NONE:
         break;
     }
     const float across = tb_gui_anchor_fraction((int32_t)anchor, TB_GUI_COLUMNS);
     const float down = tb_gui_anchor_fraction((int32_t)anchor, TB_GUI_ROWS);
-    return (tb_canvas_rect){rect.x + (rect.width - drawn.x) * across,
-                            rect.y + (rect.height - drawn.y) * down, drawn.x, drawn.y};
+    return TB_LITERAL(tb_canvas_rect){rect.x + (rect.width - drawn.x) * across,
+                                      rect.y + (rect.height - drawn.y) * down, drawn.x, drawn.y};
 }
 
 /* An image widget's style: a box behind its image, none in the tool
@@ -246,7 +246,7 @@ const tb_widget_class *tb_image_widget_class(void)
 
 tb_widget tb_image_widget(tb_widget parent, const tb_image_widget_desc *desc)
 {
-    const tb_image_widget_desc chosen = desc != NULL ? *desc : (tb_image_widget_desc){0};
+    const tb_image_widget_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_image_widget_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_image_kind);
     const tb_gui_value values[] = {tb_gui_enum((int32_t)chosen.fit),
                                    tb_gui_enum((int32_t)chosen.anchor), tb_gui_float(chosen.width),

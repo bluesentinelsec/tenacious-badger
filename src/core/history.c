@@ -72,7 +72,7 @@ static void tb_history_release_step(tb_history *history, tb_history_step *step)
     }
     tb_free(step->entries);
     tb_free(step->name);
-    *step = (tb_history_step){0};
+    *step = TB_LITERAL(tb_history_step){0};
 }
 
 /* Release the steps that were taken back: a new action ends what could be
@@ -139,7 +139,7 @@ static tb_history_step *tb_history_new_step(tb_history *history, const char *nam
                                                              sizeof(*history->steps));
     }
     tb_history_step *const step = &history->steps[history->count];
-    *step = (tb_history_step){.name = name != NULL ? tb_str_dup(NULL, name) : NULL};
+    *step = TB_LITERAL(tb_history_step){.name = name != NULL ? tb_str_dup(NULL, name) : NULL};
     history->count++;
     history->done = history->count;
     return step;
@@ -154,12 +154,12 @@ static void tb_history_add_entry(tb_history_step *step, const tb_history_action 
                                                              sizeof(*step->entries));
     }
     tb_history_entry *const entry = &step->entries[step->count];
-    *entry = (tb_history_entry){.size = action->size,
-                                .undo = action->undo,
-                                .redo = action->redo,
-                                .release = action->release,
-                                .merge = action->merge,
-                                .merge_into = action->merge_into};
+    *entry = TB_LITERAL(tb_history_entry){.size = action->size,
+                                          .undo = action->undo,
+                                          .redo = action->redo,
+                                          .release = action->release,
+                                          .merge = action->merge,
+                                          .merge_into = action->merge_into};
     if (action->size > 0)
     {
         entry->data = tb_malloc(action->size);

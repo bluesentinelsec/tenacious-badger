@@ -205,15 +205,15 @@ static tb_shadow_sphere tb_skin_bounds(const tb_skinned_draw *draw)
     const tb_shadow_sphere bound = {.center = mesh->bound_center, .radius = mesh->bound_radius};
     tb_vec3 low = {INFINITY, INFINITY, INFINITY};
     tb_vec3 high = {-INFINITY, -INFINITY, -INFINITY};
-    tb_shadow_sphere posed = {0};
+    tb_shadow_sphere posed = TB_ZERO;
 
     for (size_t joint = 0; joint < draw->joint_count; joint++)
     {
         const tb_shadow_sphere at = tb_sphere_transformed(&draw->joints[joint], bound);
-        low = (tb_vec3){fminf(low.x, at.center.x), fminf(low.y, at.center.y),
-                        fminf(low.z, at.center.z)};
-        high = (tb_vec3){fmaxf(high.x, at.center.x), fmaxf(high.y, at.center.y),
-                         fmaxf(high.z, at.center.z)};
+        low = TB_LITERAL(tb_vec3){fminf(low.x, at.center.x), fminf(low.y, at.center.y),
+                                  fminf(low.z, at.center.z)};
+        high = TB_LITERAL(tb_vec3){fmaxf(high.x, at.center.x), fmaxf(high.y, at.center.y),
+                                   fmaxf(high.z, at.center.z)};
         posed.radius = fmaxf(posed.radius, at.radius);
     }
     posed.center = tb_vec3_scale(tb_vec3_add(low, high), 0.5f);
@@ -244,10 +244,10 @@ void tb_renderer_draw_skinned(tb_renderer *renderer, const tb_skinned_draw *draw
     }
     else
     {
-        added = (tb_renderer_draw){.mesh = &mesh->mesh,
-                                   .transform = draw->transform,
-                                   .color = draw->color,
-                                   .shading = draw->shading};
+        added = TB_LITERAL(tb_renderer_draw){.mesh = &mesh->mesh,
+                                             .transform = draw->transform,
+                                             .color = draw->color,
+                                             .shading = draw->shading};
     }
     added.skinned = true;
     added.bounds = tb_skin_bounds(draw);
@@ -299,7 +299,7 @@ static tb_rhi_buffer tb_skinning_make_buffer(tb_renderer *renderer, uint64_t siz
     }
     /* The frames before read the old one, which goes once the GPU is done. */
     tb_rhi_buffer_destroy(renderer->device, renderer->skinned_vertices[written]);
-    renderer->skinned_vertices[written] = (tb_rhi_buffer){0};
+    renderer->skinned_vertices[written] = TB_LITERAL(tb_rhi_buffer){0};
     if (tb_rhi_buffer_create(renderer->device,
                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = size,
                                           .usage = TB_RHI_BUFFER_STORAGE | TB_RHI_BUFFER_VERTEX |
@@ -341,8 +341,8 @@ void tb_renderer_skinning_record(tb_renderer *renderer, tb_skinning_recording *r
     tb_render_graph_pass pass = {0};
 
     recording->renderer = renderer;
-    recording->vertices = (tb_render_graph_buffer){0};
-    recording->previous = (tb_render_graph_buffer){0};
+    recording->vertices = TB_LITERAL(tb_render_graph_buffer){0};
+    recording->previous = TB_LITERAL(tb_render_graph_buffer){0};
     if (renderer->skin_count == 0)
     {
         return;
@@ -358,10 +358,10 @@ void tb_renderer_skinning_record(tb_renderer *renderer, tb_skinning_recording *r
             renderer->graph, renderer->skinned_vertices[before], TB_RHI_STATE_GEOMETRY,
             TB_RHI_STATE_GEOMETRY, "skinned vertices before");
     }
-    pass = (tb_render_graph_pass){
+    pass = TB_LITERAL(tb_render_graph_pass){
         .name = "skinning", .execute = tb_renderer_record_skinning, .context = recording};
-    pass.accesses[0] =
-        (tb_render_graph_access){.buffer = recording->vertices, .state = TB_RHI_STATE_STORAGE};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.buffer = recording->vertices,
+                                                          .state = TB_RHI_STATE_STORAGE};
     pass.access_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
@@ -438,7 +438,7 @@ void tb_renderer_skinning_destroy(tb_renderer *renderer)
     for (size_t index = 0; index < 2; index++)
     {
         tb_rhi_buffer_destroy(renderer->device, renderer->skinned_vertices[index]);
-        renderer->skinned_vertices[index] = (tb_rhi_buffer){0};
+        renderer->skinned_vertices[index] = TB_LITERAL(tb_rhi_buffer){0};
         tb_free(renderer->cpu_skinned[index]);
         renderer->cpu_skinned[index] = NULL;
     }

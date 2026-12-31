@@ -4,6 +4,53 @@
 #include "metal_internal.h"
 #include <string.h>
 
+/* A MTLVertexFormat, from the Metal ABI; 0 for a format no vertex has. */
+static unsigned long tb_metal_vertex_format(tb_rhi_format format)
+{
+    switch (format)
+    {
+    case TB_RHI_FORMAT_R8_UNORM:
+        return 47;
+    case TB_RHI_FORMAT_R8G8_UNORM:
+        return 7;
+    case TB_RHI_FORMAT_R8G8B8A8_UNORM:
+        return 9;
+    case TB_RHI_FORMAT_B8G8R8A8_UNORM:
+        return 42;
+    case TB_RHI_FORMAT_R16_FLOAT:
+        return 53;
+    case TB_RHI_FORMAT_R16G16_FLOAT:
+        return 25;
+    case TB_RHI_FORMAT_R16G16B16A16_FLOAT:
+        return 27;
+    case TB_RHI_FORMAT_R16_UINT:
+        return 49;
+    case TB_RHI_FORMAT_R32_UINT:
+        return 36;
+    case TB_RHI_FORMAT_R32_FLOAT:
+        return 28;
+    case TB_RHI_FORMAT_R32G32_FLOAT:
+        return 29;
+    case TB_RHI_FORMAT_R32G32B32_FLOAT:
+        return 30;
+    case TB_RHI_FORMAT_R32G32B32A32_FLOAT:
+        return 31;
+    case TB_RHI_FORMAT_UNKNOWN:
+    case TB_RHI_FORMAT_R8G8B8A8_SRGB:
+    case TB_RHI_FORMAT_B8G8R8A8_SRGB:
+    case TB_RHI_FORMAT_R10G10B10A2_UNORM:
+    case TB_RHI_FORMAT_R11G11B10_FLOAT:
+    case TB_RHI_FORMAT_D32_FLOAT:
+    case TB_RHI_FORMAT_D24_UNORM_S8_UINT:
+    case TB_RHI_FORMAT_BC5_UNORM:
+    case TB_RHI_FORMAT_BC7_UNORM:
+    case TB_RHI_FORMAT_BC7_SRGB:
+    case TB_RHI_FORMAT_COUNT:
+        break;
+    }
+    return 0;
+}
+
 /* The MSL writer records one line per fixed binding in its source. Read
  * bounded decimal fields even when a shader is supplied by an external game. */
 static bool field(const char **cursor, const char *end, uint32_t *value)
@@ -63,7 +110,7 @@ bool tb_metal_read_bindings(const tb_rhi_shader_desc *shader, tb_metal_bindings 
                 return false;
             }
             bindings->slots[bindings->count++] =
-                (tb_msl_slot){(tb_msl_heap)heap, buffer, values[2], slot, 0};
+                TB_LITERAL(tb_msl_slot){(tb_msl_heap)heap, buffer, values[2], slot, 0};
         }
         line = newline != NULL ? newline + 1 : end;
     }
@@ -82,14 +129,6 @@ static bool vertex_layout(tb_metal_device *d, const tb_rhi_graphics_pipeline_ref
     {
         return true;
     }
-    static const unsigned long formats[TB_RHI_FORMAT_COUNT] = {
-        [TB_RHI_FORMAT_R8_UNORM] = 47,           [TB_RHI_FORMAT_R8G8_UNORM] = 7,
-        [TB_RHI_FORMAT_R8G8B8A8_UNORM] = 9,      [TB_RHI_FORMAT_B8G8R8A8_UNORM] = 42,
-        [TB_RHI_FORMAT_R16_FLOAT] = 53,          [TB_RHI_FORMAT_R16G16_FLOAT] = 25,
-        [TB_RHI_FORMAT_R16G16B16A16_FLOAT] = 27, [TB_RHI_FORMAT_R16_UINT] = 49,
-        [TB_RHI_FORMAT_R32_UINT] = 36,           [TB_RHI_FORMAT_R32_FLOAT] = 28,
-        [TB_RHI_FORMAT_R32G32_FLOAT] = 29,       [TB_RHI_FORMAT_R32G32B32_FLOAT] = 30,
-        [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = 31};
     void *const vertex = tb_metal_get(d, d->get_class("MTLVertexDescriptor"), "vertexDescriptor");
     void *const inputs = tb_metal_get(d, ref->vertex, "vertexAttributes");
     const unsigned long count =
@@ -121,13 +160,13 @@ static bool vertex_layout(tb_metal_device *d, const tb_rhi_graphics_pipeline_ref
                 break;
             }
         }
-        if (!attr || !formats[attr->format])
+        if (!attr || !tb_metal_vertex_format(attr->format))
         {
             return false;
         }
         void *const field = indexed(d, vertex, "attributes", slot);
         tb_metal_number(d, field, "setBufferIndex:", TB_MSL_FIRST_VERTEX_SLOT + attr->buffer);
-        tb_metal_number(d, field, "setFormat:", formats[attr->format]);
+        tb_metal_number(d, field, "setFormat:", tb_metal_vertex_format(attr->format));
         tb_metal_number(d, field, "setOffset:", attr->offset);
     }
     for (uint32_t i = 0; i < desc->buffer_count; i++)

@@ -11,39 +11,39 @@
 
 #include <string.h>
 
-const char *const tb_gui_role_names[TB_GUI_ROLE_COUNT] = {[TB_GUI_ROLE_NONE] = "none",
-                                                          [TB_GUI_ROLE_GROUP] = "group",
-                                                          [TB_GUI_ROLE_LABEL] = "label",
-                                                          [TB_GUI_ROLE_BUTTON] = "button",
-                                                          [TB_GUI_ROLE_CHECK_BOX] = "check_box",
-                                                          [TB_GUI_ROLE_RADIO_BUTTON] =
-                                                              "radio_button",
-                                                          [TB_GUI_ROLE_SWITCH] = "switch",
-                                                          [TB_GUI_ROLE_TEXT_FIELD] = "text_field",
-                                                          [TB_GUI_ROLE_SPIN_BOX] = "spin_box",
-                                                          [TB_GUI_ROLE_SLIDER] = "slider",
-                                                          [TB_GUI_ROLE_PROGRESS] = "progress",
-                                                          [TB_GUI_ROLE_COMBO_BOX] = "combo_box",
-                                                          [TB_GUI_ROLE_LIST] = "list",
-                                                          [TB_GUI_ROLE_TREE] = "tree",
-                                                          [TB_GUI_ROLE_TABLE] = "table",
-                                                          [TB_GUI_ROLE_GRID] = "grid",
-                                                          [TB_GUI_ROLE_TAB_LIST] = "tab_list",
-                                                          [TB_GUI_ROLE_MENU] = "menu",
-                                                          [TB_GUI_ROLE_MENU_BAR] = "menu_bar",
-                                                          [TB_GUI_ROLE_TOOL_BAR] = "tool_bar",
-                                                          [TB_GUI_ROLE_STATUS_BAR] = "status_bar",
-                                                          [TB_GUI_ROLE_SCROLL_BAR] = "scroll_bar",
-                                                          [TB_GUI_ROLE_SCROLL_AREA] = "scroll_area",
-                                                          [TB_GUI_ROLE_SPLITTER] = "splitter",
-                                                          [TB_GUI_ROLE_SEPARATOR] = "separator",
-                                                          [TB_GUI_ROLE_IMAGE] = "image",
-                                                          [TB_GUI_ROLE_CANVAS] = "canvas",
-                                                          [TB_GUI_ROLE_DIALOG] = "dialog",
-                                                          [TB_GUI_ROLE_TOOLTIP] = "tooltip",
-                                                          [TB_GUI_ROLE_DISCLOSURE] = "disclosure",
-                                                          [TB_GUI_ROLE_COLOR_WELL] = "color_well",
-                                                          [TB_GUI_ROLE_DOCK] = "dock"};
+const char *const tb_gui_role_names[TB_GUI_ROLE_COUNT] = {
+    TB_ENTRY(TB_GUI_ROLE_NONE, "none"),
+    TB_ENTRY(TB_GUI_ROLE_GROUP, "group"),
+    TB_ENTRY(TB_GUI_ROLE_LABEL, "label"),
+    TB_ENTRY(TB_GUI_ROLE_BUTTON, "button"),
+    TB_ENTRY(TB_GUI_ROLE_CHECK_BOX, "check_box"),
+    TB_ENTRY(TB_GUI_ROLE_RADIO_BUTTON, "radio_button"),
+    TB_ENTRY(TB_GUI_ROLE_SWITCH, "switch"),
+    TB_ENTRY(TB_GUI_ROLE_TEXT_FIELD, "text_field"),
+    TB_ENTRY(TB_GUI_ROLE_SPIN_BOX, "spin_box"),
+    TB_ENTRY(TB_GUI_ROLE_SLIDER, "slider"),
+    TB_ENTRY(TB_GUI_ROLE_PROGRESS, "progress"),
+    TB_ENTRY(TB_GUI_ROLE_COMBO_BOX, "combo_box"),
+    TB_ENTRY(TB_GUI_ROLE_LIST, "list"),
+    TB_ENTRY(TB_GUI_ROLE_TREE, "tree"),
+    TB_ENTRY(TB_GUI_ROLE_TABLE, "table"),
+    TB_ENTRY(TB_GUI_ROLE_GRID, "grid"),
+    TB_ENTRY(TB_GUI_ROLE_TAB_LIST, "tab_list"),
+    TB_ENTRY(TB_GUI_ROLE_MENU, "menu"),
+    TB_ENTRY(TB_GUI_ROLE_MENU_BAR, "menu_bar"),
+    TB_ENTRY(TB_GUI_ROLE_TOOL_BAR, "tool_bar"),
+    TB_ENTRY(TB_GUI_ROLE_STATUS_BAR, "status_bar"),
+    TB_ENTRY(TB_GUI_ROLE_SCROLL_BAR, "scroll_bar"),
+    TB_ENTRY(TB_GUI_ROLE_SCROLL_AREA, "scroll_area"),
+    TB_ENTRY(TB_GUI_ROLE_SPLITTER, "splitter"),
+    TB_ENTRY(TB_GUI_ROLE_SEPARATOR, "separator"),
+    TB_ENTRY(TB_GUI_ROLE_IMAGE, "image"),
+    TB_ENTRY(TB_GUI_ROLE_CANVAS, "canvas"),
+    TB_ENTRY(TB_GUI_ROLE_DIALOG, "dialog"),
+    TB_ENTRY(TB_GUI_ROLE_TOOLTIP, "tooltip"),
+    TB_ENTRY(TB_GUI_ROLE_DISCLOSURE, "disclosure"),
+    TB_ENTRY(TB_GUI_ROLE_COLOR_WELL, "color_well"),
+    TB_ENTRY(TB_GUI_ROLE_DOCK, ) "dock"};
 
 const char *tb_gui_role_name(tb_gui_role role)
 {
@@ -264,7 +264,7 @@ bool tb_widget_accessible(tb_widget widget, tb_accessible *accessible)
     const tb_gui_node *const node = tb_gui_node_of(widget);
 
     TB_ASSERT(accessible != NULL);
-    *accessible = (tb_accessible){.widget = widget};
+    *accessible = TB_LITERAL(tb_accessible){.widget = widget};
     if (node == NULL)
     {
         return false;
@@ -298,7 +298,7 @@ static size_t tb_gui_accessible_visit(tb_gui *gui, uint32_t index, size_t depth,
                                       tb_accessible_visitor *visitor, void *user)
 {
     const tb_gui_node *const node = tb_gui_node_at(gui, index);
-    tb_accessible accessible = {0};
+    tb_accessible accessible = TB_ZERO;
     size_t count = 0;
 
     if (!node->shown || node->kind->role == TB_GUI_ROLE_TOOLTIP)

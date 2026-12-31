@@ -60,15 +60,16 @@ static char *tb_project_join(const char *directory, const char *name)
     {
         return NULL;
     }
-    normal = tb_path_normalize_new(NULL, tb_fs_native_style(),
-                                   (tb_path_view){joined, tb_str_length(joined)}, &result);
+    normal =
+        tb_path_normalize_new(NULL, tb_fs_native_style(),
+                              TB_LITERAL(tb_path_view){joined, tb_str_length(joined)}, &result);
     tb_str_free(NULL, joined);
     return normal;
 }
 
 static bool tb_project_absolute(const char *directory)
 {
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     const tb_path_view view = {directory, tb_str_length(directory)};
 
     return tb_path_parse(tb_fs_native_style(), view, &parts) == TB_PATH_OK && parts.absolute;
@@ -102,8 +103,8 @@ tb_project_result tb_project_load(const tb_data_registry *registry, const char *
                                 NULL);
         return TB_PROJECT_NOT_FOUND;
     }
-    read = tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL, TB_PROJECT_MOST_BYTES,
-                           &text);
+    read = tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, NULL,
+                           TB_PROJECT_MOST_BYTES, &text);
     if (read != TB_FS_OK)
     {
         tb_data_diagnostics_add(diagnostics, TB_DATA_ERROR, path,
@@ -123,11 +124,11 @@ tb_project_result tb_project_load(const tb_data_registry *registry, const char *
         goto cleanup;
     }
     *project = (tb_project *)tb_calloc(1, sizeof(tb_project));
-    **project = (tb_project){.registry = registry,
-                             .document = document,
-                             .directory = tb_str_dup(NULL, directory),
-                             .file_name = path,
-                             .development = chosen->development};
+    **project = TB_LITERAL(tb_project){.registry = registry,
+                                       .document = document,
+                                       .directory = tb_str_dup(NULL, directory),
+                                       .file_name = path,
+                                       .development = chosen->development};
     path = NULL;
     document = NULL;
 cleanup:

@@ -152,7 +152,7 @@ tb_vec3 tb_hdr_direction(float u, float v)
     const float down = v * TB_PI;
     const float level = sinf(down);
 
-    return (tb_vec3){sinf(around) * level, cosf(down), -cosf(around) * level};
+    return TB_LITERAL(tb_vec3){sinf(around) * level, cosf(down), -cosf(around) * level};
 }
 
 tb_vec3 tb_hdr_sample(const tb_hdr *image, tb_vec3 direction)
@@ -279,7 +279,7 @@ bool tb_hdr_take_sun(tb_hdr *image, tb_hdr_sun *sun)
     tb_vec3 gathered = {0};
 
     TB_ASSERT(image != NULL && sun != NULL);
-    *sun = (tb_hdr_sun){0};
+    *sun = TB_LITERAL(tb_hdr_sun) TB_ZERO;
     if (!tb_hdr_find_sun(image, &toward))
     {
         return false;

@@ -58,7 +58,7 @@ static bool tb_format_is_project(const char *directory)
         tb_fmt_buffer(manifest, sizeof(manifest), "%s/%s", directory, TB_FORMAT_MANIFEST);
     tb_fs_info info = TB_ZERO;
     return length < sizeof(manifest) &&
-           tb_fs_query((tb_path_view){manifest, length}, &info) == TB_FS_OK &&
+           tb_fs_query(TB_LITERAL(tb_path_view){manifest, length}, &info) == TB_FS_OK &&
            info.kind == TB_FS_REGULAR;
 }
 

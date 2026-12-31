@@ -72,7 +72,7 @@ static void tb_line_history_release(tb_line_history *history, tb_line_history_sl
     {
         tb_allocator_free(&history->allocator, slot->bytes, slot->length, 1);
     }
-    *slot = (tb_line_history_slot){0};
+    *slot = TB_LITERAL(tb_line_history_slot){0};
 }
 
 void tb_line_history_clear(tb_line_history *history)

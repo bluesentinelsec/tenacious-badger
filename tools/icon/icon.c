@@ -24,7 +24,7 @@ static const char *icon_output = NULL;
 
 static tb_path_view icon_view(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 static bool icon_fail(const char *path, const char *why)
@@ -111,22 +111,22 @@ static int icon_main(const tb_cli_outcome *outcome, void *context)
 
 static const tb_cli_option icon_options[] = {
     {.name = "PICTURE",
-     .text = &icon_input,
+     .help = "The picture: a square PNG, JPEG, BMP or TGA, best of 1024 by 1024 pixels.",
      .required = true,
-     .help = "The picture: a square PNG, JPEG, BMP or TGA, best of 1024 by 1024 pixels."},
+     .text = &icon_input},
     {.name = "ICON",
-     .text = &icon_output,
-     .required = true,
      .help = "The icon to write: an .ico for Windows, an .icns for macOS, or a .png "
-             "for Linux."},
+             "for Linux.",
+     .required = true,
+     .text = &icon_output},
 };
 
 static const tb_cli_command icon_program = {
     .name = "badger-icon",
-    .version = TB_VERSION_STRING,
     .description = "Write a program's icon, at every size its system shows one, from a "
                    "picture.\n\n",
     .epilog = "In CMake, badger_project() runs it. See docs/projects.md.\n\n",
+    .version = TB_VERSION_STRING,
     .options = icon_options,
     .option_count = TB_CLI_COUNT_OF(icon_options),
     .run = icon_main,

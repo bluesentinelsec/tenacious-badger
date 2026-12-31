@@ -406,7 +406,7 @@ static bool tb_host_shell_load(tb_host_shell *shell, char error[TB_HOST_SHELL_ER
             return false;
         }
         tb_host_shell_prepare(shell, screen, made);
-        shell->watches[index] = (tb_host_screen_watch){shell, screen};
+        shell->watches[index] = TB_LITERAL(tb_host_screen_watch){shell, screen};
         if (shell->options.watch)
         {
             (void)tb_gui_watch(made, shell->options.content, path,
@@ -604,9 +604,9 @@ void tb_host_shell_draw(tb_host_shell *shell, tb_renderer *renderer)
         const tb_canvas_view whole = tb_canvas_view_viewport(&viewport);
         tb_canvas_set_view(renderer, &whole);
         tb_canvas_set_layer(renderer, TB_HOST_SHELL_SHADE_LAYER);
-        tb_canvas_fill_rect(renderer,
-                            (tb_canvas_rect){0.0f, 0.0f, viewport.size.x, viewport.size.y},
-                            tb_host_shell_color(shell, TB_UI_COLOR_SHADOW));
+        tb_canvas_fill_rect(
+            renderer, TB_LITERAL(tb_canvas_rect){0.0f, 0.0f, viewport.size.x, viewport.size.y},
+            tb_host_shell_color(shell, TB_UI_COLOR_SHADOW));
     }
     tb_gui_draw(shell->gui, renderer);
 }

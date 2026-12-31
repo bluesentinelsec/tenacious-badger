@@ -49,7 +49,8 @@ static tb_input_file_result tb_input_bindings_fail(tb_input_bindings_reader *rea
     const size_t offset = tb_json_offset_of(value);
     size_t line_start = 0;
 
-    *error = (tb_input_file_error){.result = TB_INPUT_FILE_INVALID, .line = 1, .reason = reason};
+    *error = TB_LITERAL(tb_input_file_error){
+        .result = TB_INPUT_FILE_INVALID, .line = 1, .reason = reason};
     if (member != NULL)
     {
         (void)tb_fmt_buffer(error->path, sizeof(error->path), "%s.%s", reader->path, member);
@@ -168,7 +169,7 @@ static bool tb_input_bindings_find(const tb_input_bindings_reader *reader, const
     }
     for (size_t index = 0; index < tb_input_context_mapping_count(reader->input, *context); index++)
     {
-        tb_input_mapping_info info = {0};
+        tb_input_mapping_info info = TB_ZERO;
         tb_input_context_mapping_at(reader->input, *context, index, &info);
         if (info.action.id != action.id || info.key != fallback)
         {
@@ -232,7 +233,7 @@ static tb_input_file_result tb_input_bindings_read_one(tb_input_bindings_reader 
         return TB_INPUT_FILE_OK;
     }
     reader->rebinds[reader->rebind_count] =
-        (tb_input_read_rebind){.context = context, .mapping = mapping, .key = key};
+        TB_LITERAL(tb_input_read_rebind){.context = context, .mapping = mapping, .key = key};
     reader->rebind_count++;
     return TB_INPUT_FILE_OK;
 }
@@ -325,13 +326,13 @@ tb_input_file_result tb_input_load_bindings(tb_input_player *player, const char 
     TB_ASSERT(player != NULL);
     TB_ASSERT(text != NULL || length == 0);
     reader.input = tb_input_player_input(player);
-    *reader.error = (tb_input_file_error){.reason = ""};
+    *reader.error = TB_LITERAL(tb_input_file_error){.reason = ""};
     if (tb_json_parse(text, length, &options, arena, &root, &json_error) != TB_JSON_OK)
     {
-        *reader.error = (tb_input_file_error){.result = TB_INPUT_FILE_MALFORMED,
-                                              .line = json_error.line,
-                                              .column = json_error.column,
-                                              .reason = json_error.reason};
+        *reader.error = TB_LITERAL(tb_input_file_error){.result = TB_INPUT_FILE_MALFORMED,
+                                                        .line = json_error.line,
+                                                        .column = json_error.column,
+                                                        .reason = json_error.reason};
         tb_input_error_message(reader.error, name, NULL);
         result = TB_INPUT_FILE_MALFORMED;
         goto cleanup;
@@ -407,7 +408,7 @@ static void tb_input_bindings_write_one(tb_input_bindings_writer *writer, const 
                                         const tb_input_player *player, tb_input_context context,
                                         size_t mapping)
 {
-    tb_input_mapping_info info = {0};
+    tb_input_mapping_info info = TB_ZERO;
     const tb_input_key key = tb_input_binding_key(player, context, mapping);
 
     uint64_t slot = 0;
@@ -415,7 +416,7 @@ static void tb_input_bindings_write_one(tb_input_bindings_writer *writer, const 
     tb_input_context_mapping_at(input, context, mapping, &info);
     for (size_t index = 0; index < mapping; index++)
     {
-        tb_input_mapping_info before = {0};
+        tb_input_mapping_info before = TB_ZERO;
         tb_input_context_mapping_at(input, context, index, &before);
         if (before.action.id == info.action.id && before.key == info.key)
         {
@@ -446,7 +447,7 @@ tb_input_file_result tb_input_save_bindings(const tb_input_player *player, tb_st
     TB_ASSERT(player != NULL);
     TB_ASSERT(sink != NULL);
     const tb_input *const input = tb_input_player_input(player);
-    *found = (tb_input_file_error){.reason = ""};
+    *found = TB_LITERAL(tb_input_file_error){.reason = ""};
     writer.json = tb_json_writer_create(sink, TB_JSON_INDENTED, &tb_input_blocks(input)->allocator);
     tb_input_bindings_check(&writer, tb_json_write_begin_object(writer.json));
     tb_input_bindings_write(&writer, "format", TB_INPUT_BINDINGS_FORMAT);

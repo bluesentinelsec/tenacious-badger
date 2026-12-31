@@ -333,7 +333,7 @@ static void tb_settings_sort_problems(tb_settings_loader *loader)
 
 static void tb_settings_start_loader(tb_settings_loader *loader, tb_setting_layer layer)
 {
-    *loader = (tb_settings_loader){.layer = layer};
+    *loader = TB_LITERAL(tb_settings_loader){.layer = layer};
     loader->lines = TB_ARRAY_CREATE(NULL, tb_settings_line);
     loader->problems = TB_ARRAY_CREATE(NULL, tb_settings_problem);
     loader->pending = TB_ARRAY_CREATE(NULL, tb_settings_pending);
@@ -667,7 +667,7 @@ tb_fs_result tb_settings_save_file(const tb_settings *settings, tb_path_view pat
     {
         return TB_FS_INVALID;
     }
-    result = tb_fs_make_directories((tb_path_view){directory, tb_str_length(directory)});
+    result = tb_fs_make_directories(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)});
     if (result != TB_FS_OK)
     {
         goto cleanup;
@@ -739,16 +739,18 @@ tb_fs_result tb_settings_player_file_path(const char *application, const tb_allo
     {
         goto cleanup;
     }
-    directory = tb_path_join_new(NULL, style, (tb_path_view){base, tb_str_length(base)},
-                                 (tb_path_view){application, tb_str_length(application)}, &joined);
+    directory = tb_path_join_new(NULL, style, TB_LITERAL(tb_path_view){base, tb_str_length(base)},
+                                 TB_LITERAL(tb_path_view){application, tb_str_length(application)},
+                                 &joined);
     if (directory == NULL)
     {
         result = TB_FS_INVALID;
         goto cleanup;
     }
     *path = tb_path_join_new(
-        allocator, style, (tb_path_view){directory, tb_str_length(directory)},
-        (tb_path_view){TB_SETTINGS_FILE_NAME, sizeof(TB_SETTINGS_FILE_NAME) - 1}, &joined);
+        allocator, style, TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+        TB_LITERAL(tb_path_view){TB_SETTINGS_FILE_NAME, sizeof(TB_SETTINGS_FILE_NAME) - 1},
+        &joined);
     result = *path != NULL ? TB_FS_OK : TB_FS_INVALID;
 
 cleanup:
@@ -770,7 +772,7 @@ tb_fs_result tb_settings_set_aside_file(tb_path_view path)
         memcpy(aside, path.data, path.length);
     }
     memcpy(aside + path.length, TB_SETTINGS_ASIDE_SUFFIX, suffix + 1);
-    result = tb_fs_rename(path, (tb_path_view){aside, path.length + suffix});
+    result = tb_fs_rename(path, TB_LITERAL(tb_path_view){aside, path.length + suffix});
     tb_free(aside);
     return result == TB_FS_NOT_FOUND ? TB_FS_OK : result;
 }

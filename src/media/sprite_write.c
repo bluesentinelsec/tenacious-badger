@@ -96,7 +96,7 @@ tb_sprite_result tb_sprite_sheet_save(const tb_sprite_sheet *sheet, tb_stream *s
     const tb_sprite_result outcome = result == TB_JSON_OK ? TB_SPRITE_OK : TB_SPRITE_OUTPUT_FAILED;
     if (error != NULL)
     {
-        *error = (tb_sprite_error){
+        *error = TB_LITERAL(tb_sprite_error){
             .result = outcome, .reason = result == TB_JSON_OK ? "" : tb_json_result_name(result)};
         (void)tb_fmt_buffer(error->message, sizeof(error->message), "%s", error->reason);
     }

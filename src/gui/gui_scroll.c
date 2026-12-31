@@ -27,7 +27,7 @@ static bool tb_gui_scrolls(const tb_gui_node *node)
 tb_vec2 tb_widget_scroll_offset(tb_widget widget)
 {
     const tb_gui_node *const node = tb_gui_node_of(widget);
-    return tb_gui_scrolls(node) ? node->scroll : (tb_vec2){0};
+    return tb_gui_scrolls(node) ? node->scroll : TB_LITERAL(tb_vec2){0};
 }
 
 bool tb_widget_scroll_to(tb_widget widget, tb_vec2 offset)
@@ -39,7 +39,7 @@ bool tb_widget_scroll_to(tb_widget widget, tb_vec2 offset)
     {
         return false;
     }
-    node->scroll = (tb_vec2){fmaxf(offset.x, 0.0f), fmaxf(offset.y, 0.0f)};
+    node->scroll = TB_LITERAL(tb_vec2){fmaxf(offset.x, 0.0f), fmaxf(offset.y, 0.0f)};
     tb_gui_mark_widget_layout(widget.gui, widget.index);
     return true;
 }
@@ -171,7 +171,7 @@ static tb_gui_edges tb_gui_scrollframe_insets(tb_widget widget, const void *data
     const tb_gui_scrollframe *const frame = (const tb_gui_scrollframe *)data;
     const float edge = frame->border ? tb_style_in(widget, 0)->border_width : 0.0f;
 
-    return (tb_gui_edges){edge, edge, edge, edge};
+    return TB_LITERAL(tb_gui_edges){edge, edge, edge, edge};
 }
 
 static tb_gui_viewport tb_gui_scrollframe_viewport(tb_widget widget, void *data,
@@ -189,16 +189,17 @@ static tb_gui_viewport tb_gui_scrollframe_viewport(tb_widget widget, void *data,
     const bool across = frame->xscroll && grid.x > seen.x;
     seen.y = inner.height - (across ? bar : 0.0f);
     down = frame->yscroll && grid.y > seen.y;
-    seen = (tb_vec2){fmaxf(inner.width - (down ? bar : 0.0f), 0.0f), fmaxf(seen.y, 0.0f)};
+    seen = TB_LITERAL(tb_vec2){fmaxf(inner.width - (down ? bar : 0.0f), 0.0f), fmaxf(seen.y, 0.0f)};
 
-    frame->view = (tb_canvas_rect){inner.x, inner.y, seen.x, seen.y};
-    frame->content = (tb_vec2){frame->xscroll ? fmaxf(grid.x, seen.x) : seen.x,
-                               frame->yscroll ? fmaxf(grid.y, seen.y) : seen.y};
+    frame->view = TB_LITERAL(tb_canvas_rect){inner.x, inner.y, seen.x, seen.y};
+    frame->content = TB_LITERAL(tb_vec2){frame->xscroll ? fmaxf(grid.x, seen.x) : seen.x,
+                                         frame->yscroll ? fmaxf(grid.y, seen.y) : seen.y};
     frame->bars[TB_GUI_COLUMNS] = across;
     frame->bars[TB_GUI_ROWS] = down;
-    frame->tracks[TB_GUI_COLUMNS] = (tb_canvas_rect){inner.x, inner.y + seen.y, seen.x, bar};
-    frame->tracks[TB_GUI_ROWS] = (tb_canvas_rect){inner.x + seen.x, inner.y, bar, seen.y};
-    return (tb_gui_viewport){.clip = frame->view, .content = frame->content};
+    frame->tracks[TB_GUI_COLUMNS] =
+        TB_LITERAL(tb_canvas_rect){inner.x, inner.y + seen.y, seen.x, bar};
+    frame->tracks[TB_GUI_ROWS] = TB_LITERAL(tb_canvas_rect){inner.x + seen.x, inner.y, bar, seen.y};
+    return TB_LITERAL(tb_gui_viewport){.clip = frame->view, .content = frame->content};
 }
 
 static tb_gui_bar tb_gui_scrollframe_bar(tb_widget widget, const tb_gui_scrollframe *frame,
@@ -207,11 +208,11 @@ static tb_gui_bar tb_gui_scrollframe_bar(tb_widget widget, const tb_gui_scrollfr
     const tb_vec2 offset = tb_widget_scroll_offset(widget);
     const bool vertical = axis == TB_GUI_ROWS;
 
-    return (tb_gui_bar){.track = frame->tracks[axis],
-                        .vertical = vertical,
-                        .offset = vertical ? offset.y : offset.x,
-                        .view = vertical ? frame->view.height : frame->view.width,
-                        .content = vertical ? frame->content.y : frame->content.x};
+    return TB_LITERAL(tb_gui_bar){.track = frame->tracks[axis],
+                                  .vertical = vertical,
+                                  .offset = vertical ? offset.y : offset.x,
+                                  .view = vertical ? frame->view.height : frame->view.width,
+                                  .content = vertical ? frame->content.y : frame->content.x};
 }
 
 static void tb_gui_scrollframe_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -473,7 +474,7 @@ const tb_widget_class *tb_scrollframe_class(void)
 
 tb_widget tb_scrollframe(tb_widget parent, const tb_scrollframe_desc *desc)
 {
-    const tb_scrollframe_desc chosen = desc != NULL ? *desc : (tb_scrollframe_desc){0};
+    const tb_scrollframe_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_scrollframe_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_scrollframe_kind);
     const tb_gui_value values[] = {tb_gui_float(chosen.width), tb_gui_float(chosen.height),
                                    tb_gui_bool(!chosen.no_xscroll), tb_gui_bool(!chosen.no_yscroll),

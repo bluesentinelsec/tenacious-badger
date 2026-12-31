@@ -371,7 +371,7 @@ tb_data_result tb_data_define_type(tb_data_registry *registry, const tb_data_typ
     made = (tb_data_type *)tb_blocks_calloc(&registry->blocks, 1, sizeof(tb_data_type));
     made->registry = registry;
     made->defaults = tb_data_document_new(&registry->blocks, NULL);
-    made->info = (tb_data_type_info){
+    made->info = TB_LITERAL(tb_data_type_info){
         .name = tb_data_type_copy(made, info->name),
         .role = info->role,
         .doc = tb_data_type_copy(made, info->doc),
@@ -838,7 +838,7 @@ tb_data_result tb_data_define_format(tb_data_registry *registry, const tb_data_f
     format->name = tb_blocks_copy_string(&registry->blocks, info->name);
     format->root_type = tb_blocks_copy_string(&registry->blocks, info->root_type);
     format->doc = info->doc != NULL ? tb_blocks_copy_string(&registry->blocks, info->doc) : NULL;
-    format->info = (tb_data_format_info){
+    format->info = TB_LITERAL(tb_data_format_info){
         .name = format->name,
         .version = info->version,
         .root_type = format->root_type,
@@ -875,7 +875,7 @@ tb_data_result tb_data_add_migration(tb_data_registry *registry, const char *nam
         &registry->blocks, format->migrations, format->migration_count + 1,
         sizeof(tb_data_migration));
     format->migrations[format->migration_count] =
-        (tb_data_migration){.from = from, .function = function, .context = context};
+        TB_LITERAL(tb_data_migration){.from = from, .function = function, .context = context};
     format->migration_count++;
     return TB_DATA_OK;
 }

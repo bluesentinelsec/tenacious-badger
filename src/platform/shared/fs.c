@@ -211,13 +211,13 @@ static tb_fs_result tb_fs_temp(tb_path_view directory, char *path, size_t capaci
         }
         if (file != NULL)
         {
-            result = tb_file_open((tb_path_view){candidate, (size_t)written},
+            result = tb_file_open(TB_LITERAL(tb_path_view){candidate, (size_t)written},
                                   TB_FILE_READ | TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_EXCLUSIVE,
                                   file);
         }
         else
         {
-            result = tb_fs_make_directory((tb_path_view){candidate, (size_t)written});
+            result = tb_fs_make_directory(TB_LITERAL(tb_path_view){candidate, (size_t)written});
         }
         if (result == TB_FS_EXISTS)
         {

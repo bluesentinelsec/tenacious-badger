@@ -128,7 +128,7 @@ size_t tb_tiles2d_query(const tb_tiles2d *tiles, tb_aabb2d box, tb_tile2d_cell *
             }
             if (count < capacity)
             {
-                cells[count] = (tb_tile2d_cell){column, row};
+                cells[count] = TB_LITERAL(tb_tile2d_cell){column, row};
             }
             count++;
         }
@@ -177,7 +177,7 @@ bool tb_tiles2d_raycast(const tb_tiles2d *tiles, tb_ray2d ray, float max_t, tb_r
             hit->normal = normal;
             if (cell != NULL)
             {
-                *cell = (tb_tile2d_cell){column, row};
+                *cell = TB_LITERAL(tb_tile2d_cell){column, row};
             }
             return true;
         }
@@ -198,13 +198,13 @@ bool tb_tiles2d_raycast(const tb_tiles2d *tiles, tb_ray2d ray, float max_t, tb_r
         {
             t = leave_x;
             column += step_x;
-            normal = (tb_vec2){(float)-step_x, 0.0f};
+            normal = TB_LITERAL(tb_vec2){(float)-step_x, 0.0f};
         }
         else
         {
             t = leave_y;
             row += step_y;
-            normal = (tb_vec2){0.0f, (float)-step_y};
+            normal = TB_LITERAL(tb_vec2){0.0f, (float)-step_y};
         }
         if (t > max_t || column < 0 || row < 0 || column >= tiles->columns || row >= tiles->rows)
         {
@@ -263,7 +263,7 @@ bool tb_tiles2d_sweep(const tb_tiles2d *tiles, tb_aabb2d box, tb_vec2 motion, tb
             {
                 met = true;
                 nearest = found;
-                nearest_cell = (tb_tile2d_cell){column, row};
+                nearest_cell = TB_LITERAL(tb_tile2d_cell){column, row};
             }
         }
     }
@@ -303,8 +303,8 @@ static bool tb_move_and_slide2d_nearest(const tb_move_and_slide2d_desc *desc, tb
         met = true;
         meeting->hit = found;
         meeting->target = tb_tiles2d_cell_bounds(desc->tiles, cell.column, cell.row);
-        meeting->what =
-            (tb_move_and_slide2d_hit){.normal = found.normal, .is_tile = true, .cell = cell};
+        meeting->what = TB_LITERAL(tb_move_and_slide2d_hit){
+            .normal = found.normal, .is_tile = true, .cell = cell};
     }
     for (size_t index = 0; index < desc->box_count; index++)
     {
@@ -317,7 +317,8 @@ static bool tb_move_and_slide2d_nearest(const tb_move_and_slide2d_desc *desc, tb
             met = true;
             meeting->hit = found;
             meeting->target = desc->boxes[index];
-            meeting->what = (tb_move_and_slide2d_hit){.normal = found.normal, .box = index};
+            meeting->what =
+                TB_LITERAL(tb_move_and_slide2d_hit){.normal = found.normal, .box = index};
         }
     }
     return met;
@@ -354,16 +355,16 @@ void tb_move_and_slide2d(const tb_move_and_slide2d_desc *desc, tb_move_and_slide
     tb_vec2 position = desc->position;
     tb_vec2 remaining = desc->motion;
 
-    *result = (tb_move_and_slide2d_result){0};
+    *result = TB_LITERAL(tb_move_and_slide2d_result) TB_ZERO;
     while ((remaining.x != 0.0f || remaining.y != 0.0f) && result->hit_count < most_slides)
     {
         const tb_aabb2d box = {.minimum = position, .maximum = tb_vec2_add(position, desc->size)};
-        tb_move_and_slide2d_meeting meeting = {0};
+        tb_move_and_slide2d_meeting meeting = TB_ZERO;
 
         if (!tb_move_and_slide2d_nearest(desc, box, remaining, &meeting))
         {
             position = tb_vec2_add(position, remaining);
-            remaining = (tb_vec2){0};
+            remaining = TB_LITERAL(tb_vec2){0};
             break;
         }
         const tb_vec2 normal = meeting.hit.normal;

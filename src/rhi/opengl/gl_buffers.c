@@ -70,7 +70,7 @@ tb_rhi_result tb_gl_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
     }
     if (b->index != TB_RHI_NO_INDEX)
     {
-        d->views[b->index] = (gl_view){b->texture, GL_TEXTURE_BUFFER};
+        d->views[b->index] = TB_LITERAL(gl_view){b->texture, GL_TEXTURE_BUFFER};
     }
     if (desc->memory == TB_RHI_MEMORY_UPLOAD || (desc->usage & TB_RHI_BUFFER_CONSTANT) != 0)
     {
@@ -93,7 +93,7 @@ void tb_gl_buffer_destroy(void *state, void *object)
     tb_gl_enter(d);
     if (b->index != TB_RHI_NO_INDEX)
     {
-        d->views[b->index] = (gl_view){0};
+        d->views[b->index] = TB_LITERAL(gl_view){0};
     }
     track(d, b, false);
     tb_gl_resolve_stamps(d, b, false);

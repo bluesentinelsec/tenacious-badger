@@ -448,7 +448,7 @@ static void tb_vcs_environment_release(tb_vcs_environment *environment)
         tb_str_free(NULL, environment->entries[index]);
     }
     tb_free(environment->entries);
-    *environment = (tb_vcs_environment){0};
+    *environment = TB_LITERAL(tb_vcs_environment){0};
 }
 
 /* Visits each executable file of `listing`, what `git ls-tree -r -z` wrote:

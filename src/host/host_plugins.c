@@ -87,7 +87,7 @@ static bool tb_host_catalog_has(const tb_host_entry *entries, size_t count, cons
 bool tb_host_catalog_build(const tb_host_program *program, tb_host_catalog *catalog,
                            char error[TB_HOST_CATALOG_ERROR_CAPACITY])
 {
-    *catalog = (tb_host_catalog){0};
+    *catalog = TB_LITERAL(tb_host_catalog){0};
     error[0] = '\0';
     if (program->entry_count > SIZE_MAX / 4 || program->plugin_count > SIZE_MAX / 4 ||
         program->category_count > SIZE_MAX / 4)
@@ -126,14 +126,14 @@ bool tb_host_catalog_build(const tb_host_program *program, tb_host_catalog *cata
                                 plugin->name);
             goto refused;
         }
-        catalog->entries[catalog->entry_count] =
-            (tb_host_entry){.name = plugin->name,
-                            .title = plugin->title,
-                            .category = TB_HOST_PLUGIN_CATEGORY,
-                            .description = plugin->description != NULL ? plugin->description : "",
-                            .backends = "",
-                            .scene = plugin->scene,
-                            .tool = true};
+        catalog->entries[catalog->entry_count] = TB_LITERAL(tb_host_entry){
+            .name = plugin->name,
+            .title = plugin->title,
+            .category = TB_HOST_PLUGIN_CATEGORY,
+            .description = plugin->description != NULL ? plugin->description : "",
+            .backends = "",
+            .scene = plugin->scene,
+            .tool = true};
         catalog->entry_count++;
     }
     if (program->plugin_count > 0)
@@ -152,7 +152,7 @@ void tb_host_catalog_release(tb_host_catalog *catalog)
 {
     tb_free(catalog->entries);
     tb_free(catalog->categories);
-    *catalog = (tb_host_catalog){0};
+    *catalog = TB_LITERAL(tb_host_catalog){0};
 }
 
 const tb_host_plugin *tb_host_plugin_find(const tb_host_program *program, const char *name)

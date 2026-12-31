@@ -116,7 +116,7 @@ tb_screen_colors tb_screen_colors_from_environment(void)
 
 static tb_screen_slot tb_screen_blank(const tb_screen_style *style)
 {
-    tb_screen_slot cell = {0};
+    tb_screen_slot cell = TB_ZERO;
     cell.bytes[0] = ' ';
     cell.width = 1;
     cell.style = *style;
@@ -166,14 +166,14 @@ static void tb_screen_set(tb_screen *screen, uint32_t column, uint32_t row, cons
     {
         tb_screen_unpair(screen, index + 1u, column + 1u);
     }
-    tb_screen_slot cell = {0};
+    tb_screen_slot cell = TB_ZERO;
     memcpy(cell.bytes, bytes, length);
     cell.width = width;
     cell.style = *style;
     screen->drawn[index] = cell;
     if (width == 2)
     {
-        tb_screen_slot second = {0};
+        tb_screen_slot second = TB_ZERO;
         second.style = *style;
         screen->drawn[index + 1u] = second;
     }
@@ -536,7 +536,7 @@ tb_terminal_result tb_screen_flush(tb_screen *screen, tb_terminal_error *error)
     {
         if (error != NULL)
         {
-            *error = (tb_terminal_error)TB_TERMINAL_ERROR_INIT;
+            *error = TB_LITERAL(tb_terminal_error) TB_TERMINAL_ERROR_INIT;
         }
         return TB_TERMINAL_OK;
     }

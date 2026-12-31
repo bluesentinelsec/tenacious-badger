@@ -202,7 +202,7 @@ tb_path_view tb_path_from_string(const char *string)
 tb_path_result tb_path_parse(tb_path_style style, tb_path_view input, tb_path_parts *parts)
 {
     tb_path_root root = {0};
-    tb_path_parts found = {0};
+    tb_path_parts found = TB_ZERO;
     size_t name_start = {0};
     size_t extension = {0};
     TB_ASSERT(parts != NULL);
@@ -420,7 +420,7 @@ static char *tb_path_combine(tb_path_style style, tb_path_view first, tb_path_vi
         memcpy(joined + used, second.data, second.length);
         used += second.length;
     }
-    normalized = tb_path_normalized(style, (tb_path_view){joined, used}, result);
+    normalized = tb_path_normalized(style, TB_LITERAL(tb_path_view){joined, used}, result);
     tb_free(joined);
     return normalized;
 }
@@ -471,8 +471,8 @@ static bool tb_path_child_is_contained(tb_path_style style, tb_path_view child)
 static char *tb_path_relative_work(tb_path_style style, const char *base, const char *target,
                                    tb_path_result *result)
 {
-    tb_path_parts base_parts = {0};
-    tb_path_parts target_parts = {0};
+    tb_path_parts base_parts = TB_ZERO;
+    tb_path_parts target_parts = TB_ZERO;
     tb_path_view base_view = {0};
     tb_path_view target_view = {0};
     size_t base_at = {0};
@@ -571,7 +571,7 @@ static char *tb_path_build(tb_path_style style, tb_path_operation operation, tb_
     char *left = NULL;
     char *right = NULL;
     char *output = NULL;
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     tb_path_root root = {0};
     size_t length = {0};
     size_t size = {0};
@@ -635,7 +635,7 @@ static char *tb_path_build(tb_path_style style, tb_path_operation operation, tb_
         break;
     case TB_PATH_PARENT:
         length = tb_str_length(left);
-        (void)tb_path_parse(style, (tb_path_view){left, length}, &parts);
+        (void)tb_path_parse(style, TB_LITERAL(tb_path_view){left, length}, &parts);
         length = parts.directory.length;
         while (length > parts.root.length && left[length - 1] == '/')
         {
@@ -700,7 +700,7 @@ static char *tb_path_build(tb_path_style style, tb_path_operation operation, tb_
         {
             memcpy(right + length, second.data, second.length);
         }
-        output = tb_path_normalized(style, (tb_path_view){right, size}, result);
+        output = tb_path_normalized(style, TB_LITERAL(tb_path_view){right, size}, result);
         break;
     }
 cleanup:
@@ -764,37 +764,40 @@ static char *tb_path_owned(const tb_allocator *allocator, tb_path_style style,
 tb_path_result tb_path_normalize(tb_path_style style, tb_path_view input, char *destination,
                                  size_t capacity, size_t *required)
 {
-    return tb_path_write(style, TB_PATH_NORMALIZE, input, (tb_path_view){0}, destination, capacity,
-                         required);
+    return tb_path_write(style, TB_PATH_NORMALIZE, input, TB_LITERAL(tb_path_view){0}, destination,
+                         capacity, required);
 }
 char *tb_path_normalize_new(const tb_allocator *allocator, tb_path_style style, tb_path_view input,
                             tb_path_result *result)
 {
-    return tb_path_owned(allocator, style, TB_PATH_NORMALIZE, input, (tb_path_view){0}, result);
+    return tb_path_owned(allocator, style, TB_PATH_NORMALIZE, input, TB_LITERAL(tb_path_view){0},
+                         result);
 }
 
 tb_path_result tb_path_parent(tb_path_style style, tb_path_view input, char *destination,
                               size_t capacity, size_t *required)
 {
-    return tb_path_write(style, TB_PATH_PARENT, input, (tb_path_view){0}, destination, capacity,
-                         required);
+    return tb_path_write(style, TB_PATH_PARENT, input, TB_LITERAL(tb_path_view){0}, destination,
+                         capacity, required);
 }
 char *tb_path_parent_new(const tb_allocator *allocator, tb_path_style style, tb_path_view input,
                          tb_path_result *result)
 {
-    return tb_path_owned(allocator, style, TB_PATH_PARENT, input, (tb_path_view){0}, result);
+    return tb_path_owned(allocator, style, TB_PATH_PARENT, input, TB_LITERAL(tb_path_view){0},
+                         result);
 }
 
 tb_path_result tb_path_to_native(tb_path_style style, tb_path_view input, char *destination,
                                  size_t capacity, size_t *required)
 {
-    return tb_path_write(style, TB_PATH_NATIVE, input, (tb_path_view){0}, destination, capacity,
-                         required);
+    return tb_path_write(style, TB_PATH_NATIVE, input, TB_LITERAL(tb_path_view){0}, destination,
+                         capacity, required);
 }
 char *tb_path_to_native_new(const tb_allocator *allocator, tb_path_style style, tb_path_view input,
                             tb_path_result *result)
 {
-    return tb_path_owned(allocator, style, TB_PATH_NATIVE, input, (tb_path_view){0}, result);
+    return tb_path_owned(allocator, style, TB_PATH_NATIVE, input, TB_LITERAL(tb_path_view){0},
+                         result);
 }
 
 tb_path_result tb_path_join(tb_path_style style, tb_path_view first, tb_path_view second,

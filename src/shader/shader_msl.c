@@ -477,7 +477,8 @@ static uint32_t heap_slot(msl_writer *writer, const tb_shader_form_function *fn,
     }
     const uint32_t element = writer->heap_sizes[heap]++;
     const uint32_t slot = writer->registers[kind]++ + (kind == 0 ? TB_MSL_FIRST_HEAP_SLOT : 0u);
-    writer->slots[writer->slot_count++] = (tb_msl_slot){heap, buffer, offset, slot, element};
+    writer->slots[writer->slot_count++] =
+        TB_LITERAL(tb_msl_slot){heap, buffer, offset, slot, element};
     return element;
 }
 
@@ -1047,7 +1048,7 @@ static void write_source(msl_writer *writer, const tb_shader_reflection *reflect
     const tb_shader_form_entry_point *const entry =
         TB_ARRAY_AT(form->entry_points, tb_shader_form_entry_point, 0);
     const tb_shader_form_function *const fn = tb_shader_form_function_at(form, entry->function);
-    writer->indices = (tb_shader_hlsl_request){.form = form, .reflection = reflection};
+    writer->indices = TB_LITERAL(tb_shader_hlsl_request){.form = form, .reflection = reflection};
     writer->function = fn;
     writer->location = fn->location;
     const bool vertex = entry->stage == TB_SHADER_FORM_STAGE_VERTEX;
@@ -1404,7 +1405,7 @@ static void write_glsl(msl_writer *w, const tb_shader_reflection *reflection, tb
     w->context_args = "";
     w->context_params = "";
     w->location = fn->location;
-    w->indices = (tb_shader_hlsl_request){.form = f, .reflection = reflection};
+    w->indices = TB_LITERAL(tb_shader_hlsl_request){.form = f, .reflection = reflection};
     if (!vertex && entry->stage != TB_SHADER_FORM_STAGE_PIXEL)
     {
         w->reason = "GLSL 4.10 core supports raster stages";

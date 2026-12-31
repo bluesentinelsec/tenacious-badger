@@ -180,21 +180,26 @@ static void tb_ui_window_chrome(tb_ui *ui, const tb_ui_container *container,
     if (state->open)
     {
         /* Square the bar's corners where it meets the body. */
-        tb_ui_fill(ui, (tb_canvas_rect){rect.x, rect.y + title_height - radius, rect.width, radius},
-                   0.0f, tb_ui_color_of(ui, bar_color), id);
-        tb_ui_fill(ui,
-                   (tb_canvas_rect){rect.x, rect.y + title_height, rect.width, ui->theme.border},
-                   0.0f, tb_ui_color_of(ui, TB_UI_COLOR_BORDER), id);
+        tb_ui_fill(
+            ui,
+            TB_LITERAL(tb_canvas_rect){rect.x, rect.y + title_height - radius, rect.width, radius},
+            0.0f, tb_ui_color_of(ui, bar_color), id);
+        tb_ui_fill(
+            ui,
+            TB_LITERAL(tb_canvas_rect){rect.x, rect.y + title_height, rect.width, ui->theme.border},
+            0.0f, tb_ui_color_of(ui, TB_UI_COLOR_BORDER), id);
     }
     if ((container->flags & TB_UI_WINDOW_NO_COLLAPSE) == 0)
     {
-        tb_ui_chevron(ui, (tb_vec2){rect.x + title_height * 0.5f, rect.y + title_height * 0.5f},
-                      ui->fonts[TB_UI_FONT_REGULAR].cap_height * 0.8f, state->open, text, id);
+        tb_ui_chevron(
+            ui, TB_LITERAL(tb_vec2){rect.x + title_height * 0.5f, rect.y + title_height * 0.5f},
+            ui->fonts[TB_UI_FONT_REGULAR].cap_height * 0.8f, state->open, text, id);
         left = rect.x + title_height;
     }
-    tb_ui_text_in(ui, TB_UI_FONT_HEADING, tb_ui_label_text(title),
-                  (tb_canvas_rect){left, rect.y, rect.x + rect.width - left, title_height}, false,
-                  text, id);
+    tb_ui_text_in(
+        ui, TB_UI_FONT_HEADING, tb_ui_label_text(title),
+        TB_LITERAL(tb_canvas_rect){left, rect.y, rect.x + rect.width - left, title_height}, false,
+        text, id);
 }
 
 bool tb_ui_begin_window(tb_ui *ui, const char *title, tb_canvas_rect rect, uint32_t flags)
@@ -213,7 +218,7 @@ bool tb_ui_begin_window(tb_ui *ui, const char *title, tb_canvas_rect rect, uint3
     container.root = container.id;
     container.flags = titled ? flags : flags | TB_UI_WINDOW_NO_COLLAPSE | TB_UI_WINDOW_NO_MOVE;
     container.id_depth = ui->id_count;
-    container.clip = (tb_canvas_rect){0.0f, 0.0f, ui->size.x, ui->size.y};
+    container.clip = TB_LITERAL(tb_canvas_rect){0.0f, 0.0f, ui->size.x, ui->size.y};
     ui->windows++;
 
     tb_ui_state *state = tb_ui_state_at(ui, container.state);
@@ -263,8 +268,8 @@ bool tb_ui_begin_window(tb_ui *ui, const char *title, tb_canvas_rect rect, uint3
         return false;
     }
     tb_ui_push_raw_id(ui, top->id);
-    top->body = (tb_canvas_rect){top->rect.x, top->rect.y + title_height, top->rect.width,
-                                 top->rect.height - title_height};
+    top->body = TB_LITERAL(tb_canvas_rect){top->rect.x, top->rect.y + title_height, top->rect.width,
+                                           top->rect.height - title_height};
     top->clip = tb_ui_rect_intersect(
         tb_ui_rect_inset(top->body, ui->theme.border, ui->theme.border), top->clip);
     top->padding = ui->theme.window_padding;
@@ -351,9 +356,9 @@ void tb_ui_begin_popup(tb_ui *ui, tb_ui_id owner, tb_canvas_rect below, float he
     container.id_depth = ui->id_count;
     container.rect = rect;
     container.body = tb_ui_rect_inset(rect, ui->theme.border, ui->theme.border);
-    container.clip =
-        tb_ui_rect_intersect(container.body, (tb_canvas_rect){0.0f, 0.0f, ui->size.x, ui->size.y});
-    container.padding = (tb_vec2){0.0f, padding};
+    container.clip = tb_ui_rect_intersect(
+        container.body, TB_LITERAL(tb_canvas_rect){0.0f, 0.0f, ui->size.x, ui->size.y});
+    container.padding = TB_LITERAL(tb_vec2){0.0f, padding};
 
     tb_ui_state *const state = tb_ui_state_at(ui, container.state);
     container.scrollbar = state->content > container.body.height;
@@ -404,12 +409,13 @@ static void tb_ui_scrollbar(tb_ui *ui, const tb_ui_container *container, size_t 
     state->scroll = tb_ui_clamp(state->scroll, 0.0f, most);
     grab_y = track.y + travel * state->scroll / most;
     tb_ui_fill(ui, track, 0.0f, tb_ui_color_of(ui, TB_UI_COLOR_SCROLLBAR), id);
-    tb_ui_fill(ui,
-               (tb_canvas_rect){track.x + 2.0f, grab_y + 2.0f, width - 4.0f, grab_height - 4.0f},
-               (width - 4.0f) * 0.5f,
-               tb_ui_color_of(ui, scroll.hot || scroll.active ? TB_UI_COLOR_SCROLLBAR_GRAB_HOT
-                                                              : TB_UI_COLOR_SCROLLBAR_GRAB),
-               id);
+    tb_ui_fill(
+        ui,
+        TB_LITERAL(tb_canvas_rect){track.x + 2.0f, grab_y + 2.0f, width - 4.0f, grab_height - 4.0f},
+        (width - 4.0f) * 0.5f,
+        tb_ui_color_of(ui, scroll.hot || scroll.active ? TB_UI_COLOR_SCROLLBAR_GRAB_HOT
+                                                       : TB_UI_COLOR_SCROLLBAR_GRAB),
+        id);
 }
 
 /* The wheel scrolls the innermost container under the mouse that scrolls. */
@@ -439,8 +445,8 @@ static void tb_ui_window_grip(tb_ui *ui, const tb_ui_container *container)
     for (int line = 1; line <= 2; line++)
     {
         const float reach = 4.0f * (float)line;
-        tb_ui_line(ui, (tb_vec2){right - reach, bottom}, (tb_vec2){right, bottom - reach}, 1.0f,
-                   color, container->id);
+        tb_ui_line(ui, TB_LITERAL(tb_vec2){right - reach, bottom},
+                   TB_LITERAL(tb_vec2){right, bottom - reach}, 1.0f, color, container->id);
     }
 }
 
@@ -462,7 +468,7 @@ void tb_ui_end_container(tb_ui *ui)
     /* The edge is drawn over the contents, which reach under it. */
     container->clip = container->kind == TB_UI_CONTAINER_PANEL
                           ? ui->containers[ui->container_count - 2].clip
-                          : (tb_canvas_rect){0.0f, 0.0f, ui->size.x, ui->size.y};
+                          : TB_LITERAL(tb_canvas_rect){0.0f, 0.0f, ui->size.x, ui->size.y};
     tb_ui_outline(ui, container->rect,
                   window ? ui->theme.window_rounding : ui->theme.frame_rounding, ui->theme.border,
                   tb_ui_color_of(ui, TB_UI_COLOR_BORDER), container->id);
@@ -485,9 +491,9 @@ static void tb_ui_table_row(tb_ui *ui, tb_ui_container *container)
     if (container->table_row % 2 == 0)
     {
         tb_ui_fill(ui,
-                   (tb_canvas_rect){container->table_left, container->line_y,
-                                    container->table_right - container->table_left,
-                                    ui->frame_height},
+                   TB_LITERAL(tb_canvas_rect){container->table_left, container->line_y,
+                                              container->table_right - container->table_left,
+                                              ui->frame_height},
                    0.0f, tb_ui_color_of(ui, TB_UI_COLOR_TABLE_ROW_ALTERNATE), 0);
     }
 }
@@ -510,22 +516,23 @@ tb_canvas_rect tb_ui_next_item(tb_ui *ui, float width, float height, bool fill)
                 tb_ui_table_row(ui, container);
             }
         }
-        rect = (tb_canvas_rect){container->column_x[column], container->line_y,
-                                container->column_width[column], height};
+        rect = TB_LITERAL(tb_canvas_rect){container->column_x[column], container->line_y,
+                                          container->column_width[column], height};
         container->column = (column + 1) % container->columns;
     }
     else if (container->same_line)
     {
         const float x = container->line_end + across;
-        rect = (tb_canvas_rect){x, container->line_y,
-                                fill ? fmaxf(container->right - x, 0.0f) : width, height};
+        rect = TB_LITERAL(tb_canvas_rect){x, container->line_y,
+                                          fill ? fmaxf(container->right - x, 0.0f) : width, height};
     }
     else
     {
         container->line_y = container->cursor;
         container->line_height = 0.0f;
-        rect = (tb_canvas_rect){container->left, container->line_y,
-                                fill ? container->right - container->left : width, height};
+        rect =
+            TB_LITERAL(tb_canvas_rect){container->left, container->line_y,
+                                       fill ? container->right - container->left : width, height};
     }
     container->same_line = false;
     container->line_height = fmaxf(container->line_height, height);
@@ -545,11 +552,12 @@ void tb_ui_split_label(tb_ui *ui, tb_canvas_rect item, const char *label, tb_can
         *field = item;
         return;
     }
-    tb_ui_text_in(
-        ui, TB_UI_FONT_REGULAR, shown,
-        (tb_canvas_rect){item.x, item.y, label_width - ui->theme.item_spacing.x, item.height},
-        false, tb_ui_color_of(ui, TB_UI_COLOR_TEXT), 0);
-    *field = (tb_canvas_rect){item.x + label_width, item.y, item.width - label_width, item.height};
+    tb_ui_text_in(ui, TB_UI_FONT_REGULAR, shown,
+                  TB_LITERAL(tb_canvas_rect){item.x, item.y, label_width - ui->theme.item_spacing.x,
+                                             item.height},
+                  false, tb_ui_color_of(ui, TB_UI_COLOR_TEXT), 0);
+    *field = TB_LITERAL(tb_canvas_rect){item.x + label_width, item.y, item.width - label_width,
+                                        item.height};
 }
 
 void tb_ui_row(tb_ui *ui, size_t columns, const float *widths)
@@ -615,8 +623,9 @@ void tb_ui_separator(tb_ui *ui)
     container->columns = 0;
     item = tb_ui_next_item(ui, 0.0f, ui->theme.border, true);
     tb_ui_fill(ui,
-               (tb_canvas_rect){container->base_left, item.y,
-                                container->right - container->base_left, ui->theme.border},
+               TB_LITERAL(tb_canvas_rect){container->base_left, item.y,
+                                          container->right - container->base_left,
+                                          ui->theme.border},
                0.0f, tb_ui_color_of(ui, TB_UI_COLOR_SEPARATOR), 0);
 }
 
@@ -670,8 +679,8 @@ void tb_ui_begin_table(tb_ui *ui, const char *name, size_t columns, const char *
     {
         TB_ASSERT(headers[column] != NULL);
         tb_ui_text_in(ui, TB_UI_FONT_HEADING, tb_text_from_cstr(headers[column]),
-                      (tb_canvas_rect){container->column_x[column], bar.y,
-                                       container->column_width[column], bar.height},
+                      TB_LITERAL(tb_canvas_rect){container->column_x[column], bar.y,
+                                                 container->column_width[column], bar.height},
                       false, tb_ui_color_of(ui, TB_UI_COLOR_TEXT), 0);
     }
     container->cursor += ui->frame_height;
@@ -689,8 +698,8 @@ void tb_ui_end_table(tb_ui *ui)
     {
         const float x = roundf(container->column_x[column] - ui->theme.item_spacing.x * 0.5f);
         tb_ui_fill(ui,
-                   (tb_canvas_rect){x, container->table_top, ui->theme.border,
-                                    container->cursor - container->table_top},
+                   TB_LITERAL(tb_canvas_rect){x, container->table_top, ui->theme.border,
+                                              container->cursor - container->table_top},
                    0.0f, tb_ui_color_of(ui, TB_UI_COLOR_SEPARATOR), 0);
     }
     container->table = false;

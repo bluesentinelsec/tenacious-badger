@@ -1,6 +1,8 @@
 /* What Linux does when a child is spawned: glibc's posix_spawn file actions
  * close every descriptor from 3 on, and change the directory. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #include "../posix/process_spawn.h"
 
 #include <stddef.h>

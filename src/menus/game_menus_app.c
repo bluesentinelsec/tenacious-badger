@@ -21,7 +21,7 @@ tb_game_menus_result tb_game_menus_create_for_app(struct tb_app *app,
                                                   tb_game_menus **menus,
                                                   tb_game_menus_report *report)
 {
-    tb_game_menus_desc made = desc != NULL ? *desc : (tb_game_menus_desc){0};
+    tb_game_menus_desc made = desc != NULL ? *desc : TB_LITERAL(tb_game_menus_desc){0};
 
     TB_ASSERT(app != NULL && menus != NULL);
     if (made.gui == NULL)
@@ -42,7 +42,7 @@ tb_game_menus_result tb_game_menus_create_for_app(struct tb_app *app,
         *menus = NULL;
         if (report != NULL)
         {
-            *report = (tb_game_menus_report){0};
+            *report = TB_LITERAL(tb_game_menus_report) TB_ZERO;
             (void)tb_fmt_buffer(report->message, sizeof(report->message),
                                 "the application has no GUI: it has no window, or this build of "
                                 "the engine carries no fonts");

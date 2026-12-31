@@ -135,7 +135,7 @@ static void tb_vk_block_give(vk_block *block, VkDeviceSize offset, VkDeviceSize 
     {
         at++;
     }
-    tb_vk_gap_insert(block, at, (vk_range){offset, size});
+    tb_vk_gap_insert(block, at, TB_LITERAL(vk_range){offset, size});
     if (at + 1 < block->gap_count &&
         block->gaps[at].offset + block->gaps[at].size == block->gaps[at + 1].offset)
     {
@@ -192,7 +192,7 @@ tb_rhi_result tb_vk_memory_allocate(vk_device *device, const VkMemoryRequirement
                                     tb_rhi_memory where, bool linear, vk_allocation *allocation,
                                     tb_rhi_error *error)
 {
-    *allocation = (vk_allocation){0};
+    *allocation = TB_LITERAL(vk_allocation){0};
     const uint32_t type = tb_vk_memory_type(device, requirements->memoryTypeBits, where);
     /* coverage-off: Vulkan requires a memory type of each kind the backend asks for */
     if (type == UINT32_MAX)
@@ -246,7 +246,7 @@ tb_rhi_result tb_vk_memory_allocate(vk_device *device, const VkMemoryRequirement
         block->size = block_size;
         block->type = type;
         block->linear = linear;
-        tb_vk_gap_insert(block, 0, (vk_range){0, block_size});
+        tb_vk_gap_insert(block, 0, TB_LITERAL(vk_range){0, block_size});
         block->next = memory->blocks;
         memory->blocks = block;
         const bool taken = tb_vk_block_take(block, requirements->size, alignment, &offset);
@@ -279,7 +279,7 @@ void tb_vk_memory_free(vk_device *device, vk_allocation *allocation)
         tb_vk_block_give(allocation->block, allocation->offset, allocation->size);
         tb_mutex_unlock(&device->memory.lock);
     }
-    *allocation = (vk_allocation){0};
+    *allocation = TB_LITERAL(vk_allocation){0};
 }
 
 void tb_vk_memory_release(vk_device *device)

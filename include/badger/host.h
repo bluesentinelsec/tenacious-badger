@@ -8,7 +8,7 @@
  * A host application is a table of entries and a main:
  *
  * @code
- * extern const tb_host_scene spinning_shapes_scene;
+ * TB_EXTERN const tb_host_scene spinning_shapes_scene;
  *
  * static const tb_host_entry entries[] = {
  *     {.name = "spinning_shapes", .title = "Spinning Shapes",

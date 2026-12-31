@@ -156,7 +156,7 @@ tb_audio_device_result tb_audio_system_open(tb_audio_system **system, tb_audio_d
     *system = NULL;
     if (error != NULL)
     {
-        *error = (tb_audio_device_error)TB_AUDIO_DEVICE_ERROR_INIT;
+        *error = TB_LITERAL(tb_audio_device_error) TB_AUDIO_DEVICE_ERROR_INIT;
     }
     result = tb_native_audio_open(&ops, &native, error);
     if (result != TB_AUDIO_DEVICE_OK)
@@ -182,7 +182,7 @@ void tb_audio_system_get_info(const tb_audio_system *system, tb_audio_system_inf
 {
     TB_ASSERT(system != NULL);
     TB_ASSERT(info != NULL);
-    *info = (tb_audio_system_info){0};
+    *info = TB_LITERAL(tb_audio_system_info) TB_ZERO;
     system->ops->info(system->native, info);
 }
 
@@ -193,7 +193,7 @@ size_t tb_audio_system_list_devices(tb_audio_system *system, tb_audio_device_inf
     TB_ASSERT(devices != NULL || capacity == 0);
     for (size_t index = 0; index < capacity; index++)
     {
-        devices[index] = (tb_audio_device_info){0};
+        devices[index] = TB_LITERAL(tb_audio_device_info) TB_ZERO;
     }
     return system->ops->list(system->native, devices, capacity);
 }
@@ -233,7 +233,7 @@ tb_audio_device_result tb_audio_device_open(tb_audio_system *system,
     *device = NULL;
     if (error != NULL)
     {
-        *error = (tb_audio_device_error)TB_AUDIO_DEVICE_ERROR_INIT;
+        *error = TB_LITERAL(tb_audio_device_error) TB_AUDIO_DEVICE_ERROR_INIT;
     }
     opened = (tb_audio_device *)tb_calloc(1, sizeof(*opened));
     opened->system = system;

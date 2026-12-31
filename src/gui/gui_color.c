@@ -153,7 +153,7 @@ static bool tb_gui_color_of(tb_text text, tb_vec4 *color)
                 (float)(digits[channel * 2] * 16 + digits[channel * 2 + 1]) / 255.0f;
         }
     }
-    *color = (tb_vec4){channels[0], channels[1], channels[2], channels[3]};
+    *color = TB_LITERAL(tb_vec4){channels[0], channels[1], channels[2], channels[3]};
     return true;
 }
 
@@ -187,7 +187,8 @@ static void tb_gui_color_take(tb_gui_color_state *held, tb_vec4 color)
     float value = 0.0f;
 
     tb_color_to_hsv(color, &hue, &saturation, &value);
-    held->color = (tb_vec4){tb_gui_unit(color.x), tb_gui_unit(color.y), tb_gui_unit(color.z),
+    held->color =
+        TB_LITERAL(tb_vec4){tb_gui_unit(color.x), tb_gui_unit(color.y), tb_gui_unit(color.z),
                             held->alpha ? tb_gui_unit(color.w) : 1.0f};
     /* A gray has no hue, and black no saturation: what they were is kept,
      * so that a color dragged through gray comes out the hue it went in. */
@@ -324,7 +325,7 @@ static void tb_gui_color_init(tb_widget widget, void *data)
     tb_gui_color_state *const held = (tb_gui_color_state *)data;
 
     (void)widget;
-    held->color = (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
+    held->color = TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
     held->value = 1.0f;
 }
 
@@ -379,15 +380,16 @@ static tb_gui_picker_parts tb_gui_picker_parts_of(tb_widget widget,
     const tb_canvas_rect rect = tb_widget_rect(widget);
     const float left = rect.x + style->padding.left + style->border_width;
     const float top = rect.y + style->padding.top + style->border_width;
-    tb_gui_picker_parts parts = {0};
+    tb_gui_picker_parts parts = TB_ZERO;
 
     parts.square =
-        (tb_canvas_rect){left, top, TB_GUI_PICKER_SQUARE_SIZE, TB_GUI_PICKER_SQUARE_SIZE};
-    parts.hue = (tb_canvas_rect){left + TB_GUI_PICKER_SQUARE_SIZE + TB_GUI_PICKER_GAP, top,
-                                 TB_GUI_PICKER_BAR, TB_GUI_PICKER_SQUARE_SIZE};
+        TB_LITERAL(tb_canvas_rect){left, top, TB_GUI_PICKER_SQUARE_SIZE, TB_GUI_PICKER_SQUARE_SIZE};
+    parts.hue = TB_LITERAL(tb_canvas_rect){left + TB_GUI_PICKER_SQUARE_SIZE + TB_GUI_PICKER_GAP,
+                                           top, TB_GUI_PICKER_BAR, TB_GUI_PICKER_SQUARE_SIZE};
     if (picker->held.alpha)
     {
-        parts.alpha = (tb_canvas_rect){parts.hue.x + TB_GUI_PICKER_BAR + TB_GUI_PICKER_GAP, top,
+        parts.alpha =
+            TB_LITERAL(tb_canvas_rect){parts.hue.x + TB_GUI_PICKER_BAR + TB_GUI_PICKER_GAP, top,
                                        TB_GUI_PICKER_BAR, TB_GUI_PICKER_SQUARE_SIZE};
     }
     return parts;
@@ -402,8 +404,8 @@ static tb_vec2 tb_gui_colorpicker_measure(tb_widget widget, const void *data)
     /* As wide as its square and its bars. Their height is its top inset,
      * above its field, and is not counted again here: a picker measured as
      * tall as its square too was a square taller than it draws. */
-    return (tb_vec2){TB_GUI_PICKER_SQUARE_SIZE + bars * (TB_GUI_PICKER_BAR + TB_GUI_PICKER_GAP),
-                     0.0f};
+    return TB_LITERAL(tb_vec2){
+        TB_GUI_PICKER_SQUARE_SIZE + bars * (TB_GUI_PICKER_BAR + TB_GUI_PICKER_GAP), 0.0f};
 }
 
 /* Its field sits under its square: the square and the gap are its top
@@ -414,9 +416,10 @@ static tb_gui_edges tb_gui_colorpicker_insets(tb_widget widget, const void *data
     const float edge = style->border_width;
 
     (void)data;
-    return (tb_gui_edges){edge + style->padding.left,
-                          edge + style->padding.top + TB_GUI_PICKER_SQUARE_SIZE + TB_GUI_PICKER_GAP,
-                          edge + style->padding.right, edge + style->padding.bottom};
+    return TB_LITERAL(tb_gui_edges){edge + style->padding.left,
+                                    edge + style->padding.top + TB_GUI_PICKER_SQUARE_SIZE +
+                                        TB_GUI_PICKER_GAP,
+                                    edge + style->padding.right, edge + style->padding.bottom};
 }
 
 /* Show the color's text in the field, without that counting as typing. */
@@ -464,8 +467,9 @@ static void tb_gui_colorpicker_draw(tb_widget widget, const void *data, tb_gui_p
             const float saturation = ((float)column + 0.5f) / (float)TB_GUI_PICKER_CELLS;
             const float value = 1.0f - ((float)row + 0.5f) / (float)TB_GUI_PICKER_CELLS;
             tb_gui_paint_fill(paint,
-                              (tb_canvas_rect){parts.square.x + (float)column * cell,
-                                               parts.square.y + (float)row * cell, cell, cell},
+                              TB_LITERAL(tb_canvas_rect){parts.square.x + (float)column * cell,
+                                                         parts.square.y + (float)row * cell, cell,
+                                                         cell},
                               0.0f, tb_color_from_hsv(held->hue, saturation, value, 1.0f));
         }
     }
@@ -473,16 +477,18 @@ static void tb_gui_colorpicker_draw(tb_widget widget, const void *data, tb_gui_p
     {
         const float along = ((float)index + 0.5f) / (float)TB_GUI_PICKER_STRIPS;
         tb_gui_paint_fill(paint,
-                          (tb_canvas_rect){parts.hue.x, parts.hue.y + (float)index * strip,
-                                           parts.hue.width, strip},
+                          TB_LITERAL(tb_canvas_rect){parts.hue.x,
+                                                     parts.hue.y + (float)index * strip,
+                                                     parts.hue.width, strip},
                           0.0f, tb_color_from_hsv(along, 1.0f, 1.0f, 1.0f));
         if (held->alpha)
         {
-            tb_gui_paint_fill(paint,
-                              (tb_canvas_rect){parts.alpha.x, parts.alpha.y + (float)index * strip,
-                                               parts.alpha.width, strip},
-                              0.0f,
-                              (tb_vec4){held->color.x, held->color.y, held->color.z, 1.0f - along});
+            tb_gui_paint_fill(
+                paint,
+                TB_LITERAL(tb_canvas_rect){parts.alpha.x, parts.alpha.y + (float)index * strip,
+                                           parts.alpha.width, strip},
+                0.0f,
+                TB_LITERAL(tb_vec4){held->color.x, held->color.y, held->color.z, 1.0f - along});
         }
     }
     /* Where the color is: a ring in the square, a line across each bar. */
@@ -493,15 +499,16 @@ static void tb_gui_colorpicker_draw(tb_widget widget, const void *data, tb_gui_p
     tb_gui_paint_outline(paint, ring, TB_GUI_PICKER_MARK, 2.0f, held->value > 0.5f ? black : white);
     const float hue_at = parts.hue.y + held->hue * parts.hue.height;
     tb_gui_paint_outline(
-        paint, (tb_canvas_rect){parts.hue.x - 1.0f, hue_at - 2.0f, parts.hue.width + 2.0f, 4.0f},
+        paint,
+        TB_LITERAL(tb_canvas_rect){parts.hue.x - 1.0f, hue_at - 2.0f, parts.hue.width + 2.0f, 4.0f},
         1.0f, 1.0f, style->text_color);
     if (held->alpha)
     {
         const float alpha_at = parts.alpha.y + (1.0f - held->color.w) * parts.alpha.height;
-        tb_gui_paint_outline(
-            paint,
-            (tb_canvas_rect){parts.alpha.x - 1.0f, alpha_at - 2.0f, parts.alpha.width + 2.0f, 4.0f},
-            1.0f, 1.0f, style->text_color);
+        tb_gui_paint_outline(paint,
+                             TB_LITERAL(tb_canvas_rect){parts.alpha.x - 1.0f, alpha_at - 2.0f,
+                                                        parts.alpha.width + 2.0f, 4.0f},
+                             1.0f, 1.0f, style->text_color);
     }
 }
 
@@ -676,7 +683,7 @@ const tb_widget_class *tb_colorpicker_class(void)
 /* Give a picker or a button what its options ask. */
 static void tb_gui_color_apply(tb_widget widget, const tb_color_desc *desc)
 {
-    const tb_color_desc chosen = desc != NULL ? *desc : (tb_color_desc){0};
+    const tb_color_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_color_desc) TB_ZERO;
     const tb_gui_value alpha = tb_gui_bool(chosen.alpha);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
     const bool unset = chosen.color.x == 0.0f && chosen.color.y == 0.0f && chosen.color.z == 0.0f &&
@@ -736,8 +743,9 @@ static tb_vec2 tb_gui_colorbutton_measure(tb_widget widget, const void *data)
     const float line = tb_gui_values_measures(widget).line_height;
 
     (void)data;
-    return (tb_vec2){line * TB_GUI_SWATCH_LINES + style->padding.left + style->padding.right,
-                     line + style->padding.top + style->padding.bottom};
+    return TB_LITERAL(tb_vec2){line * TB_GUI_SWATCH_LINES + style->padding.left +
+                                   style->padding.right,
+                               line + style->padding.top + style->padding.bottom};
 }
 
 static void tb_gui_colorbutton_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -896,7 +904,7 @@ tb_vec4 tb_color_widget_get(tb_widget widget)
 
     if (held == NULL)
     {
-        return (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
+        return TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
     }
     tb_gui_color_sync(held);
     return held->color;

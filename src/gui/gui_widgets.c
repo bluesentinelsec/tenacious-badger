@@ -79,11 +79,11 @@ static tb_gui_edges tb_gui_frame_insets(tb_widget widget, const void *data)
     const tb_gui_frame *const frame = (const tb_gui_frame *)data;
     const tb_style *const style = tb_style_in(widget, 0);
     const float border = frame->border ? style->border_width : 0.0f;
-    const tb_gui_edges padding = frame->background ? style->padding : (tb_gui_edges){0};
+    const tb_gui_edges padding = frame->background ? style->padding : TB_LITERAL(tb_gui_edges){0};
     const float edge = frame->padding + border;
 
-    return (tb_gui_edges){edge + padding.left, edge + padding.top, edge + padding.right,
-                          edge + padding.bottom};
+    return TB_LITERAL(tb_gui_edges){edge + padding.left, edge + padding.top, edge + padding.right,
+                                    edge + padding.bottom};
 }
 
 static void tb_gui_frame_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -149,7 +149,7 @@ const tb_widget_class *tb_frame_class(void)
 
 tb_widget tb_frame(tb_widget parent, const tb_frame_desc *desc)
 {
-    const tb_frame_desc chosen = desc != NULL ? *desc : (tb_frame_desc){0};
+    const tb_frame_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_frame_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_frame_kind);
     const tb_gui_value padding = tb_gui_float(chosen.padding);
     const tb_gui_value background = tb_gui_bool(chosen.background);
@@ -176,11 +176,11 @@ typedef struct tb_gui_label
 
 static tb_gui_text_block tb_gui_label_block(const tb_gui_label *label)
 {
-    return (tb_gui_text_block){.text = tb_gui_string_text(&label->text),
-                               .font = label->font,
-                               .wrap_length = label->wrap_length,
-                               .justify = (tb_font_align)label->justify,
-                               .anchor = (tb_gui_anchor)label->anchor};
+    return TB_LITERAL(tb_gui_text_block){.text = tb_gui_string_text(&label->text),
+                                         .font = label->font,
+                                         .wrap_length = label->wrap_length,
+                                         .justify = (tb_font_align)label->justify,
+                                         .anchor = (tb_gui_anchor)label->anchor};
 }
 
 tb_vec2 tb_gui_measure_block(tb_widget widget, const tb_gui_text_block *block)
@@ -195,15 +195,16 @@ tb_vec2 tb_gui_measure_block(tb_widget widget, const tb_gui_text_block *block)
     }
     if (resolved.font == NULL)
     {
-        return (tb_vec2){0};
+        return TB_LITERAL(tb_vec2){0};
     }
     tb_ui_font_measures_of(resolved.font, resolved.size, gui->view.scale, &measures);
-    return (tb_vec2){0.0f, measures.line_height};
+    return TB_LITERAL(tb_vec2){0.0f, measures.line_height};
 }
 
 float tb_gui_line_height(tb_widget widget)
 {
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO);
+    const tb_gui_resolved_font resolved =
+        tb_gui_widget_font(widget, TB_LITERAL(tb_font_spec) TB_ZERO);
     tb_ui_font_measures measures = {0};
 
     if (resolved.font == NULL)
@@ -227,8 +228,8 @@ static tb_gui_edges tb_gui_label_insets(tb_widget widget, const void *data)
     const float border = style->border_width;
 
     (void)data;
-    return (tb_gui_edges){style->padding.left + border, style->padding.top + border,
-                          style->padding.right + border, style->padding.bottom + border};
+    return TB_LITERAL(tb_gui_edges){style->padding.left + border, style->padding.top + border,
+                                    style->padding.right + border, style->padding.bottom + border};
 }
 
 static void tb_gui_label_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -240,9 +241,9 @@ static void tb_gui_label_draw(tb_widget widget, const void *data, tb_gui_paint *
 
     tb_gui_paint_box(paint, rect, style);
     tb_gui_paint_text(paint, &block,
-                      (tb_canvas_rect){rect.x + insets.left, rect.y + insets.top,
-                                       rect.width - insets.left - insets.right,
-                                       rect.height - insets.top - insets.bottom},
+                      TB_LITERAL(tb_canvas_rect){rect.x + insets.left, rect.y + insets.top,
+                                                 rect.width - insets.left - insets.right,
+                                                 rect.height - insets.top - insets.bottom},
                       style->text_color);
 }
 
@@ -316,7 +317,7 @@ const tb_widget_class *tb_label_class(void)
 
 tb_widget tb_label(tb_widget parent, const tb_label_desc *desc)
 {
-    const tb_label_desc chosen = desc != NULL ? *desc : (tb_label_desc){0};
+    const tb_label_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_label_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_label_kind);
     const tb_gui_value values[] = {
         tb_gui_text(tb_text_from_cstr(chosen.text != NULL ? chosen.text : "")),
@@ -344,8 +345,8 @@ typedef struct tb_gui_button
 
 static tb_gui_text_block tb_gui_button_block(const tb_gui_button *button)
 {
-    return (tb_gui_text_block){.text = tb_gui_string_text(&button->text),
-                               .anchor = TB_GUI_ANCHOR_CENTER};
+    return TB_LITERAL(tb_gui_text_block){.text = tb_gui_string_text(&button->text),
+                                         .anchor = TB_GUI_ANCHOR_CENTER};
 }
 
 static tb_vec2 tb_gui_button_measure(tb_widget widget, const void *data)
@@ -363,8 +364,8 @@ enum
 };
 
 static const tb_style_element tb_gui_button_elements[TB_GUI_BUTTON_ELEMENTS] = {
-    [TB_GUI_BUTTON_DEFAULT_COLOR] = {"default_color", TB_STYLE_COLOR},
-    [TB_GUI_BUTTON_DEFAULT_WIDTH] = {"default_width", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_BUTTON_DEFAULT_COLOR, {"default_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_BUTTON_DEFAULT_WIDTH, {"default_width", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_button_style = {.name = "Button",
                                                          .states = TB_GUI_DRAWN_STATES,
@@ -377,8 +378,8 @@ static tb_gui_edges tb_gui_button_insets(tb_widget widget, const void *data)
     const float border = style->border_width;
 
     (void)data;
-    return (tb_gui_edges){style->padding.left + border, style->padding.top + border,
-                          style->padding.right + border, style->padding.bottom + border};
+    return TB_LITERAL(tb_gui_edges){style->padding.left + border, style->padding.top + border,
+                                    style->padding.right + border, style->padding.bottom + border};
 }
 
 static void tb_gui_button_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -482,7 +483,7 @@ const tb_widget_class *tb_button_class(void)
 
 tb_widget tb_button(tb_widget parent, const tb_button_desc *desc)
 {
-    const tb_button_desc chosen = desc != NULL ? *desc : (tb_button_desc){0};
+    const tb_button_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_button_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_button_kind);
     const tb_gui_value text =
         tb_gui_text(tb_text_from_cstr(chosen.text != NULL ? chosen.text : ""));

@@ -607,11 +607,11 @@ float tb_gui_bar_width(tb_widget widget);
 /* The elements of a style whose kind draws scroll bars, among its others: a table's
  * entries from the index `first`. */
 #define TB_GUI_BAR_STYLE_ELEMENTS(first)                                                           \
-    [(first)] = {"scrollbar_width", TB_STYLE_NUMBER},                                              \
-    [(first) + 1] = {"scrollbar_inset", TB_STYLE_NUMBER},                                          \
-    [(first) + 2] = {"scrollbar_trough", TB_STYLE_COLOR},                                          \
-    [(first) + 3] = {"scrollbar_thumb", TB_STYLE_COLOR},                                           \
-    [(first) + 4] = {"scrollbar_thumb_hot", TB_STYLE_COLOR}
+    TB_ENTRY((first), {"scrollbar_width", TB_STYLE_NUMBER}),                                       \
+        TB_ENTRY((first) + 1, {"scrollbar_inset", TB_STYLE_NUMBER}),                               \
+        TB_ENTRY((first) + 2, {"scrollbar_trough", TB_STYLE_COLOR}),                               \
+        TB_ENTRY((first) + 3, {"scrollbar_thumb", TB_STYLE_COLOR}),                                \
+        TB_ENTRY((first) + 4, {"scrollbar_thumb_hot", TB_STYLE_COLOR})
 #define TB_GUI_BAR_ELEMENTS 5u
 
 /* An element of a style by its name, of a type: zero when it is not. */

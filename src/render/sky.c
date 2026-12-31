@@ -26,13 +26,13 @@ TB_STATIC_ASSERT(sizeof(tb_sky_constants) <= 256u, "the sky's constants in 256 b
 
 static tb_vec4 tb_sky_color(tb_vec3 color)
 {
-    return (tb_vec4){color.x, color.y, color.z, 1.0f};
+    return TB_LITERAL(tb_vec4){color.x, color.y, color.z, 1.0f};
 }
 
 void tb_renderer_set_sky(tb_renderer *renderer, const tb_sky *sky)
 {
     TB_ASSERT(renderer != NULL);
-    renderer->sky = sky != NULL ? *sky : (tb_sky)TB_ZERO;
+    renderer->sky = sky != NULL ? *sky : TB_LITERAL(tb_sky) TB_ZERO;
     TB_ASSERT_MSG(renderer->sky.kind != TB_SKY_CUBE ||
                       (renderer->sky.cube != NULL && tb_texture_is_cube(renderer->sky.cube)),
                   "a cube sky has a cube map");
@@ -51,7 +51,7 @@ uint64_t tb_renderer_sky_upload(tb_renderer *renderer)
     const tb_sky *const sky = &renderer->sky;
     const float sun_length = tb_vec3_length(sky->sun_direction);
     const bool has_sun = sun_length > 0.0f && sky->sun_radius > 0.0f;
-    tb_sky_constants constants = {0};
+    tb_sky_constants constants = TB_ZERO;
     tb_vec2 half = {0};
 
     if (sky->kind == TB_SKY_NONE || renderer->sky_pipeline.generation == 0)
@@ -62,9 +62,9 @@ uint64_t tb_renderer_sky_upload(tb_renderer *renderer)
      * one sees as far across and down as the scene's projection does. */
     const float placed_aspect = tb_renderer_camera_aspect(renderer);
     const tb_camera_rect placed = tb_renderer_camera_rect(renderer);
-    tb_vec3 forward = tb_quat_rotate(camera->orientation, (tb_vec3){0, 0, -1});
-    const tb_vec3 right = tb_quat_rotate(camera->orientation, (tb_vec3){1, 0, 0});
-    const tb_vec3 up = tb_quat_rotate(camera->orientation, (tb_vec3){0, 1, 0});
+    tb_vec3 forward = tb_quat_rotate(camera->orientation, TB_LITERAL(tb_vec3){0, 0, -1});
+    const tb_vec3 right = tb_quat_rotate(camera->orientation, TB_LITERAL(tb_vec3){1, 0, 0});
+    const tb_vec3 up = tb_quat_rotate(camera->orientation, TB_LITERAL(tb_vec3){0, 1, 0});
 
     if (camera->projection == TB_CAMERA_PERSPECTIVE && placed_aspect > 0.0f)
     {
@@ -74,7 +74,7 @@ uint64_t tb_renderer_sky_upload(tb_renderer *renderer)
         const tb_vec2 lens = tb_camera_half_extent(camera, placed_aspect, 0.0f);
         const tb_vec2 center = {2.0f * (placed.x + placed.width * 0.5f) - 1.0f,
                                 1.0f - 2.0f * (placed.y + placed.height * 0.5f)};
-        half = (tb_vec2){lens.x / placed.width, lens.y / placed.height};
+        half = TB_LITERAL(tb_vec2){lens.x / placed.width, lens.y / placed.height};
         forward = tb_vec3_sub(forward, tb_vec3_add(tb_vec3_scale(right, half.x * center.x),
                                                    tb_vec3_scale(up, half.y * center.y)));
     }
@@ -92,8 +92,9 @@ uint64_t tb_renderer_sky_upload(tb_renderer *renderer)
     if (has_sun)
     {
         const tb_vec3 toward = tb_vec3_scale(sky->sun_direction, 1.0f / sun_length);
-        constants.sun = (tb_vec4){toward.x, toward.y, toward.z, cosf(sky->sun_radius)};
-        constants.sun_color = (tb_vec4){sky->sun_color.x, sky->sun_color.y, sky->sun_color.z, 1.0f};
+        constants.sun = TB_LITERAL(tb_vec4){toward.x, toward.y, toward.z, cosf(sky->sun_radius)};
+        constants.sun_color =
+            TB_LITERAL(tb_vec4){sky->sun_color.x, sky->sun_color.y, sky->sun_color.z, 1.0f};
     }
     if (sky->kind == TB_SKY_CUBE)
     {
@@ -117,7 +118,7 @@ void tb_renderer_sky_record(tb_renderer *renderer, tb_rhi_command_list *list, ui
 
 tb_rhi_result tb_renderer_sky_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
 
     if ((renderer->info.features & TB_RHI_FEATURE_HEAP_INDICES) == 0)
     {

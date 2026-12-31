@@ -60,7 +60,7 @@ static void tb_gui_drag_payload_free(const tb_blocks *blocks, tb_gui_drag_payloa
     tb_blocks_free(blocks, payload->type);
     tb_blocks_free(blocks, payload->text);
     tb_blocks_free(blocks, payload->data);
-    *payload = (tb_gui_drag_payload){0};
+    *payload = TB_LITERAL(tb_gui_drag_payload){0};
 }
 
 static tb_gui_drag_payload tb_gui_drag_payload_copy(const tb_blocks *blocks,
@@ -84,13 +84,13 @@ static tb_gui_drag_payload tb_gui_drag_payload_copy(const tb_blocks *blocks,
 /* A payload as a description, to begin a drag of it. */
 static tb_gui_drag_desc tb_gui_drag_payload_desc(const tb_gui_drag_payload *payload)
 {
-    return (tb_gui_drag_desc){.type = payload->type,
-                              .data = payload->data,
-                              .size = payload->size,
-                              .text = payload->text,
-                              .picture = payload->picture,
-                              .picture_size = payload->picture_size,
-                              .user = payload->user};
+    return TB_LITERAL(tb_gui_drag_desc){.type = payload->type,
+                                        .data = payload->data,
+                                        .size = payload->size,
+                                        .text = payload->text,
+                                        .picture = payload->picture,
+                                        .picture_size = payload->picture_size,
+                                        .user = payload->user};
 }
 
 static struct tb_gui_drag_state *tb_gui_drag_state_of(tb_gui *gui)
@@ -170,7 +170,7 @@ static void tb_gui_drag_end(tb_gui *gui, bool dropped)
     (void)tb_gui_drag_send(gui, source, TB_GUI_EVENT_DRAG_END, false, dropped);
     state->active = false;
     state->carried = false;
-    state->drag = (tb_gui_drag){0};
+    state->drag = TB_LITERAL(tb_gui_drag) TB_ZERO;
     tb_gui_drag_payload_free(&gui->blocks, &state->payload);
 }
 
@@ -186,12 +186,12 @@ static bool tb_gui_drag_begin(tb_widget source, const tb_gui_drag_desc *desc, bo
         return false;
     }
     state->payload = tb_gui_drag_payload_copy(&gui->blocks, desc);
-    state->drag = (tb_gui_drag){.source = source,
-                                .type = state->payload.type,
-                                .data = state->payload.data,
-                                .size = state->payload.size,
-                                .text = state->payload.text,
-                                .carried = carried};
+    state->drag = TB_LITERAL(tb_gui_drag){.source = source,
+                                          .type = state->payload.type,
+                                          .data = state->payload.data,
+                                          .size = state->payload.size,
+                                          .text = state->payload.text,
+                                          .carried = carried};
     state->active = true;
     state->carried = carried;
     state->over = TB_WIDGET_NONE;
@@ -443,8 +443,8 @@ static tb_vec2 tb_gui_drag_anchor(tb_gui *gui, const struct tb_gui_drag_state *s
 
     if (over != NULL && over->shown)
     {
-        return (tb_vec2){over->rect.x + over->rect.width * 0.5f,
-                         over->rect.y + over->rect.height * 0.5f};
+        return TB_LITERAL(tb_vec2){over->rect.x + over->rect.width * 0.5f,
+                                   over->rect.y + over->rect.height * 0.5f};
     }
     return gui->mouse;
 }

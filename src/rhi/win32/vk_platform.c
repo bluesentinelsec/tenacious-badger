@@ -103,7 +103,7 @@ bool tb_vk_platform_display(vk_device *device, struct tb_window *window, tb_rhi_
             (void)tb_library_bind(dxgi->library, binding, 1, NULL);
         }
     }
-    *display = (tb_rhi_display){0};
+    *display = TB_LITERAL(tb_rhi_display){0};
     if (dxgi->create_factory != NULL)
     {
         tb_dxgi_display_of(&dxgi->display, dxgi->create_factory, window, display);

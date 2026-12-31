@@ -551,7 +551,7 @@ static mrb_value tb_script_actor_property(mrb_state *mrb, mrb_value self)
         mrb_intern_lit(mrb, "default"), mrb_intern_lit(mrb, "min"),
         mrb_intern_lit(mrb, "max"),     mrb_intern_lit(mrb, "choices"),
         mrb_intern_lit(mrb, "doc"),     mrb_intern_lit(mrb, "required")};
-    mrb_value options[TB_SCRIPT_OPTION_COUNT] = {0};
+    mrb_value options[TB_SCRIPT_OPTION_COUNT] = TB_ZERO;
     mrb_kwargs kwargs = {TB_SCRIPT_OPTION_COUNT, 0, keywords, options, NULL};
     mrb_sym name = 0;
     mrb_sym kind_name = 0;
@@ -1401,8 +1401,8 @@ static mrb_value tb_script_connect_body(mrb_state *mrb, void *userdata)
     struct RData *data =
         mrb_data_object_alloc(mrb, mrb->object_class, NULL, &tb_script_handler_type);
     tb_script_handler *handler = (tb_script_handler *)mrb_malloc(mrb, sizeof(*handler));
-    *handler = (tb_script_handler){job->function, job->context, job->instance,
-                                   (mrb_sym)mrb_symbol(signal)};
+    *handler = TB_LITERAL(tb_script_handler){job->function, job->context, job->instance,
+                                             (mrb_sym)mrb_symbol(signal)};
     data->data = handler;
     const mrb_value environment[1] = {mrb_obj_value(data)};
     struct RProc *proc = mrb_proc_new_cfunc_with_env(mrb, tb_script_handler_call, 1, environment);

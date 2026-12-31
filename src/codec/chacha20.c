@@ -248,7 +248,7 @@ tb_stream_result tb_chacha20_open_stream(tb_stream *inner, const uint8_t key[TB_
         }
     }
     state = TB_ALLOCATOR_NEW(&resolved, tb_chacha20_stream);
-    state->functions = (tb_stream_functions){
+    state->functions = TB_LITERAL(tb_stream_functions){
         .read_bytes = offered->read_bytes != NULL ? tb_chacha20_stream_read : NULL,
         .write_bytes = offered->write_bytes != NULL ? tb_chacha20_stream_write : NULL,
         .seek = offered->seek != NULL ? tb_chacha20_stream_seek : NULL,

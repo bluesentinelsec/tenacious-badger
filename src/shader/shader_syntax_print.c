@@ -8,26 +8,26 @@
 
 #include <string.h>
 
-typedef struct printer
+typedef struct syntax_printer
 {
     tb_array *text;
     bool typed; /* Each expression followed by `:` and its type. */
-} printer;
+} syntax_printer;
 
-static void print_node(printer *out, const tb_shader_node *node);
-static void print_type(printer *out, const tb_shader_type_syntax *type);
+static void print_node(syntax_printer *out, const tb_shader_node *node);
+static void print_type(syntax_printer *out, const tb_shader_type_syntax *type);
 
-static void put(printer *out, const char *text)
+static void put(syntax_printer *out, const char *text)
 {
     tb_array_append(out->text, text, tb_str_length(text));
 }
 
-static void put_name(printer *out, tb_shader_name name)
+static void put_name(syntax_printer *out, tb_shader_name name)
 {
     tb_array_append(out->text, name.text, name.length);
 }
 
-static void put_node_list(printer *out, const tb_shader_node *first, const char *separator)
+static void put_node_list(syntax_printer *out, const tb_shader_node *first, const char *separator)
 {
     for (const tb_shader_node *node = first; node != NULL; node = node->next)
     {
@@ -40,7 +40,7 @@ static void put_node_list(printer *out, const tb_shader_node *first, const char 
 }
 
 /* ` a b c`: each node of a list after a space. */
-static void put_children(printer *out, const tb_shader_node *first)
+static void put_children(syntax_printer *out, const tb_shader_node *first)
 {
     for (const tb_shader_node *node = first; node != NULL; node = node->next)
     {
@@ -49,7 +49,7 @@ static void put_children(printer *out, const tb_shader_node *first)
     }
 }
 
-static void put_modifiers(printer *out, uint64_t modifiers)
+static void put_modifiers(syntax_printer *out, uint64_t modifiers)
 {
     for (unsigned bit = 0; bit < 64; bit++)
     {
@@ -62,7 +62,7 @@ static void put_modifiers(printer *out, uint64_t modifiers)
     }
 }
 
-static void put_attributes(printer *out, const tb_shader_attribute *attribute)
+static void put_attributes(syntax_printer *out, const tb_shader_attribute *attribute)
 {
     for (; attribute != NULL; attribute = attribute->next)
     {
@@ -78,7 +78,7 @@ static void put_attributes(printer *out, const tb_shader_attribute *attribute)
     }
 }
 
-static void put_annotations(printer *out, const tb_shader_annotation *annotation)
+static void put_annotations(syntax_printer *out, const tb_shader_annotation *annotation)
 {
     for (; annotation != NULL; annotation = annotation->next)
     {
@@ -93,7 +93,7 @@ static void put_annotations(printer *out, const tb_shader_annotation *annotation
     }
 }
 
-static void put_template_arguments(printer *out, const tb_shader_template_argument *argument)
+static void put_template_arguments(syntax_printer *out, const tb_shader_template_argument *argument)
 {
     put(out, "<");
     for (; argument != NULL; argument = argument->next)
@@ -114,7 +114,7 @@ static void put_template_arguments(printer *out, const tb_shader_template_argume
     put(out, ">");
 }
 
-static void print_type(printer *out, const tb_shader_type_syntax *type)
+static void print_type(syntax_printer *out, const tb_shader_type_syntax *type)
 {
     if (type == NULL)
     {
@@ -151,7 +151,7 @@ static void print_type(printer *out, const tb_shader_type_syntax *type)
 }
 
 /* A declaration's type: as written, or as checked when typed. */
-static void print_declared_type(printer *out, const tb_shader_node *node)
+static void print_declared_type(syntax_printer *out, const tb_shader_node *node)
 {
     if (out->typed && node->checked != NULL)
     {
@@ -164,13 +164,13 @@ static void print_declared_type(printer *out, const tb_shader_node *node)
 }
 
 /* ` type` of a declaration. */
-static void put_type(printer *out, const tb_shader_type_syntax *type)
+static void put_type(syntax_printer *out, const tb_shader_type_syntax *type)
 {
     put(out, " ");
     print_type(out, type);
 }
 
-static void put_optional(printer *out, const tb_shader_node *node)
+static void put_optional(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, " ");
     if (node == NULL)
@@ -181,7 +181,7 @@ static void put_optional(printer *out, const tb_shader_node *node)
     print_node(out, node);
 }
 
-static void put_template_parameters(printer *out, const tb_shader_node *node)
+static void put_template_parameters(syntax_printer *out, const tb_shader_node *node)
 {
     if (!node->is_template)
     {
@@ -196,7 +196,7 @@ static void put_template_parameters(printer *out, const tb_shader_node *node)
  * Declarations.
  * ------------------------------------------------------------------------- */
 
-static void print_struct(printer *out, const tb_shader_node *node, const char *keyword)
+static void print_struct(syntax_printer *out, const tb_shader_node *node, const char *keyword)
 {
     put(out, keyword);
     put_template_parameters(out, node);
@@ -215,7 +215,7 @@ static void print_struct(printer *out, const tb_shader_node *node, const char *k
     put(out, ")");
 }
 
-static void print_function(printer *out, const tb_shader_node *node)
+static void print_function(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(function");
     put_template_parameters(out, node);
@@ -237,7 +237,7 @@ static void print_function(printer *out, const tb_shader_node *node)
 }
 
 /* A variable or a parameter. */
-static void print_variable(printer *out, const tb_shader_node *node, const char *keyword)
+static void print_variable(syntax_printer *out, const tb_shader_node *node, const char *keyword)
 {
     put(out, keyword);
     put_attributes(out, node->attributes);
@@ -257,7 +257,7 @@ static void print_variable(printer *out, const tb_shader_node *node, const char 
     put(out, ")");
 }
 
-static void print_named_list(printer *out, const tb_shader_node *node, const char *keyword)
+static void print_named_list(syntax_printer *out, const tb_shader_node *node, const char *keyword)
 {
     put(out, keyword);
     put_attributes(out, node->attributes);
@@ -271,7 +271,7 @@ static void print_named_list(printer *out, const tb_shader_node *node, const cha
     put(out, ")");
 }
 
-static void print_enum(printer *out, const tb_shader_node *node)
+static void print_enum(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, node->is_scoped ? "(enum class" : "(enum");
     if (node->name.length > 0)
@@ -288,7 +288,7 @@ static void print_enum(printer *out, const tb_shader_node *node)
     put(out, ")");
 }
 
-static void print_typedef(printer *out, const tb_shader_node *node)
+static void print_typedef(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(typedef ");
     print_declared_type(out, node);
@@ -297,7 +297,7 @@ static void print_typedef(printer *out, const tb_shader_node *node)
     put(out, ")");
 }
 
-static void print_enumerator(printer *out, const tb_shader_node *node)
+static void print_enumerator(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(");
     put_name(out, node->name);
@@ -309,7 +309,7 @@ static void print_enumerator(printer *out, const tb_shader_node *node)
     put(out, ")");
 }
 
-static void print_template_parameter(printer *out, const tb_shader_node *node)
+static void print_template_parameter(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(typename ");
     put_name(out, node->name);
@@ -321,7 +321,7 @@ static void print_template_parameter(printer *out, const tb_shader_node *node)
     put(out, ")");
 }
 
-static void print_pragma(printer *out, const tb_shader_node *node)
+static void print_pragma(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(pragma ");
     put_name(out, node->name);
@@ -333,7 +333,7 @@ static void print_pragma(printer *out, const tb_shader_node *node)
  * ------------------------------------------------------------------------- */
 
 /* `(keyword` and the statement's attributes. */
-static void open_statement(printer *out, const tb_shader_node *node, const char *keyword)
+static void open_statement(syntax_printer *out, const tb_shader_node *node, const char *keyword)
 {
     put(out, "(");
     put(out, keyword);
@@ -341,7 +341,7 @@ static void open_statement(printer *out, const tb_shader_node *node, const char 
 }
 
 /* `(keyword [attributes] a b ...)`, with `_` for each part that is absent. */
-static void print_statement(printer *out, const tb_shader_node *node, const char *keyword,
+static void print_statement(syntax_printer *out, const tb_shader_node *node, const char *keyword,
                             const tb_shader_node *const *parts, size_t part_count)
 {
     open_statement(out, node, keyword);
@@ -352,20 +352,21 @@ static void print_statement(printer *out, const tb_shader_node *node, const char
     put(out, ")");
 }
 
-static void print_list_statement(printer *out, const tb_shader_node *node, const char *keyword)
+static void print_list_statement(syntax_printer *out, const tb_shader_node *node,
+                                 const char *keyword)
 {
     open_statement(out, node, keyword);
     put_children(out, node->children);
     put(out, ")");
 }
 
-static void print_if(printer *out, const tb_shader_node *node)
+static void print_if(syntax_printer *out, const tb_shader_node *node)
 {
     const tb_shader_node *const parts[] = {node->condition, node->body, node->else_body};
     print_statement(out, node, "if", parts, node->else_body != NULL ? 3 : 2);
 }
 
-static void print_for(printer *out, const tb_shader_node *node)
+static void print_for(syntax_printer *out, const tb_shader_node *node)
 {
     const tb_shader_node *const parts[] = {node->init, node->condition, node->step, node->body};
     print_statement(out, node, "for", parts, 4);
@@ -376,7 +377,7 @@ static void print_for(printer *out, const tb_shader_node *node)
  * ------------------------------------------------------------------------- */
 
 /* `(op a b)`. */
-static void print_operation(printer *out, const char *op, const tb_shader_node *left,
+static void print_operation(syntax_printer *out, const char *op, const tb_shader_node *left,
                             const tb_shader_node *right)
 {
     put(out, "(");
@@ -389,7 +390,7 @@ static void print_operation(printer *out, const char *op, const tb_shader_node *
     put(out, ")");
 }
 
-static void print_unary(printer *out, const tb_shader_node *node)
+static void print_unary(syntax_printer *out, const tb_shader_node *node)
 {
     const char *op = tb_shader_operator_spelling(node->op);
     if (node->op == TB_SHADER_OP_PRE_INCREMENT)
@@ -411,7 +412,7 @@ static void print_unary(printer *out, const tb_shader_node *node)
     print_operation(out, op, node->left, NULL);
 }
 
-static void print_name(printer *out, const tb_shader_node *node)
+static void print_name(syntax_printer *out, const tb_shader_node *node)
 {
     put_name(out, node->name);
     if (node->template_arguments != NULL)
@@ -420,7 +421,7 @@ static void print_name(printer *out, const tb_shader_node *node)
     }
 }
 
-static void print_conditional(printer *out, const tb_shader_node *node)
+static void print_conditional(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(?");
     put_optional(out, node->condition);
@@ -429,7 +430,7 @@ static void print_conditional(printer *out, const tb_shader_node *node)
     put(out, ")");
 }
 
-static void print_call(printer *out, const tb_shader_node *node)
+static void print_call(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(call");
     put_optional(out, node->left);
@@ -437,7 +438,7 @@ static void print_call(printer *out, const tb_shader_node *node)
     put(out, ")");
 }
 
-static void print_construct(printer *out, const tb_shader_node *node)
+static void print_construct(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(construct");
     put_type(out, node->type);
@@ -445,7 +446,7 @@ static void print_construct(printer *out, const tb_shader_node *node)
     put(out, ")");
 }
 
-static void print_cast(printer *out, const tb_shader_node *node)
+static void print_cast(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(cast");
     put_type(out, node->type);
@@ -453,7 +454,7 @@ static void print_cast(printer *out, const tb_shader_node *node)
     put(out, ")");
 }
 
-static void print_member(printer *out, const tb_shader_node *node)
+static void print_member(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(.");
     put_optional(out, node->left);
@@ -462,7 +463,7 @@ static void print_member(printer *out, const tb_shader_node *node)
     put(out, ")");
 }
 
-static void print_sizeof(printer *out, const tb_shader_node *node)
+static void print_sizeof(syntax_printer *out, const tb_shader_node *node)
 {
     put(out, "(sizeof");
     if (node->type != NULL)
@@ -480,7 +481,7 @@ static void print_sizeof(printer *out, const tb_shader_node *node)
  * Every node.
  * ------------------------------------------------------------------------- */
 
-static void print_by_kind(printer *out, const tb_shader_node *node)
+static void print_by_kind(syntax_printer *out, const tb_shader_node *node)
 {
     switch (node->kind)
     {
@@ -630,7 +631,7 @@ static void print_by_kind(printer *out, const tb_shader_node *node)
     }
 }
 
-static void print_node(printer *out, const tb_shader_node *node)
+static void print_node(syntax_printer *out, const tb_shader_node *node)
 {
     if (node == NULL)
     {
@@ -649,7 +650,7 @@ static void print_node(printer *out, const tb_shader_node *node)
 static const char *print_syntax(const tb_shader_syntax *syntax, tb_arena *arena, bool typed)
 {
     tb_allocator allocator = tb_arena_allocator(arena);
-    printer out = {0};
+    syntax_printer out = {0};
     out.text = TB_ARRAY_CREATE(&allocator, char);
     out.typed = typed;
     for (const tb_shader_node *node = syntax->declarations; node != NULL; node = node->next)

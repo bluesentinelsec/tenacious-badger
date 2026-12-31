@@ -205,7 +205,7 @@ static tb_mixer_voice start(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_clip *
     }
     if (!tb_mixer_voice_active(mixer, old))
     {
-        old = (tb_mixer_voice){0};
+        old = TB_LITERAL(tb_mixer_voice){0};
     }
     const size_t slot = old.serial != 0 && frames == 0 ? old.slot : choose_slot(mixer, old);
     if (slot == mixer->limit)
@@ -238,14 +238,14 @@ tb_mixer_voice tb_mixer_crossfade(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_
         clip->format.sample_rate != mixer->format.sample_rate ||
         (desc->loop && desc->loop_index != 0 && desc->loop_index >= clip->loop_count))
     {
-        return (tb_mixer_voice){0};
+        return TB_LITERAL(tb_mixer_voice){0};
     }
     return start(mixer, old, clip, NULL, desc, frames);
 }
 
 tb_mixer_voice tb_mixer_play(tb_mixer *mixer, tb_mixer_clip *clip, const tb_mixer_play_desc *desc)
 {
-    return tb_mixer_crossfade(mixer, (tb_mixer_voice){0}, clip, desc, 0);
+    return tb_mixer_crossfade(mixer, TB_LITERAL(tb_mixer_voice){0}, clip, desc, 0);
 }
 
 tb_mixer_voice tb_mixer_crossfade_stream(tb_mixer *mixer, tb_mixer_voice old,
@@ -260,7 +260,7 @@ tb_mixer_voice tb_mixer_crossfade_stream(tb_mixer *mixer, tb_mixer_voice old,
     if (stream->format.channels != mixer->format.channels || desc->loop ||
         tb_platform_atomic_size_load(&stream->uses) != 0)
     {
-        return (tb_mixer_voice){0};
+        return TB_LITERAL(tb_mixer_voice){0};
     }
     return start(mixer, old, NULL, stream, desc, frames);
 }
@@ -268,7 +268,7 @@ tb_mixer_voice tb_mixer_crossfade_stream(tb_mixer *mixer, tb_mixer_voice old,
 tb_mixer_voice tb_mixer_play_stream(tb_mixer *mixer, tb_mixer_stream *stream,
                                     const tb_mixer_play_desc *desc)
 {
-    return tb_mixer_crossfade_stream(mixer, (tb_mixer_voice){0}, stream, desc, 0);
+    return tb_mixer_crossfade_stream(mixer, TB_LITERAL(tb_mixer_voice){0}, stream, desc, 0);
 }
 
 bool tb_mixer_fade(tb_mixer *mixer, tb_mixer_voice voice, float gain, size_t frames)
@@ -345,7 +345,7 @@ tb_mixer_stream *tb_mixer_stream_create(const tb_mixer *mixer, uint32_t sample_r
     tb_mixer_stream *const stream =
         (tb_mixer_stream *)tb_blocks_calloc(&mixer->blocks, 1, sizeof(*stream));
     stream->blocks = mixer->blocks;
-    stream->format = (tb_audio_format){sample_rate, mixer->format.channels};
+    stream->format = TB_LITERAL(tb_audio_format){sample_rate, mixer->format.channels};
     stream->step = (double)sample_rate / (double)mixer->format.sample_rate;
     stream->capacity = capacity_frames;
     stream->samples = (float *)tb_blocks_calloc(
@@ -410,7 +410,7 @@ void tb_mixer_stream_get_status(const tb_mixer_stream *stream, tb_mixer_stream_s
     TB_ASSERT(stream != NULL);
     TB_ASSERT(status != NULL);
     const size_t read = tb_platform_atomic_size_load(&stream->read);
-    *status = (tb_mixer_stream_status){
+    *status = TB_LITERAL(tb_mixer_stream_status){
         .sample_rate = stream->format.sample_rate,
         .channels = stream->format.channels,
         .capacity_frames = stream->capacity,

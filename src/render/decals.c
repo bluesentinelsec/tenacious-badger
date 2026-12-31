@@ -30,7 +30,7 @@ struct tb_decals
 tb_mat4 tb_decal_on(tb_vec3 position, tb_vec3 normal, float turn, tb_vec3 size)
 {
     const bool level = fabsf(normal.y) > TB_DECAL_LEVEL;
-    const tb_vec3 above = level ? (tb_vec3){0, 0, -1} : (tb_vec3){0, 1, 0};
+    const tb_vec3 above = level ? TB_LITERAL(tb_vec3){0, 0, -1} : TB_LITERAL(tb_vec3){0, 1, 0};
     const tb_vec3 right = tb_vec3_normalize(tb_vec3_cross(above, normal));
     const tb_vec3 up = tb_vec3_cross(normal, right);
     const float c = cosf(turn);
@@ -41,10 +41,10 @@ tb_mat4 tb_decal_on(tb_vec3 position, tb_vec3 normal, float turn, tb_vec3 size)
         tb_vec3_scale(tb_vec3_sub(tb_vec3_scale(up, c), tb_vec3_scale(right, s)), size.y);
     const tb_vec3 z = tb_vec3_scale(normal, size.z);
 
-    return (tb_mat4){.columns = {{x.x, x.y, x.z, 0.0f},
-                                 {y.x, y.y, y.z, 0.0f},
-                                 {z.x, z.y, z.z, 0.0f},
-                                 {position.x, position.y, position.z, 1.0f}}};
+    return TB_LITERAL(tb_mat4){.columns = {{x.x, x.y, x.z, 0.0f},
+                                           {y.x, y.y, y.z, 0.0f},
+                                           {z.x, z.y, z.z, 0.0f},
+                                           {position.x, position.y, position.z, 1.0f}}};
 }
 
 tb_decals *tb_decals_create(size_t most, const tb_allocator *allocator)
@@ -86,7 +86,8 @@ void tb_decals_add(tb_decals *decals, const tb_decal *decal, float seconds)
         decals->first = (decals->first + 1u) % decals->most;
         decals->count--;
     }
-    *tb_decals_mark(decals, decals->count) = (tb_decal_mark){.decal = *decal, .seconds = seconds};
+    *tb_decals_mark(decals, decals->count) =
+        TB_LITERAL(tb_decal_mark){.decal = *decal, .seconds = seconds};
     decals->count++;
 }
 

@@ -294,7 +294,7 @@ static void tb_options_on_preset(tb_var var, void *user)
 {
     const tb_options_graphics *const graphics = (const tb_options_graphics *)user;
     const size_t preset = (size_t)tb_var_get_int(var);
-    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = TB_ZERO;
 
     if (graphics->placing || preset >= graphics->desc.preset_count)
     {
@@ -320,7 +320,7 @@ static void tb_options_on_preset(tb_var var, void *user)
 static bool tb_options_is_preset(const tb_options_graphics *graphics,
                                  const tb_graphics_preset *preset)
 {
-    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = TB_ZERO;
 
     tb_options_preset_values(graphics, preset, values);
     for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
@@ -363,7 +363,7 @@ static void tb_options_preset_place(tb_options_graphics *graphics)
 static void tb_options_preset_open(tb_options_graphics *graphics)
 {
     const tb_var preset = tb_gui_find_var(graphics->gui, "preset");
-    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = TB_ZERO;
 
     if (graphics->desc.preset_count == 0 ||
         !tb_widget_alive(tb_options_graphics_find(graphics, "preset", "")) ||
@@ -406,7 +406,7 @@ static void tb_options_list_open(tb_options_graphics *graphics, size_t index)
     const tb_widget widget = tb_options_graphics_find(graphics, tb_options_lists[index].widget, "");
     tb_gui_value values = TB_ZERO;
 
-    *list = (tb_options_list){
+    *list = TB_LITERAL(tb_options_list){
         .graphics = graphics,
         .index = index,
         .chosen = tb_gui_find_var(graphics->gui, tb_options_lists[index].chosen),
@@ -432,7 +432,7 @@ void tb_options_graphics_close(tb_options_graphics *graphics)
         (void)tb_var_untrace(list->position, tb_options_on_position, list);
         (void)tb_var_untrace(list->chosen, tb_options_on_chosen, list);
         tb_free(list->texts);
-        *list = (tb_options_list){0};
+        *list = TB_LITERAL(tb_options_list){0};
     }
     tb_options_preset_close(graphics);
 }
@@ -499,7 +499,7 @@ static void tb_options_graphics_explain(const tb_options_graphics *graphics, cha
     const tb_widget beside = tb_options_graphics_find(graphics, row, "_label");
     const tb_widget label =
         tb_widget_alive(beside) ? beside : tb_options_graphics_find(graphics, row, "");
-    const tb_text subject = tb_widget_alive(label) ? tb_widget_text(label) : (tb_text){0};
+    const tb_text subject = tb_widget_alive(label) ? tb_widget_text(label) : TB_LITERAL(tb_text){0};
     (void)tb_fmt_buffer(text, capacity, "%.*s%s%s", (int)subject.length,
                         subject.length > 0 ? subject.bytes : "", subject.length > 0 ? ": " : "",
                         why);

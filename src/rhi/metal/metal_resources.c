@@ -8,26 +8,29 @@
 unsigned long tb_metal_pixel_format(tb_rhi_format format)
 {
     static const unsigned long formats[TB_RHI_FORMAT_COUNT] = {
-        [TB_RHI_FORMAT_R8_UNORM] = 10,
-        [TB_RHI_FORMAT_R8G8_UNORM] = 30,
-        [TB_RHI_FORMAT_R8G8B8A8_UNORM] = 70,
-        [TB_RHI_FORMAT_R8G8B8A8_SRGB] = 71,
-        [TB_RHI_FORMAT_B8G8R8A8_UNORM] = 80,
-        [TB_RHI_FORMAT_B8G8R8A8_SRGB] = 81,
-        [TB_RHI_FORMAT_R10G10B10A2_UNORM] = 90,
-        [TB_RHI_FORMAT_R11G11B10_FLOAT] = 92,
-        [TB_RHI_FORMAT_R16_FLOAT] = 25,
-        [TB_RHI_FORMAT_R16G16_FLOAT] = 65,
-        [TB_RHI_FORMAT_R16G16B16A16_FLOAT] = 115,
-        [TB_RHI_FORMAT_R16_UINT] = 23,
-        [TB_RHI_FORMAT_R32_UINT] = 53,
-        [TB_RHI_FORMAT_R32_FLOAT] = 55,
-        [TB_RHI_FORMAT_R32G32_FLOAT] = 105,
-        [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = 125,
-        [TB_RHI_FORMAT_D32_FLOAT] = 252,
-        [TB_RHI_FORMAT_BC5_UNORM] = 142,
-        [TB_RHI_FORMAT_BC7_UNORM] = 152,
-        [TB_RHI_FORMAT_BC7_SRGB] = 153};
+        TB_ENTRY(TB_RHI_FORMAT_UNKNOWN, 0),
+        TB_ENTRY(TB_RHI_FORMAT_R8_UNORM, 10),
+        TB_ENTRY(TB_RHI_FORMAT_R8G8_UNORM, 30),
+        TB_ENTRY(TB_RHI_FORMAT_R8G8B8A8_UNORM, 70),
+        TB_ENTRY(TB_RHI_FORMAT_R8G8B8A8_SRGB, 71),
+        TB_ENTRY(TB_RHI_FORMAT_B8G8R8A8_UNORM, 80),
+        TB_ENTRY(TB_RHI_FORMAT_B8G8R8A8_SRGB, 81),
+        TB_ENTRY(TB_RHI_FORMAT_R10G10B10A2_UNORM, 90),
+        TB_ENTRY(TB_RHI_FORMAT_R11G11B10_FLOAT, 92),
+        TB_ENTRY(TB_RHI_FORMAT_R16_FLOAT, 25),
+        TB_ENTRY(TB_RHI_FORMAT_R16G16_FLOAT, 65),
+        TB_ENTRY(TB_RHI_FORMAT_R16G16B16A16_FLOAT, 115),
+        TB_ENTRY(TB_RHI_FORMAT_R16_UINT, 23),
+        TB_ENTRY(TB_RHI_FORMAT_R32_UINT, 53),
+        TB_ENTRY(TB_RHI_FORMAT_R32_FLOAT, 55),
+        TB_ENTRY(TB_RHI_FORMAT_R32G32_FLOAT, 105),
+        TB_ENTRY(TB_RHI_FORMAT_R32G32B32_FLOAT, 0), /* none */
+        TB_ENTRY(TB_RHI_FORMAT_R32G32B32A32_FLOAT, 125),
+        TB_ENTRY(TB_RHI_FORMAT_D32_FLOAT, 252),
+        TB_ENTRY(TB_RHI_FORMAT_D24_UNORM_S8_UINT, 0), /* none on Apple's GPUs */
+        TB_ENTRY(TB_RHI_FORMAT_BC5_UNORM, 142),
+        TB_ENTRY(TB_RHI_FORMAT_BC7_UNORM, 152),
+        TB_ENTRY(TB_RHI_FORMAT_BC7_SRGB, 153)};
     return formats[format];
 }
 
@@ -115,7 +118,8 @@ tb_rhi_result tb_metal_texture_create(void *state, const tb_rhi_texture_desc *de
             void *const view = TB_METAL_METHOD(d, void *, unsigned long, unsigned long, metal_range,
                                                metal_range)(
                 *object, d->selector("newTextureViewWithPixelFormat:textureType:levels:slices:"),
-                storage, array ? 3ul : 2ul, (metal_range){i, 1}, (metal_range){0, desc->layers});
+                storage, array ? 3ul : 2ul, TB_LITERAL(metal_range){i, 1},
+                TB_LITERAL(metal_range){0, desc->layers});
             if (!view)
             {
                 tb_metal_resource_destroy(d, *object);

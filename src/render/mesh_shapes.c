@@ -30,7 +30,7 @@ static uint32_t tb_shape_vertex(tb_shape *shape, tb_vec3 position, tb_vec3 norma
             shape->vertices, shape->vertex_capacity, sizeof(*shape->vertices));
     }
     shape->vertices[shape->vertex_count] =
-        (tb_mesh_vertex){position, tb_vec3_normalize(normal), uv};
+        TB_LITERAL(tb_mesh_vertex){position, tb_vec3_normalize(normal), uv};
     shape->vertex_count++;
     return (uint32_t)(shape->vertex_count - 1);
 }
@@ -78,16 +78,16 @@ static void tb_shape_grid(tb_shape *shape, uint32_t first, uint32_t rows, uint32
 static void tb_shape_cap(tb_shape *shape, float y, float radius, uint32_t segments, bool up)
 {
     const tb_vec3 normal = {0.0f, up ? 1.0f : -1.0f, 0.0f};
-    const uint32_t center =
-        tb_shape_vertex(shape, (tb_vec3){0.0f, y, 0.0f}, normal, (tb_vec2){0.5f, 0.5f});
+    const uint32_t center = tb_shape_vertex(shape, TB_LITERAL(tb_vec3){0.0f, y, 0.0f}, normal,
+                                            TB_LITERAL(tb_vec2){0.5f, 0.5f});
 
     for (uint32_t segment = 0; segment <= segments; segment++)
     {
         const float angle = tb_shape_angle(segment, segments);
         const float x = cosf(angle);
         const float z = sinf(angle);
-        (void)tb_shape_vertex(shape, (tb_vec3){x * radius, y, z * radius}, normal,
-                              (tb_vec2){0.5f + x * 0.5f, 0.5f + z * 0.5f});
+        (void)tb_shape_vertex(shape, TB_LITERAL(tb_vec3){x * radius, y, z * radius}, normal,
+                              TB_LITERAL(tb_vec2){0.5f + x * 0.5f, 0.5f + z * 0.5f});
     }
     for (uint32_t segment = 0; segment < segments; segment++)
     {
@@ -104,7 +104,8 @@ static void tb_shape_cube(tb_shape *shape)
     for (int face = 0; face < 6; face++)
     {
         const tb_vec3 normal = normals[face];
-        const tb_vec3 up = fabsf(normal.y) > 0.5f ? (tb_vec3){0, 0, 1} : (tb_vec3){0, 1, 0};
+        const tb_vec3 up =
+            fabsf(normal.y) > 0.5f ? TB_LITERAL(tb_vec3){0, 0, 1} : TB_LITERAL(tb_vec3){0, 1, 0};
         const tb_vec3 side = tb_vec3_cross(up, normal);
         const uint32_t first = (uint32_t)shape->vertex_count;
         for (int corner = 0; corner < 4; corner++)
@@ -112,9 +113,9 @@ static void tb_shape_cube(tb_shape *shape)
             const tb_vec3 point =
                 tb_vec3_add(normal, tb_vec3_add(tb_vec3_scale(side, corners[corner][0]),
                                                 tb_vec3_scale(up, corners[corner][1])));
-            (void)tb_shape_vertex(
-                shape, tb_vec3_scale(point, 0.5f), normal,
-                (tb_vec2){(corners[corner][0] + 1.0f) * 0.5f, (1.0f - corners[corner][1]) * 0.5f});
+            (void)tb_shape_vertex(shape, tb_vec3_scale(point, 0.5f), normal,
+                                  TB_LITERAL(tb_vec2){(corners[corner][0] + 1.0f) * 0.5f,
+                                                      (1.0f - corners[corner][1]) * 0.5f});
         }
         tb_shape_triangle(shape, first, first + 1, first + 2);
         tb_shape_triangle(shape, first, first + 2, first + 3);
@@ -124,11 +125,14 @@ static void tb_shape_cube(tb_shape *shape)
 static void tb_shape_plane(tb_shape *shape)
 {
     const tb_vec3 up = {0.0f, 1.0f, 0.0f};
-    const uint32_t first = tb_shape_vertex(shape, (tb_vec3){-0.5f, 0, -0.5f}, up, (tb_vec2){0, 0});
+    const uint32_t first =
+        tb_shape_vertex(shape, TB_LITERAL(tb_vec3){-0.5f, 0, -0.5f}, up, TB_LITERAL(tb_vec2){0, 0});
 
-    (void)tb_shape_vertex(shape, (tb_vec3){0.5f, 0, -0.5f}, up, (tb_vec2){1, 0});
-    (void)tb_shape_vertex(shape, (tb_vec3){-0.5f, 0, 0.5f}, up, (tb_vec2){0, 1});
-    (void)tb_shape_vertex(shape, (tb_vec3){0.5f, 0, 0.5f}, up, (tb_vec2){1, 1});
+    (void)tb_shape_vertex(shape, TB_LITERAL(tb_vec3){0.5f, 0, -0.5f}, up,
+                          TB_LITERAL(tb_vec2){1, 0});
+    (void)tb_shape_vertex(shape, TB_LITERAL(tb_vec3){-0.5f, 0, 0.5f}, up,
+                          TB_LITERAL(tb_vec2){0, 1});
+    (void)tb_shape_vertex(shape, TB_LITERAL(tb_vec3){0.5f, 0, 0.5f}, up, TB_LITERAL(tb_vec2){1, 1});
     tb_shape_grid(shape, first, 2, 2);
 }
 
@@ -156,11 +160,11 @@ static void tb_shape_rings(tb_shape *shape, float radius, float stretch, uint32_
             {
                 const float angle = tb_shape_angle(segment, segments);
                 const tb_vec3 normal = {out * cosf(angle), cosf(polar), out * sinf(angle)};
-                const tb_vec3 position =
-                    tb_vec3_add(tb_vec3_scale(normal, radius), (tb_vec3){0.0f, offset, 0.0f});
-                (void)tb_shape_vertex(
-                    shape, position, normal,
-                    (tb_vec2){(float)segment / (float)segments, (float)ring / (float)rings});
+                const tb_vec3 position = tb_vec3_add(tb_vec3_scale(normal, radius),
+                                                     TB_LITERAL(tb_vec3){0.0f, offset, 0.0f});
+                (void)tb_shape_vertex(shape, position, normal,
+                                      TB_LITERAL(tb_vec2){(float)segment / (float)segments,
+                                                          (float)ring / (float)rings});
             }
             rows++;
         }
@@ -184,8 +188,9 @@ static void tb_shape_side(tb_shape *shape, float bottom, float top, uint32_t seg
         {
             const float angle = tb_shape_angle(segment, segments);
             const tb_vec3 normal = {cosf(angle), rise, sinf(angle)};
-            (void)tb_shape_vertex(shape, (tb_vec3){cosf(angle) * radius, y, sinf(angle) * radius},
-                                  normal, (tb_vec2){(float)segment / (float)segments, (float)row});
+            (void)tb_shape_vertex(
+                shape, TB_LITERAL(tb_vec3){cosf(angle) * radius, y, sinf(angle) * radius}, normal,
+                TB_LITERAL(tb_vec2){(float)segment / (float)segments, (float)row});
         }
     }
     tb_shape_grid(shape, first, 2, segments + 1);
@@ -210,7 +215,7 @@ static void tb_shape_torus(tb_shape *shape, uint32_t segments)
                                     sinf(around) * cosf(tube)};
             (void)tb_shape_vertex(
                 shape, tb_vec3_add(center, tb_vec3_scale(normal, minor)), normal,
-                (tb_vec2){(float)ring / (float)segments, (float)side / (float)sides});
+                TB_LITERAL(tb_vec2){(float)ring / (float)segments, (float)side / (float)sides});
         }
     }
     tb_shape_grid(shape, first, segments + 1, sides + 1);

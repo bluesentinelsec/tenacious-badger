@@ -71,8 +71,9 @@ static void tb_upscale_execute(const tb_render_graph_pass_context *pass)
                     &constants.low[1], &constants.high[1]);
     tb_rhi_cmd_viewport(pass->list, (float)viewport->x, (float)viewport->y, (float)viewport->width,
                         (float)viewport->height, 0.0f, 1.0f);
-    tb_rhi_cmd_scissor(pass->list, (tb_rhi_rect){(int32_t)viewport->x, (int32_t)viewport->y,
-                                                 viewport->width, viewport->height});
+    tb_rhi_cmd_scissor(pass->list,
+                       TB_LITERAL(tb_rhi_rect){(int32_t)viewport->x, (int32_t)viewport->y,
+                                               viewport->width, viewport->height});
     tb_rhi_cmd_pipeline(pass->list, recording->pipeline);
     tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
     tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);
@@ -86,10 +87,10 @@ static void tb_upscale_add(tb_renderer *renderer, tb_upscale_recording *recordin
     tb_render_graph_pass pass = {.name = name, .execute = tb_upscale_execute, .context = recording};
 
     recording->renderer = renderer;
-    pass.accesses[0] =
-        (tb_render_graph_access){.texture = recording->target, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->target,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;
-    pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_CLEAR};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_CLEAR};
     memcpy(pass.colors[0].clear, &bars, sizeof(pass.colors[0].clear));
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
@@ -98,8 +99,8 @@ static void tb_upscale_add(tb_renderer *renderer, tb_upscale_recording *recordin
 void tb_renderer_upscale_record(tb_renderer *renderer, tb_upscale_recording *recording,
                                 tb_render_graph_texture target, tb_render_graph_texture image)
 {
-    *recording =
-        (tb_upscale_recording){.pipeline = tb_renderer_output(renderer)->upscale, .target = target};
+    *recording = TB_LITERAL(tb_upscale_recording){.pipeline = tb_renderer_output(renderer)->upscale,
+                                                  .target = target};
     tb_upscale_add(renderer, recording, image, renderer->viewport_policy.bar_color,
                    "viewport upscale");
 }
@@ -108,9 +109,10 @@ void tb_renderer_upscale_record_opacity(tb_renderer *renderer, tb_upscale_record
                                         tb_render_graph_texture target,
                                         tb_render_graph_texture opacity)
 {
-    *recording =
-        (tb_upscale_recording){.pipeline = renderer->upscale_opacity_pipeline, .target = target};
-    tb_upscale_add(renderer, recording, opacity, (tb_vec4){0}, "interface opacity upscale");
+    *recording = TB_LITERAL(tb_upscale_recording){.pipeline = renderer->upscale_opacity_pipeline,
+                                                  .target = target};
+    tb_upscale_add(renderer, recording, opacity, TB_LITERAL(tb_vec4){0},
+                   "interface opacity upscale");
 }
 
 static void tb_copy_execute(const tb_render_graph_pass_context *pass)
@@ -138,11 +140,11 @@ void tb_renderer_copy_record(tb_renderer *renderer, tb_upscale_recording *record
     tb_render_graph_pass pass = {
         .name = "copy the scene", .execute = tb_copy_execute, .context = recording};
 
-    *recording = (tb_upscale_recording){.renderer = renderer, .target = source};
+    *recording = TB_LITERAL(tb_upscale_recording){.renderer = renderer, .target = source};
     pass.accesses[0] =
-        (tb_render_graph_access){.texture = source, .state = TB_RHI_STATE_SHADER_READ};
+        TB_LITERAL(tb_render_graph_access){.texture = source, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;
-    pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }

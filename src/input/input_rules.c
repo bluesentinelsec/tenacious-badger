@@ -33,7 +33,7 @@ static float tb_input_length_squared(tb_input_value value)
 
 static tb_input_value tb_input_scaled(tb_input_value value, float factor)
 {
-    return (tb_input_value){value.x * factor, value.y * factor, value.z * factor};
+    return TB_LITERAL(tb_input_value){value.x * factor, value.y * factor, value.z * factor};
 }
 
 /* ---------------------------------------------------------------------------
@@ -182,7 +182,7 @@ void tb_input_rules_copy(const tb_blocks *blocks, tb_input_rules *rules,
                          const tb_input_modifier *modifiers, size_t modifier_count,
                          const tb_input_trigger *triggers, size_t trigger_count)
 {
-    *rules = (tb_input_rules){0};
+    *rules = TB_LITERAL(tb_input_rules){0};
     if (modifier_count > 0)
     {
         rules->modifiers = (tb_input_modifier *)tb_blocks_realloc_array(
@@ -203,7 +203,7 @@ void tb_input_rules_free(const tb_blocks *blocks, tb_input_rules *rules)
 {
     tb_blocks_free(blocks, rules->modifiers);
     tb_blocks_free(blocks, rules->triggers);
-    *rules = (tb_input_rules){0};
+    *rules = TB_LITERAL(tb_input_rules){0};
 }
 
 size_t tb_input_rules_state_count(const tb_input_rules *rules)
@@ -252,13 +252,13 @@ static tb_input_value tb_input_dead_zone_value(tb_input_value value, tb_input_de
 
     if (kind == TB_INPUT_DEAD_ZONE_AXIAL)
     {
-        return (tb_input_value){tb_input_axial(value.x, lower, upper),
-                                tb_input_axial(value.y, lower, upper),
-                                tb_input_axial(value.z, lower, upper)};
+        return TB_LITERAL(tb_input_value){tb_input_axial(value.x, lower, upper),
+                                          tb_input_axial(value.y, lower, upper),
+                                          tb_input_axial(value.z, lower, upper)};
     }
     if (length < lower || length == 0.0f)
     {
-        return (tb_input_value){0};
+        return TB_LITERAL(tb_input_value){0};
     }
     if (kind == TB_INPUT_DEAD_ZONE_UNSCALED_RADIAL)
     {
@@ -291,15 +291,15 @@ static tb_input_value tb_input_swizzle_value(tb_input_value value, tb_input_swiz
     switch (order)
     {
     case TB_INPUT_SWIZZLE_YXZ:
-        return (tb_input_value){value.y, value.x, value.z};
+        return TB_LITERAL(tb_input_value){value.y, value.x, value.z};
     case TB_INPUT_SWIZZLE_ZYX:
-        return (tb_input_value){value.z, value.y, value.x};
+        return TB_LITERAL(tb_input_value){value.z, value.y, value.x};
     case TB_INPUT_SWIZZLE_XZY:
-        return (tb_input_value){value.x, value.z, value.y};
+        return TB_LITERAL(tb_input_value){value.x, value.z, value.y};
     case TB_INPUT_SWIZZLE_YZX:
-        return (tb_input_value){value.y, value.z, value.x};
+        return TB_LITERAL(tb_input_value){value.y, value.z, value.x};
     case TB_INPUT_SWIZZLE_ZXY:
-        return (tb_input_value){value.z, value.x, value.y};
+        return TB_LITERAL(tb_input_value){value.z, value.x, value.y};
     case TB_INPUT_SWIZZLE_COUNT:
         break;
     }
@@ -390,12 +390,12 @@ tb_input_value tb_input_modify(const tb_input_modifier *modifier, tb_input_rule_
     case TB_INPUT_MODIFIER_SWIZZLE:
         return tb_input_swizzle_value(value, modifier->order);
     case TB_INPUT_MODIFIER_SCALAR:
-        return (tb_input_value){value.x * modifier->scale.x, value.y * modifier->scale.y,
-                                value.z * modifier->scale.z};
+        return TB_LITERAL(tb_input_value){value.x * modifier->scale.x, value.y * modifier->scale.y,
+                                          value.z * modifier->scale.z};
     case TB_INPUT_MODIFIER_RESPONSE_CURVE:
-        return (tb_input_value){tb_input_curve(value.x, modifier->exponent.x),
-                                tb_input_curve(value.y, modifier->exponent.y),
-                                tb_input_curve(value.z, modifier->exponent.z)};
+        return TB_LITERAL(tb_input_value){tb_input_curve(value.x, modifier->exponent.x),
+                                          tb_input_curve(value.y, modifier->exponent.y),
+                                          tb_input_curve(value.z, modifier->exponent.z)};
     case TB_INPUT_MODIFIER_SMOOTH:
         return tb_input_smooth(state, value,
                                modifier->samples > 0 ? modifier->samples

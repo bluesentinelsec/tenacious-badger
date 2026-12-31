@@ -81,7 +81,7 @@ static tb_terminal_result tb_terminal_succeed(tb_terminal_error *error)
 {
     if (error != NULL)
     {
-        *error = (tb_terminal_error)TB_TERMINAL_ERROR_INIT;
+        *error = TB_LITERAL(tb_terminal_error) TB_TERMINAL_ERROR_INIT;
     }
     return TB_TERMINAL_OK;
 }
@@ -282,7 +282,7 @@ tb_terminal_result tb_terminal_read(tb_terminal *terminal, uint64_t nanoseconds,
     uint64_t deadline = 0;
 
     TB_ASSERT(terminal != NULL && event != NULL);
-    *event = (tb_terminal_event)TB_ZERO;
+    *event = TB_LITERAL(tb_terminal_event) TB_ZERO;
     /* The last event read has been given, its paste with it: an empty queue
      * starts again. */
     if (terminal->next_event == tb_array_length(terminal->events))

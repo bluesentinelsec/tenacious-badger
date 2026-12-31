@@ -209,7 +209,7 @@ static bool tb_watcher_take(tb_watcher *watcher, uint64_t now, tb_watcher_change
         }
         watcher->current[0] = '\0';
         change->kind = TB_WATCHER_RESCAN;
-        change->path = (tb_path_view){watcher->current, 0};
+        change->path = TB_LITERAL(tb_path_view){watcher->current, 0};
         return true;
     }
     if (pending == NULL || now - pending->time < watcher->quiet)
@@ -223,7 +223,7 @@ static bool tb_watcher_take(tb_watcher *watcher, uint64_t now, tb_watcher_change
     }
     memcpy(watcher->current, pending->path, pending->length + 1);
     change->kind = pending->is_removed ? TB_WATCHER_REMOVED : TB_WATCHER_CHANGED;
-    change->path = (tb_path_view){watcher->current, pending->length};
+    change->path = TB_LITERAL(tb_path_view){watcher->current, pending->length};
     tb_watcher_unlink(watcher, pending);
     (void)tb_table_remove(watcher->by_path, pending->path, NULL);
     tb_free(pending);
@@ -322,7 +322,7 @@ tb_watch_result tb_watcher_next(tb_watcher *watcher, uint64_t nanoseconds,
 
     TB_ASSERT(watcher != NULL);
     TB_ASSERT(change != NULL);
-    *change = (tb_watcher_change)TB_ZERO;
+    *change = TB_LITERAL(tb_watcher_change) TB_ZERO;
     if (watcher->ended != TB_WATCH_OK)
     {
         return watcher->ended;

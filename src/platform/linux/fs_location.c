@@ -79,7 +79,8 @@ tb_fs_result tb_native_fs_location(tb_fs_location location, char **path)
     }
     if (environment != NULL && environment[0] == '/')
     {
-        return tb_native_fs_copy_path((tb_path_view){environment, strlen(environment)}, path);
+        return tb_native_fs_copy_path(TB_LITERAL(tb_path_view){environment, strlen(environment)},
+                                      path);
     }
     return tb_native_fs_home_suffix(suffix, path);
 }

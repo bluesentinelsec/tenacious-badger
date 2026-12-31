@@ -125,7 +125,7 @@ static tb_vec3 tb_particles_way(tb_particles *particles)
     const float out = sqrtf(fmaxf(1.0f - along * along, 0.0f));
 
     return tb_quat_rotate(particles->orientation,
-                          (tb_vec3){out * cosf(around), along, out * sinf(around)});
+                          TB_LITERAL(tb_vec3){out * cosf(around), along, out * sinf(around)});
 }
 
 /* What of a particle is a matter of its age. */
@@ -205,8 +205,8 @@ static void tb_particles_bear(tb_particles *particles, tb_vec3 position, float s
     within.x = tb_particles_between(particles, -effect->box.x, effect->box.x);
     within.y = tb_particles_between(particles, -effect->box.y, effect->box.y);
     within.z = tb_particles_between(particles, -effect->box.z, effect->box.z);
-    *born = (tb_particle){0};
-    *life = (tb_particle_life){0};
+    *born = TB_LITERAL(tb_particle) TB_ZERO;
+    *life = TB_LITERAL(tb_particle_life){0};
     particles->turn += TB_PARTICLES_TURN;
     particles->turn -= floorf(particles->turn);
     life->turn = particles->turn;

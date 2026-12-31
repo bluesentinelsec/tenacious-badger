@@ -122,7 +122,7 @@ static int16_t ima_decode(ima_state *state, unsigned nibble)
 size_t tb_wav_decode_ima_block(const unsigned char *block, size_t length, uint32_t channels,
                                int16_t *frames)
 {
-    ima_state states[TB_SOUND_MAX_CHANNELS] = {0};
+    ima_state states[TB_SOUND_MAX_CHANNELS] = TB_ZERO;
     const size_t header = (size_t)IMA_HEADER * channels;
     const size_t group = (size_t)IMA_WORD * channels;
 
@@ -200,7 +200,7 @@ tb_wav_result tb_wav_fail(tb_wav_error *error, tb_wav_result result, const char 
         return result;
     }
     const size_t chunk_length = tb_str_length(chunk);
-    *error = (tb_wav_error){
+    *error = TB_LITERAL(tb_wav_error){
         .result = result, .offset = offset != TB_WAV_NOWHERE ? offset : 0, .reason = reason};
     memcpy(error->chunk, chunk, chunk_length < 4 ? chunk_length : 4);
     if (chunk[0] != '\0')

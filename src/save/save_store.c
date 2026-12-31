@@ -142,8 +142,9 @@ static char *tb_save_path(const tb_save_store *store, const char *name)
     char *const path = (char *)tb_malloc(capacity);
     size_t required = 0;
 
-    if (tb_path_join(tb_fs_native_style(), (tb_path_view){store->directory, directory_length},
-                     (tb_path_view){name, name_length}, path, capacity, &required) != TB_PATH_OK)
+    if (tb_path_join(
+            tb_fs_native_style(), TB_LITERAL(tb_path_view){store->directory, directory_length},
+            TB_LITERAL(tb_path_view){name, name_length}, path, capacity, &required) != TB_PATH_OK)
     {
         tb_free(path);
         return NULL;
@@ -162,8 +163,8 @@ static tb_fs_result tb_save_directory_load(void *context, const char *name, size
     {
         return TB_FS_INVALID;
     }
-    const tb_fs_result result =
-        tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL, maximum, &buffer);
+    const tb_fs_result result = tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)},
+                                                NULL, maximum, &buffer);
     tb_free(path);
     if (result != TB_FS_OK)
     {
@@ -191,7 +192,7 @@ static tb_fs_result tb_save_directory_store(void *context, const char *name, con
         return TB_FS_INVALID;
     }
     const tb_fs_result result =
-        tb_fs_replace_file((tb_path_view){path, tb_str_length(path)}, bytes, length);
+        tb_fs_replace_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, bytes, length);
     tb_free(path);
     return result;
 }
@@ -205,7 +206,7 @@ static tb_fs_result tb_save_directory_erase(void *context, const char *name)
     {
         return TB_FS_INVALID;
     }
-    const tb_fs_result result = tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+    const tb_fs_result result = tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
     tb_free(path);
     return result;
 }
@@ -217,7 +218,7 @@ static tb_fs_result tb_save_directory_list(void *context, tb_save_storage_visit_
     tb_directory directory = {0};
     char name[512] = {0};
     tb_fs_result result = tb_directory_open(
-        (tb_path_view){store->directory, tb_str_length(store->directory)}, &directory);
+        TB_LITERAL(tb_path_view){store->directory, tb_str_length(store->directory)}, &directory);
 
     if (result != TB_FS_OK)
     {
@@ -280,15 +281,15 @@ static char *tb_save_application_directory(const char *application, tb_save_resu
         return NULL;
     }
     char *const own = tb_path_rooted_join_new(
-        NULL, tb_fs_native_style(), (tb_path_view){base, tb_str_length(base)},
-        (tb_path_view){application, tb_str_length(application)}, &joined);
+        NULL, tb_fs_native_style(), TB_LITERAL(tb_path_view){base, tb_str_length(base)},
+        TB_LITERAL(tb_path_view){application, tb_str_length(application)}, &joined);
     if (own == NULL)
     {
         return NULL;
     }
-    char *const saves =
-        tb_path_join_new(NULL, tb_fs_native_style(), (tb_path_view){own, tb_str_length(own)},
-                         (tb_path_view){"saves", 5}, &joined);
+    char *const saves = tb_path_join_new(NULL, tb_fs_native_style(),
+                                         TB_LITERAL(tb_path_view){own, tb_str_length(own)},
+                                         TB_LITERAL(tb_path_view){"saves", 5}, &joined);
     tb_str_free(NULL, own);
     if (saves != NULL)
     {
@@ -333,7 +334,7 @@ tb_save_result tb_save_store_open(const tb_save_store_options *options, tb_save_
     if (directory != NULL)
     {
         const tb_fs_result made =
-            tb_fs_make_directories((tb_path_view){directory, tb_str_length(directory)});
+            tb_fs_make_directories(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)});
         if (made != TB_FS_OK)
         {
             tb_str_free(NULL, directory);
@@ -352,11 +353,11 @@ tb_save_result tb_save_store_open(const tb_save_store_options *options, tb_save_
     }
     else
     {
-        opened->storage = (tb_save_storage){.load = tb_save_directory_load,
-                                            .store = tb_save_directory_store,
-                                            .erase = tb_save_directory_erase,
-                                            .list = tb_save_directory_list,
-                                            .context = opened};
+        opened->storage = TB_LITERAL(tb_save_storage){.load = tb_save_directory_load,
+                                                      .store = tb_save_directory_store,
+                                                      .erase = tb_save_directory_erase,
+                                                      .list = tb_save_directory_list,
+                                                      .context = opened};
     }
     *store = opened;
     return TB_SAVE_OK;
@@ -492,7 +493,7 @@ static tb_save_result tb_save_load_file(tb_save_store *store, const char *slot,
     {
         return tb_save_from_fs(loaded);
     }
-    tb_save_info info = {0};
+    tb_save_info info = TB_ZERO;
     size_t description = 0;
     const tb_save_result parsed =
         bytes != NULL ? tb_save_parse((const unsigned char *)bytes, length, &info, &description)
@@ -536,14 +537,14 @@ void tb_save_data_free(tb_save_data *data)
         return;
     }
     tb_free(data->bytes);
-    *data = (tb_save_data){0};
+    *data = TB_LITERAL(tb_save_data) TB_ZERO;
 }
 
 tb_save_result tb_save_read_backup(tb_save_store *store, const char *slot, tb_save_data *data)
 {
     TB_ASSERT(store != NULL);
     TB_ASSERT(data != NULL);
-    *data = (tb_save_data){0};
+    *data = TB_LITERAL(tb_save_data) TB_ZERO;
     if (!tb_save_slot_valid(slot))
     {
         return TB_SAVE_INVALID;
@@ -563,7 +564,7 @@ tb_save_result tb_save_read(tb_save_store *store, const char *slot, tb_save_data
 {
     TB_ASSERT(store != NULL);
     TB_ASSERT(data != NULL);
-    *data = (tb_save_data){0};
+    *data = TB_LITERAL(tb_save_data) TB_ZERO;
     if (!tb_save_slot_valid(slot))
     {
         return TB_SAVE_INVALID;
@@ -590,7 +591,7 @@ tb_save_result tb_save_read(tb_save_store *store, const char *slot, tb_save_data
 
 tb_save_result tb_save_query(tb_save_store *store, const char *slot, tb_save_info *info)
 {
-    tb_save_data data = {0};
+    tb_save_data data = TB_ZERO;
 
     TB_ASSERT(info != NULL);
     const tb_save_result result = tb_save_read(store, slot, &data);
@@ -685,11 +686,11 @@ static size_t tb_save_collect(tb_save_store *store, tb_save_info **collected)
     tb_save_info *const infos = (tb_save_info *)tb_calloc(names.count, sizeof(*infos));
     for (size_t index = 0; index < names.count; index++)
     {
-        tb_save_info info = {0};
+        tb_save_info info = TB_ZERO;
         const tb_save_result result = tb_save_query(store, names.slots[index], &info);
         if (result != TB_SAVE_OK && result != TB_SAVE_NEWER)
         {
-            info = (tb_save_info){.state = result};
+            info = TB_LITERAL(tb_save_info){.state = result};
         }
         memcpy(info.slot, names.slots[index], sizeof(info.slot));
         /* An insertion sort: a store has a handful of slots. */
@@ -752,7 +753,7 @@ static void tb_save_find_sequence(tb_save_store *store)
 static tb_save_result tb_save_keep_backup(tb_save_store *store, const char *slot)
 {
     char name[TB_SAVE_NAME_CAPACITY] = {0};
-    tb_save_data current = {0};
+    tb_save_data current = TB_ZERO;
 
     size_t length = 0;
 
@@ -839,11 +840,11 @@ tb_save_result tb_save_write(tb_save_store *store, const char *slot, const tb_sa
     store->sequence = sequence;
     if (info != NULL)
     {
-        *info = (tb_save_info){.version = version,
-                               .sequence = sequence,
-                               .written_seconds = written,
-                               .thumbnail_bytes = record->thumbnail_bytes,
-                               .body_bytes = record->body_bytes};
+        *info = TB_LITERAL(tb_save_info){.version = version,
+                                         .sequence = sequence,
+                                         .written_seconds = written,
+                                         .thumbnail_bytes = record->thumbnail_bytes,
+                                         .body_bytes = record->body_bytes};
         memcpy(info->slot, slot, tb_str_length(slot) + 1);
         if (description > 0)
         {
@@ -879,7 +880,7 @@ tb_save_result tb_save_delete(tb_save_store *store, const char *slot)
 
 tb_save_result tb_save_copy(tb_save_store *store, const char *from, const char *to)
 {
-    tb_save_data data = {0};
+    tb_save_data data = TB_ZERO;
 
     TB_ASSERT(store != NULL);
     if (!tb_save_slot_valid(to))

@@ -12,7 +12,7 @@ void tb_fs_buffer_free(tb_fs_buffer *buffer)
     {
         tb_allocator_free(&buffer->allocator, buffer->data, buffer->capacity, 1);
     }
-    *buffer = (tb_fs_buffer){0};
+    *buffer = TB_LITERAL(tb_fs_buffer){0};
 }
 tb_fs_result tb_fs_read_file(tb_path_view path, const tb_allocator *allocator, size_t maximum,
                              tb_fs_buffer *output)
@@ -201,7 +201,7 @@ tb_fs_result tb_fs_replace_with_operations(tb_path_view path, const void *bytes,
 {
     tb_file file = {0};
     tb_path_style style = TB_ZERO;
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     char *parent = NULL;
     char *temporary = NULL;
     size_t capacity = {0};
@@ -253,8 +253,8 @@ tb_fs_result tb_fs_replace_with_operations(tb_path_view path, const void *bytes,
         result = TB_FS_NO_MEMORY;
         goto cleanup;
     }
-    result =
-        tb_fs_temp_file((tb_path_view){parent, tb_str_length(parent)}, temporary, capacity, &file);
+    result = tb_fs_temp_file(TB_LITERAL(tb_path_view){parent, tb_str_length(parent)}, temporary,
+                             capacity, &file);
     if (result != TB_FS_OK)
     {
         goto cleanup;
@@ -271,7 +271,8 @@ tb_fs_result tb_fs_replace_with_operations(tb_path_view path, const void *bytes,
     }
     if (result == TB_FS_OK)
     {
-        result = operations->rename_file((tb_path_view){temporary, tb_str_length(temporary)}, path);
+        result = operations->rename_file(
+            TB_LITERAL(tb_path_view){temporary, tb_str_length(temporary)}, path);
     }
     if (result == TB_FS_OK)
     {
@@ -284,7 +285,7 @@ cleanup:
     }
     if (created)
     {
-        (void)tb_fs_remove((tb_path_view){temporary, tb_str_length(temporary)});
+        (void)tb_fs_remove(TB_LITERAL(tb_path_view){temporary, tb_str_length(temporary)});
     }
     tb_allocator_free(NULL, temporary, capacity, 1);
     tb_allocator_free(NULL, parent, parent_size, 1);
@@ -302,7 +303,7 @@ tb_fs_result tb_fs_make_directories(tb_path_view path)
 {
     char *normalized = NULL;
     tb_path_style style = TB_ZERO;
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     tb_path_result path_result = TB_ZERO;
     tb_fs_result result = TB_ZERO;
     size_t length = {0};
@@ -317,7 +318,7 @@ tb_fs_result tb_fs_make_directories(tb_path_view path)
         return TB_FS_INVALID;
     }
     length = tb_str_length(normalized);
-    (void)tb_path_parse(style, (tb_path_view){normalized, length}, &parts);
+    (void)tb_path_parse(style, TB_LITERAL(tb_path_view){normalized, length}, &parts);
     if (parts.verbatim)
     {
         result = TB_FS_INVALID;
@@ -330,17 +331,17 @@ tb_fs_result tb_fs_make_directories(tb_path_view path)
         {
             continue;
         }
-        result = tb_fs_make_directory((tb_path_view){normalized, end});
+        result = tb_fs_make_directory(TB_LITERAL(tb_path_view){normalized, end});
         if (result == TB_FS_EXISTS || end == parts.root.length)
         {
-            result = tb_fs_query((tb_path_view){normalized, end}, &info);
+            result = tb_fs_query(TB_LITERAL(tb_path_view){normalized, end}, &info);
             if (result == TB_FS_OK && info.kind == TB_FS_LINK)
             {
                 tb_directory directory = {0};
                 /* Native directory aliases (for example macOS /var) are part
                  * of normal path resolution. Opening verifies the link target
                  * is a directory without pretending to provide containment. */
-                result = tb_directory_open((tb_path_view){normalized, end}, &directory);
+                result = tb_directory_open(TB_LITERAL(tb_path_view){normalized, end}, &directory);
                 if (result == TB_FS_OK)
                 {
                     result = tb_directory_close(&directory);

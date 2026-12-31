@@ -451,7 +451,7 @@ static bool jpeg_scan_unit(jpeg_decoder *decoder, uint32_t column, uint32_t row)
 /* Begin the scan's codes anew, at its start and after each restart marker. */
 static void jpeg_restart(jpeg_decoder *decoder)
 {
-    decoder->bits = (jpeg_bits){0};
+    decoder->bits = TB_LITERAL(jpeg_bits){0};
     decoder->scan.blocks_done = 0;
     for (uint32_t index = 0; index < decoder->component_count; index++)
     {
@@ -773,7 +773,7 @@ static bool jpeg_read_scan_header(jpeg_decoder *decoder, const uint8_t *bytes, s
     {
         return false;
     }
-    *scan = (jpeg_scan){.component_count = bytes[0]};
+    *scan = TB_LITERAL(jpeg_scan){.component_count = bytes[0]};
     for (uint32_t part = 0; part < scan->component_count; part++)
     {
         const uint8_t *const line = &bytes[1u + part * 2u];

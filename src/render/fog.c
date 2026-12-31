@@ -57,7 +57,7 @@ static bool tb_fog_is_share(float value)
 void tb_renderer_set_fog(tb_renderer *renderer, const tb_fog *fog)
 {
     TB_ASSERT(renderer != NULL);
-    renderer->fog = fog != NULL ? *fog : (tb_fog)TB_FOG_INIT;
+    renderer->fog = fog != NULL ? *fog : TB_LITERAL(tb_fog) TB_FOG_INIT;
     fog = &renderer->fog;
     TB_ASSERT_MSG(fog->density >= 0.0f && fog->falloff >= 0.0f && fog->start >= 0.0f,
                   "a fog's density, falloff and start of 0 or more");
@@ -82,16 +82,16 @@ static float tb_fog_between(float from, float to, float share)
 tb_fog tb_fog_mix(const tb_fog *from, const tb_fog *to, float share)
 {
     TB_ASSERT(from != NULL && to != NULL);
-    return (tb_fog){.density = tb_fog_between(from->density, to->density, share),
-                    .height = tb_fog_between(from->height, to->height, share),
-                    .falloff = tb_fog_between(from->falloff, to->falloff, share),
-                    .start = tb_fog_between(from->start, to->start, share),
-                    .color = tb_vec3_lerp(from->color, to->color, share),
-                    .glow = tb_vec3_lerp(from->glow, to->glow, share),
-                    .sky_light = tb_fog_between(from->sky_light, to->sky_light, share),
-                    .forward = tb_fog_between(from->forward, to->forward, share),
-                    .over_sky = tb_fog_between(from->over_sky, to->over_sky, share),
-                    .reach = tb_fog_between(from->reach, to->reach, share)};
+    return TB_LITERAL(tb_fog){.density = tb_fog_between(from->density, to->density, share),
+                              .height = tb_fog_between(from->height, to->height, share),
+                              .falloff = tb_fog_between(from->falloff, to->falloff, share),
+                              .start = tb_fog_between(from->start, to->start, share),
+                              .color = tb_vec3_lerp(from->color, to->color, share),
+                              .glow = tb_vec3_lerp(from->glow, to->glow, share),
+                              .sky_light = tb_fog_between(from->sky_light, to->sky_light, share),
+                              .forward = tb_fog_between(from->forward, to->forward, share),
+                              .over_sky = tb_fog_between(from->over_sky, to->over_sky, share),
+                              .reach = tb_fog_between(from->reach, to->reach, share)};
 }
 
 bool tb_renderer_has_fog(const tb_renderer *renderer)
@@ -172,8 +172,8 @@ uint64_t tb_renderer_fog_upload(tb_renderer *renderer)
     {
         const tb_vec3 way = tb_vec3_normalize(sun.direction);
         const tb_vec3 light = tb_vec3_scale(sun.color, sun.intensity);
-        packed.to_sun = (tb_vec4){-way.x, -way.y, -way.z, fog->over_sky};
-        packed.sun = (tb_vec4){light.x, light.y, light.z, packed.sun.w};
+        packed.to_sun = TB_LITERAL(tb_vec4){-way.x, -way.y, -way.z, fog->over_sky};
+        packed.sun = TB_LITERAL(tb_vec4){light.x, light.y, light.z, packed.sun.w};
     }
     return tb_renderer_upload(renderer, &packed, sizeof(packed), sizeof(tb_vec4));
 }
@@ -216,7 +216,7 @@ tb_vec3 tb_fog_within(uint32_t frame)
     {
         places[way] = fmod(0.5 + (double)frame * steps[way], 1.0);
     }
-    return (tb_vec3){(float)places[0], (float)places[1], (float)places[2]};
+    return TB_LITERAL(tb_vec3){(float)places[0], (float)places[1], (float)places[2]};
 }
 
 static void tb_fog_light(const tb_render_graph_pass_context *pass)
@@ -233,8 +233,8 @@ static void tb_fog_light(const tb_render_graph_pass_context *pass)
         const tb_vec3 eye = recording->last_eye;
         indices.input = tb_fog_index(pass, recording->last);
         indices.world_to_last = recording->last_clip;
-        indices.last_eye = (tb_vec4){eye.x, eye.y, eye.z, TB_FOG_SHARE};
-        indices.within = (tb_vec4){within.x, within.y, within.z, 0.0f};
+        indices.last_eye = TB_LITERAL(tb_vec4){eye.x, eye.y, eye.z, TB_FOG_SHARE};
+        indices.within = TB_LITERAL(tb_vec4){within.x, within.y, within.z, 0.0f};
     }
     tb_fog_draw(pass, renderer->fog_light_pipeline, &indices);
 }
@@ -260,18 +260,19 @@ static tb_rhi_texture_desc tb_fog_texture(const tb_fog_grid *grid)
 {
     const uint32_t down = (grid->slices + grid->side_by_side - 1u) / grid->side_by_side;
 
-    return (tb_rhi_texture_desc){.format = TB_FOG_FORMAT,
-                                 .width = grid->columns * grid->side_by_side,
-                                 .height = grid->rows * down,
-                                 .usage = TB_RHI_TEXTURE_SAMPLED | TB_RHI_TEXTURE_RENDER_TARGET,
-                                 .name = "fog"};
+    return TB_LITERAL(tb_rhi_texture_desc){.format = TB_FOG_FORMAT,
+                                           .width = grid->columns * grid->side_by_side,
+                                           .height = grid->rows * down,
+                                           .usage = TB_RHI_TEXTURE_SAMPLED |
+                                                    TB_RHI_TEXTURE_RENDER_TARGET,
+                                           .name = "fog"};
 }
 
 static void tb_fog_kept_destroy(tb_renderer *renderer)
 {
     tb_rhi_texture_destroy(renderer->device, renderer->fog_kept.cells[0]);
     tb_rhi_texture_destroy(renderer->device, renderer->fog_kept.cells[1]);
-    renderer->fog_kept = (tb_fog_kept){.frame = renderer->fog_kept.frame};
+    renderer->fog_kept = TB_LITERAL(tb_fog_kept){.frame = renderer->fog_kept.frame};
 }
 
 /* The two textures of cells, one read while the other is written. */
@@ -340,8 +341,8 @@ static void tb_fog_read(tb_render_graph_pass *pass, tb_render_graph_texture text
 {
     if (texture.id != 0)
     {
-        pass->accesses[pass->access_count] =
-            (tb_render_graph_access){.texture = texture, .state = TB_RHI_STATE_SHADER_READ};
+        pass->accesses[pass->access_count] = TB_LITERAL(tb_render_graph_access){
+            .texture = texture, .state = TB_RHI_STATE_SHADER_READ};
         pass->access_count++;
     }
 }
@@ -364,12 +365,13 @@ static void tb_fog_add_cells(tb_renderer *renderer, tb_fog_recording *recording)
     tb_fog_read(&light, recording->shadows);
     tb_fog_read(&light, recording->light_shadows);
     tb_fog_read(&light, recording->last);
-    light.colors[0] = (tb_render_graph_color){.texture = recording->cells, .load = TB_RHI_LOAD_ANY};
+    light.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = recording->cells, .load = TB_RHI_LOAD_ANY};
     tb_render_graph_add_pass(renderer->graph, &light);
 
     tb_fog_read(&gather, recording->cells);
     gather.colors[0] =
-        (tb_render_graph_color){.texture = recording->gathered, .load = TB_RHI_LOAD_ANY};
+        TB_LITERAL(tb_render_graph_color){.texture = recording->gathered, .load = TB_RHI_LOAD_ANY};
     tb_render_graph_add_pass(renderer->graph, &gather);
 }
 
@@ -391,7 +393,7 @@ void tb_renderer_fog_record(tb_renderer *renderer, tb_fog_recording *recording)
     tb_fog_read(&apply, recording->depth);
     tb_fog_read(&apply, recording->gathered);
     apply.colors[0] =
-        (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_KEEP};
+        TB_LITERAL(tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_KEEP};
     tb_render_graph_add_pass(renderer->graph, &apply);
 }
 
@@ -406,7 +408,7 @@ void tb_renderer_fog_forget(tb_renderer *renderer, bool textures_kept)
     renderer->fog_kept.state[1] = TB_RHI_STATE_COMMON;
     if (!textures_kept)
     {
-        renderer->fog_kept = (tb_fog_kept){0};
+        renderer->fog_kept = TB_LITERAL(tb_fog_kept) TB_ZERO;
     }
 }
 
@@ -415,7 +417,7 @@ tb_rhi_result tb_renderer_fog_create(tb_renderer *renderer, tb_rhi_error *error)
     tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "fog light"};
     tb_rhi_result result = TB_RHI_OK;
 
-    renderer->fog = (tb_fog)TB_FOG_INIT;
+    renderer->fog = TB_LITERAL(tb_fog) TB_FOG_INIT;
     if (!renderer->deferred)
     {
         return TB_RHI_OK;
@@ -437,13 +439,13 @@ tb_rhi_result tb_renderer_fog_create(tb_renderer *renderer, tb_rhi_error *error)
     desc.name = "fog";
     desc.colors[0] = TB_RENDERER_SCENE_FORMAT;
     /* The alpha the shader gives is the share of the scene's light that is left. */
-    desc.blend[0] = (tb_rhi_blend){.enabled = true,
-                                   .color_source = TB_RHI_BLEND_ONE,
-                                   .color_dest = TB_RHI_BLEND_SOURCE_ALPHA,
-                                   .color_op = TB_RHI_BLEND_ADD,
-                                   .alpha_source = TB_RHI_BLEND_ZERO,
-                                   .alpha_dest = TB_RHI_BLEND_ONE,
-                                   .alpha_op = TB_RHI_BLEND_ADD};
+    desc.blend[0] = TB_LITERAL(tb_rhi_blend){.enabled = true,
+                                             .color_source = TB_RHI_BLEND_ONE,
+                                             .color_dest = TB_RHI_BLEND_SOURCE_ALPHA,
+                                             .color_op = TB_RHI_BLEND_ADD,
+                                             .alpha_source = TB_RHI_BLEND_ZERO,
+                                             .alpha_dest = TB_RHI_BLEND_ONE,
+                                             .alpha_op = TB_RHI_BLEND_ADD};
     return tb_renderer_pipeline(renderer, "/Engine/Private/FogApply.hlsl", NULL, &desc,
                                 &renderer->fog_apply_pipeline, error);
 }

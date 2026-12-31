@@ -142,7 +142,7 @@ static tb_bitmap_result bmp_malformed(const bmp_reader *reader, size_t offset, c
 static tb_bitmap_result bmp_channel_of(const bmp_reader *reader, uint32_t mask, uint32_t bits,
                                        size_t at, bmp_channel *channel)
 {
-    *channel = (bmp_channel){0};
+    *channel = TB_LITERAL(bmp_channel){0};
     if (mask == 0)
     {
         return TB_BITMAP_OK;
@@ -161,7 +161,7 @@ static tb_bitmap_result bmp_channel_of(const bmp_reader *reader, uint32_t mask, 
     {
         return bmp_malformed(reader, at, "a mask whose bits are not together");
     }
-    *channel = (bmp_channel){mask, shift, largest};
+    *channel = TB_LITERAL(bmp_channel){mask, shift, largest};
     return TB_BITMAP_OK;
 }
 
@@ -247,7 +247,8 @@ static tb_bitmap_result bmp_read_palette(const bmp_reader *reader, uint32_t head
     for (size_t index = 0; index < colors; index++)
     {
         const uint8_t *const color = reader->bytes + start + index * entry;
-        layout->palette[index] = (tb_bitmap_color){color[2], color[1], color[0], UINT8_MAX};
+        layout->palette[index] =
+            TB_LITERAL(tb_bitmap_color){color[2], color[1], color[0], UINT8_MAX};
     }
     layout->colors = colors;
     return TB_BITMAP_OK;
@@ -430,9 +431,9 @@ static tb_bitmap_color bmp_masked_color(const bmp_layout *layout, uint32_t pixel
     const bmp_channel *const channels = layout->channels;
     const uint8_t alpha =
         channels[3].mask != 0 ? bmp_channel_value(&channels[3], pixel) : (uint8_t)UINT8_MAX;
-    return (tb_bitmap_color){bmp_channel_value(&channels[0], pixel),
-                             bmp_channel_value(&channels[1], pixel),
-                             bmp_channel_value(&channels[2], pixel), alpha};
+    return TB_LITERAL(tb_bitmap_color){bmp_channel_value(&channels[0], pixel),
+                                       bmp_channel_value(&channels[1], pixel),
+                                       bmp_channel_value(&channels[2], pixel), alpha};
 }
 
 static void bmp_put(tb_bitmap *bitmap, uint32_t x, uint32_t y, tb_bitmap_color color)
@@ -470,7 +471,8 @@ static tb_bitmap_result bmp_decode_row(const bmp_reader *reader, const bmp_layou
             color = bmp_masked_color(layout, bmp_u16(row, byte));
             break;
         case 24u:
-            color = (tb_bitmap_color){row[byte + 2u], row[byte + 1u], row[byte], UINT8_MAX};
+            color =
+                TB_LITERAL(tb_bitmap_color){row[byte + 2u], row[byte + 1u], row[byte], UINT8_MAX};
             break;
         default:
             color = bmp_masked_color(layout, bmp_u32(row, byte));
@@ -810,7 +812,7 @@ tb_bitmap_result tb_bitmap_write_bmp(const tb_bitmap *bitmap, tb_bitmap_bmp_dept
     TB_ASSERT(bitmap != NULL);
     TB_ASSERT(sink != NULL);
     TB_ASSERT_MSG(depth == TB_BITMAP_BMP_32 || depth == TB_BITMAP_BMP_24, "a BMP depth");
-    *found = (tb_bitmap_error){.reason = ""};
+    *found = TB_LITERAL(tb_bitmap_error){.reason = ""};
     if (bitmap->width == 0 || bitmap->height == 0)
     {
         result = tb_bitmap_fail(found, TB_BITMAP_INVALID, TB_BITMAP_NO_OFFSET,

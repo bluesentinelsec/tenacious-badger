@@ -27,7 +27,9 @@
  *
  * libwayland takes the tables of event handlers, its listeners, as writable
  * pointers, so they are not const here, though nothing writes them. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #include "window_linux.h"
 
 #include "badger/assert.h"
@@ -83,7 +85,7 @@ void tb_wl_repeat_configure(tb_wl_repeat *repeat, int32_t rate, int32_t delay, u
 {
     if (rate <= 0 || delay < 0)
     {
-        *repeat = (tb_wl_repeat){0};
+        *repeat = TB_LITERAL(tb_wl_repeat){0};
         return;
     }
     repeat->interval = (UINT64_C(1000000000) + (uint32_t)rate - 1) / (uint32_t)rate;
@@ -1149,7 +1151,7 @@ static void tb_wl_release_keyboard(tb_wl_system *native)
         native->wl.destroy(native->keyboard);
     }
     native->keyboard = NULL;
-    native->repeat = (tb_wl_repeat){0};
+    native->repeat = TB_LITERAL(tb_wl_repeat){0};
     native->keyboard_focus = NULL;
 }
 
@@ -1161,30 +1163,30 @@ static double tb_wl_from_fixed(tb_wl_fixed value)
 /* The names of each shape in a cursor theme: the CSS name, then the X
  * cursor font's, which older themes have. */
 static const char *const tb_wl_cursor_names[TB_CURSOR_COUNT][2] = {
-    [TB_CURSOR_ARROW] = {"default", "left_ptr"},
-    [TB_CURSOR_TEXT] = {"text", "xterm"},
-    [TB_CURSOR_HAND] = {"pointer", "hand2"},
-    [TB_CURSOR_CROSSHAIR] = {"crosshair", "cross"},
-    [TB_CURSOR_NOT_ALLOWED] = {"not-allowed", "crossed_circle"},
-    [TB_CURSOR_RESIZE_HORIZONTAL] = {"ew-resize", "sb_h_double_arrow"},
-    [TB_CURSOR_RESIZE_VERTICAL] = {"ns-resize", "sb_v_double_arrow"},
-    [TB_CURSOR_RESIZE_DIAGONAL_DOWN] = {"nwse-resize", "bottom_right_corner"},
-    [TB_CURSOR_RESIZE_DIAGONAL_UP] = {"nesw-resize", "bottom_left_corner"},
-    [TB_CURSOR_RESIZE_ALL] = {"move", "fleur"},
+    TB_ENTRY(TB_CURSOR_ARROW, {"default", "left_ptr"}),
+    TB_ENTRY(TB_CURSOR_TEXT, {"text", "xterm"}),
+    TB_ENTRY(TB_CURSOR_HAND, {"pointer", "hand2"}),
+    TB_ENTRY(TB_CURSOR_CROSSHAIR, {"crosshair", "cross"}),
+    TB_ENTRY(TB_CURSOR_NOT_ALLOWED, {"not-allowed", "crossed_circle"}),
+    TB_ENTRY(TB_CURSOR_RESIZE_HORIZONTAL, {"ew-resize", "sb_h_double_arrow"}),
+    TB_ENTRY(TB_CURSOR_RESIZE_VERTICAL, {"ns-resize", "sb_v_double_arrow"}),
+    TB_ENTRY(TB_CURSOR_RESIZE_DIAGONAL_DOWN, {"nwse-resize", "bottom_right_corner"}),
+    TB_ENTRY(TB_CURSOR_RESIZE_DIAGONAL_UP, {"nesw-resize", "bottom_left_corner"}),
+    TB_ENTRY(TB_CURSOR_RESIZE_ALL, {"move", "fleur"}),
 };
 
 /* wp_cursor_shape_device_v1's shapes. */
 static const uint32_t tb_wl_cursor_shapes[TB_CURSOR_COUNT] = {
-    [TB_CURSOR_ARROW] = 1,                 /* default */
-    [TB_CURSOR_TEXT] = 9,                  /* text */
-    [TB_CURSOR_HAND] = 4,                  /* pointer */
-    [TB_CURSOR_CROSSHAIR] = 8,             /* crosshair */
-    [TB_CURSOR_NOT_ALLOWED] = 15,          /* not_allowed */
-    [TB_CURSOR_RESIZE_HORIZONTAL] = 26,    /* ew_resize */
-    [TB_CURSOR_RESIZE_VERTICAL] = 27,      /* ns_resize */
-    [TB_CURSOR_RESIZE_DIAGONAL_DOWN] = 29, /* nwse_resize */
-    [TB_CURSOR_RESIZE_DIAGONAL_UP] = 28,   /* nesw_resize */
-    [TB_CURSOR_RESIZE_ALL] = 13,           /* move */
+    TB_ENTRY(TB_CURSOR_ARROW, 1),                 /* default */
+    TB_ENTRY(TB_CURSOR_TEXT, 9),                  /* text */
+    TB_ENTRY(TB_CURSOR_HAND, 4),                  /* pointer */
+    TB_ENTRY(TB_CURSOR_CROSSHAIR, 8),             /* crosshair */
+    TB_ENTRY(TB_CURSOR_NOT_ALLOWED, 15),          /* not_allowed */
+    TB_ENTRY(TB_CURSOR_RESIZE_HORIZONTAL, 26),    /* ew_resize */
+    TB_ENTRY(TB_CURSOR_RESIZE_VERTICAL, 27),      /* ns_resize */
+    TB_ENTRY(TB_CURSOR_RESIZE_DIAGONAL_DOWN, 29), /* nwse_resize */
+    TB_ENTRY(TB_CURSOR_RESIZE_DIAGONAL_UP, 28),   /* nesw_resize */
+    TB_ENTRY(TB_CURSOR_RESIZE_ALL, 13),           /* move */
 };
 
 /* Set the pointer's cursor to nothing. */
@@ -1471,7 +1473,7 @@ static void tb_wl_load_cursor_theme(tb_wl_system *native)
         COUNT = sizeof(names) / sizeof(names[0])
     };
     tb_library_function functions[COUNT] = {0};
-    tb_library_binding bindings[COUNT] = {0};
+    tb_library_binding bindings[COUNT] = TB_ZERO;
 
     TB_STATIC_ASSERT(sizeof(tb_wl_cursor_api) == COUNT * sizeof(tb_library_function),
                      "the libwayland-cursor table has a function for each name");
@@ -1483,7 +1485,7 @@ static void tb_wl_load_cursor_theme(tb_wl_system *native)
     }
     for (size_t index = 0; index < COUNT; index++)
     {
-        bindings[index] = (tb_library_binding){
+        bindings[index] = TB_LITERAL(tb_library_binding){
             .name = names[index], .function = &functions[index], .required = true};
     }
     if (tb_library_bind(native->cursor_library, bindings, COUNT, NULL) != TB_LIBRARY_OK)
@@ -1820,7 +1822,7 @@ static void tb_wl_drop_picture(tb_wl_system *native, tb_wl_picture *picture)
                                        TB_WL_MARSHAL_DESTROY);
         (void)munmap(picture->texels, picture->size);
     }
-    *picture = (tb_wl_picture){0};
+    *picture = TB_LITERAL(tb_wl_picture){0};
 }
 
 /* An image of the window's size that the compositor does not have; NULL while it has all. */
@@ -1992,7 +1994,7 @@ static void tb_wl_choose_size(tb_window *window)
     {
         /* Fullscreen before the compositor says how large: the display's
          * size. */
-        tb_display display = {0};
+        tb_display display = TB_ZERO;
         tb_window_place(window, false, &placement);
         tb_window_system_display(window->system, placement.display, &display);
         record->width = display.width;
@@ -2507,7 +2509,7 @@ static tb_window_result tb_wl_load(tb_wl_system *native, tb_window_error *error)
         INTERFACES = sizeof(interfaces) / sizeof(interfaces[0])
     };
     tb_library_function found[FUNCTIONS] = {0};
-    tb_library_binding bindings[FUNCTIONS] = {0};
+    tb_library_binding bindings[FUNCTIONS] = TB_ZERO;
     const tb_wl_interface *core[INTERFACES] = {NULL};
     tb_library_error library_error = TB_LIBRARY_ERROR_INIT;
 
@@ -2523,7 +2525,7 @@ static tb_window_result tb_wl_load(tb_wl_system *native, tb_window_error *error)
     }
     for (size_t index = 0; index < FUNCTIONS; index++)
     {
-        bindings[index] = (tb_library_binding){
+        bindings[index] = TB_LITERAL(tb_library_binding){
             .name = functions[index], .function = &found[index], .required = true};
     }
     if (tb_library_bind(native->library, bindings, FUNCTIONS, &library_error) != TB_LIBRARY_OK)
@@ -2613,7 +2615,7 @@ static void tb_wl_load_xkb(tb_wl_system *native)
         COUNT = sizeof(names) / sizeof(names[0])
     };
     tb_library_function functions[COUNT] = {0};
-    tb_library_binding bindings[COUNT] = {0};
+    tb_library_binding bindings[COUNT] = TB_ZERO;
 
     TB_STATIC_ASSERT(sizeof(tb_xkb_api) == COUNT * sizeof(tb_library_function),
                      "the xkbcommon table has a function for each name");
@@ -2626,7 +2628,7 @@ static void tb_wl_load_xkb(tb_wl_system *native)
     }
     for (size_t index = 0; index < COUNT; index++)
     {
-        bindings[index] = (tb_library_binding){
+        bindings[index] = TB_LITERAL(tb_library_binding){
             .name = names[index], .function = &functions[index], .required = true};
     }
     if (tb_library_bind(native->xkb_library, bindings, COUNT, NULL) != TB_LIBRARY_OK)
@@ -2673,7 +2675,7 @@ tb_window_result tb_wayland_open(tb_window_system *system, tb_window_error *erro
     tb_window_result result = TB_WINDOW_OK;
     const char *missing = NULL;
 
-    native->waker = (tb_linux_waker){-1, -1};
+    native->waker = TB_LITERAL(tb_linux_waker){-1, -1};
     native->outputs = TB_ARRAY_CREATE(NULL, tb_wl_output *);
     native->system = system;
     result = tb_wl_load(native, error);

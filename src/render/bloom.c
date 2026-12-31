@@ -33,7 +33,7 @@ uint32_t tb_bloom_levels(uint32_t width, uint32_t height, tb_bloom_size *sizes)
     {
         width /= 2u;
         height /= 2u;
-        sizes[count] = (tb_bloom_size){width, height};
+        sizes[count] = TB_LITERAL(tb_bloom_size){width, height};
         count++;
     }
     return count;
@@ -96,10 +96,10 @@ static void tb_bloom_add(tb_renderer *renderer, tb_bloom_step *step,
     tb_render_graph_pass pass = {.name = name, .execute = execute, .context = step};
 
     pass.accesses[0] =
-        (tb_render_graph_access){.texture = input, .state = TB_RHI_STATE_SHADER_READ};
+        TB_LITERAL(tb_render_graph_access){.texture = input, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;
-    pass.colors[0] =
-        (tb_render_graph_color){.texture = step->recording->levels[step->level], .load = load};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){
+        .texture = step->recording->levels[step->level], .load = load};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
@@ -119,7 +119,7 @@ void tb_renderer_bloom_record(tb_renderer *renderer, tb_bloom_recording *recordi
     {
         const tb_bloom_size size = recording->sizes[level];
         tb_bloom_step *const step = &recording->down[level];
-        *step = (tb_bloom_step){recording, level};
+        *step = TB_LITERAL(tb_bloom_step){recording, level};
         recording->levels[level] = tb_render_graph_create_texture(
             renderer->graph,
             TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_BLOOM_FORMAT, .width = size.width,
@@ -133,7 +133,7 @@ void tb_renderer_bloom_record(tb_renderer *renderer, tb_bloom_recording *recordi
     {
         const uint32_t level = count - 1u - above;
         tb_bloom_step *const step = &recording->up[level];
-        *step = (tb_bloom_step){recording, level};
+        *step = TB_LITERAL(tb_bloom_step){recording, level};
         tb_bloom_add(renderer, step, tb_bloom_up, "bloom up", recording->levels[level + 1u],
                      TB_RHI_LOAD_KEEP);
     }
@@ -148,7 +148,7 @@ tb_rhi_result tb_renderer_bloom_create(tb_renderer *renderer, tb_rhi_error *erro
     tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "bloom down"};
     tb_rhi_result result = TB_RHI_OK;
 
-    renderer->picture = (tb_picture)TB_PICTURE_INIT;
+    renderer->picture = TB_LITERAL(tb_picture) TB_PICTURE_INIT;
     if (!renderer->deferred)
     {
         return TB_RHI_OK;
@@ -162,13 +162,13 @@ tb_rhi_result tb_renderer_bloom_create(tb_renderer *renderer, tb_rhi_error *erro
     }
     desc.name = "bloom up";
     /* The alpha the shader gives is the share the wider level takes. */
-    desc.blend[0] = (tb_rhi_blend){.enabled = true,
-                                   .color_source = TB_RHI_BLEND_SOURCE_ALPHA,
-                                   .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
-                                   .color_op = TB_RHI_BLEND_ADD,
-                                   .alpha_source = TB_RHI_BLEND_ZERO,
-                                   .alpha_dest = TB_RHI_BLEND_ONE,
-                                   .alpha_op = TB_RHI_BLEND_ADD};
+    desc.blend[0] = TB_LITERAL(tb_rhi_blend){.enabled = true,
+                                             .color_source = TB_RHI_BLEND_SOURCE_ALPHA,
+                                             .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
+                                             .color_op = TB_RHI_BLEND_ADD,
+                                             .alpha_source = TB_RHI_BLEND_ZERO,
+                                             .alpha_dest = TB_RHI_BLEND_ONE,
+                                             .alpha_op = TB_RHI_BLEND_ADD};
     return tb_renderer_pipeline(renderer, "/Engine/Private/BloomUp.hlsl", NULL, &desc,
                                 &renderer->bloom_up_pipeline, error);
 }

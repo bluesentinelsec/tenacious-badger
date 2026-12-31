@@ -55,7 +55,7 @@ typedef struct pack_file
 
 static tb_path_view pack_view(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 static bool pack_fail(const char *what, const char *detail)
@@ -104,7 +104,7 @@ static bool pack_collect_directory(tb_array *files, const char *name, const char
 /* A file, or everything in a directory. */
 static bool pack_collect(tb_array *files, const char *name, const char *path)
 {
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const tb_fs_result found = tb_fs_query(pack_view(path), &info);
 
     if (found != TB_FS_OK)
@@ -161,7 +161,7 @@ static void pack_release(tb_array *files)
 {
     for (size_t index = 0; index < tb_array_length(files); index++)
     {
-        pack_file *const file = tb_array_at(files, index);
+        pack_file *const file = (pack_file *)tb_array_at(files, index);
         tb_str_free(NULL, file->name);
         tb_str_free(NULL, file->path);
     }
@@ -191,7 +191,7 @@ static bool pack_write_package(const tb_array *files, tb_stream *package)
 
     for (size_t index = 0; result == TB_PACKAGE_OK && index < tb_array_length(files); index++)
     {
-        const pack_file *const file = tb_array_at(files, index);
+        const pack_file *const file = (const pack_file *)tb_array_at(files, index);
         tb_fs_buffer bytes = {0};
         const tb_fs_result read =
             tb_fs_read_file(pack_view(file->path), NULL, PACK_MOST_BYTES, &bytes);
@@ -225,7 +225,7 @@ static bool pack_write_package(const tb_array *files, tb_stream *package)
 static char *pack_escape(const char *path)
 {
     const size_t length = tb_str_length(path);
-    char *const escaped = tb_calloc(length * 4 + 1, 1);
+    char *const escaped = (char *)tb_calloc(length * 4 + 1, 1);
     size_t used = 0;
 
     for (size_t index = 0; index < length; index++)
@@ -304,7 +304,7 @@ static bool pack_write_object(const unsigned char *bytes, size_t size)
     char *const name = tb_fmt_string(NULL, "%s_bytes", pack_symbol);
     const size_t name_size = tb_str_length(name) + 1;
     const size_t total = data + size + PACK_COFF_SYMBOL + 4 + name_size;
-    unsigned char *const object = tb_calloc(total, 1);
+    unsigned char *const object = (unsigned char *)tb_calloc(total, 1);
     unsigned char *const section = object + PACK_COFF_HEADER;
     unsigned char *const symbol = object + data + size;
     unsigned char *const strings = symbol + PACK_COFF_SYMBOL;
@@ -332,8 +332,10 @@ static bool pack_write_object(const unsigned char *bytes, size_t size)
 
 static bool pack_write(const tb_array *files)
 {
+    tb_fs_result result = TB_ZERO;
     tb_stream package = {0};
     size_t size = 0;
+    const unsigned char *bytes = NULL;
     bool good = false;
 
     tb_stream_open_buffer(NULL, &package);
@@ -341,13 +343,13 @@ static bool pack_write(const tb_array *files)
     {
         goto cleanup;
     }
-    const unsigned char *const bytes = tb_stream_buffer_bytes(&package, &size);
+    bytes = tb_stream_buffer_bytes(&package, &size);
     if (size > PACK_MOST_BYTES)
     {
         (void)pack_fail(pack_output, "over 2 GiB, more than a program can carry");
         goto cleanup;
     }
-    const tb_fs_result result = tb_fs_write_file(pack_view(pack_output), bytes, size);
+    result = tb_fs_write_file(pack_view(pack_output), bytes, size);
     if (result != TB_FS_OK)
     {
         (void)pack_fail(pack_output, tb_fs_result_name(result));
@@ -386,43 +388,43 @@ static int pack_main(const tb_cli_outcome *outcome, void *context)
 
 static const tb_cli_option pack_options[] = {
     {.name = "NAME=PATH",
-     .texts = pack_entries,
-     .capacity = PACK_MOST_ENTRIES,
-     .count = &pack_entry_count,
      .help = "A file, and its name in the package; or a directory, whose files are packed under "
              "NAME, or at the package's root where NAME is empty: =assets. With none, the package "
-             "is empty."},
+             "is empty.",
+     .texts = pack_entries,
+     .capacity = PACK_MOST_ENTRIES,
+     .count = &pack_entry_count},
     {.long_name = "output",
      .name = "FILE",
-     .text = &pack_output,
+     .help = "The package to write.",
      .required = true,
-     .help = "The package to write."},
+     .text = &pack_output},
     {.long_name = "source",
      .name = "FILE",
-     .text = &pack_source,
-     .help = "Write a C source that defines SYMBOL, a tb_vfs_archive of the package."},
+     .help = "Write a C source that defines SYMBOL, a tb_vfs_archive of the package.",
+     .text = &pack_source},
     {.long_name = "object",
      .name = "FILE",
-     .text = &pack_object,
      .help = "Write a COFF object file that holds the package's bytes, for a compiler that "
-             "cannot take them from the package itself: Microsoft's."},
+             "cannot take them from the package itself: Microsoft's.",
+     .text = &pack_object},
     {.long_name = "machine",
+     .help = "What the object file is for.",
      .choice = &pack_machine,
      .choices = pack_machines,
-     .choice_count = TB_CLI_COUNT_OF(pack_machines),
-     .help = "What the object file is for."},
+     .choice_count = TB_CLI_COUNT_OF(pack_machines)},
     {.long_name = "symbol",
      .name = "SYMBOL",
-     .text = &pack_symbol,
-     .help = "The archive's name in C."},
+     .help = "The archive's name in C.",
+     .text = &pack_symbol},
 };
 
 static const tb_cli_command pack_program = {
     .name = "badger-pack",
-    .version = TB_VERSION_STRING,
     .description = "Pack files into one package, and write what a program is built with to carry "
                    "it, so that the program is one file.\n\n",
     .epilog = "In CMake, badger_target_files() runs it. See docs/consuming.md.\n\n",
+    .version = TB_VERSION_STRING,
     .options = pack_options,
     .option_count = TB_CLI_COUNT_OF(pack_options),
     .run = pack_main,

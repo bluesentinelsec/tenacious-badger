@@ -51,7 +51,7 @@ typedef struct slot_entry
     const char *name; /* `tb_t0` */
 } slot_entry;
 
-typedef struct writer
+typedef struct hlsl_writer
 {
     const tb_shader_hlsl_request *request;
     const tb_shader_form *form;
@@ -78,18 +78,18 @@ typedef struct writer
     const tb_shader_form_function *function;
     uint32_t function_index;
     local_alias *aliases;
-} writer;
+} hlsl_writer;
 
 /* -------------------------------------------------------------------------
  * Text and diagnostics.
  * ------------------------------------------------------------------------- */
 
-static void put(writer *out, const char *text)
+static void put(hlsl_writer *out, const char *text)
 {
     tb_array_append(out->text, text, tb_str_length(text));
 }
 
-static void putf(writer *out, const char *format, ...)
+static void putf(hlsl_writer *out, const char *format, ...)
 {
     va_list arguments;
     va_start(arguments, format);
@@ -98,7 +98,7 @@ static void putf(writer *out, const char *format, ...)
     put(out, text);
 }
 
-static const char *format(writer *out, const char *format_text, ...)
+static const char *format(hlsl_writer *out, const char *format_text, ...)
 {
     va_list arguments;
     va_start(arguments, format_text);
@@ -108,7 +108,7 @@ static const char *format(writer *out, const char *format_text, ...)
 }
 
 /* Start a line, which records where the writer is in the sources. */
-static void start_line(writer *out)
+static void start_line(hlsl_writer *out)
 {
     (void)tb_array_push(out->lines, &out->location);
     for (size_t level = 0; level < out->indent; level++)
@@ -117,12 +117,12 @@ static void start_line(writer *out)
     }
 }
 
-static void end_line(writer *out)
+static void end_line(hlsl_writer *out)
 {
     put(out, "\n");
 }
 
-static void error_at(writer *out, tb_shader_location location, const char *message)
+static void error_at(hlsl_writer *out, tb_shader_location location, const char *message)
 {
     /* What is said once is not said again: an expression of a type Shader
      * Model 5 lacks is usually among many of that type, and the first is
@@ -151,7 +151,7 @@ static void error_at(writer *out, tb_shader_location location, const char *messa
 }
 
 /* An error of something Shader Model 5 does not have. */
-static void lacks(writer *out, tb_shader_location location, const char *what)
+static void lacks(hlsl_writer *out, tb_shader_location location, const char *what)
 {
     error_at(out, location,
              format(out, "%s: Shader Model 5, which D3D11 runs, has no such thing", what));
@@ -162,7 +162,7 @@ static void lacks(writer *out, tb_shader_location location, const char *what)
  * ------------------------------------------------------------------------- */
 
 /* `name` with every byte that is not a letter, a digit or `_` made `_`. */
-static const char *identifier(writer *out, const char *name)
+static const char *identifier(hlsl_writer *out, const char *name)
 {
     const size_t length = tb_str_length(name);
     char *const copy = (char *)tb_arena_alloc(out->arena, length + 1, 1);
@@ -177,17 +177,17 @@ static const char *identifier(writer *out, const char *name)
     return copy;
 }
 
-static const tb_shader_form_type *type_at(const writer *out, uint32_t type)
+static const tb_shader_form_type *type_at(const hlsl_writer *out, uint32_t type)
 {
     return tb_shader_form_type_at(out->form, type);
 }
 
-static const char *struct_name(writer *out, uint32_t type)
+static const char *struct_name(hlsl_writer *out, uint32_t type)
 {
     return format(out, "s%u_%s", (unsigned)type, identifier(out, type_at(out, type)->name));
 }
 
-static const char *function_name(writer *out, uint32_t function)
+static const char *function_name(hlsl_writer *out, uint32_t function)
 {
     const tb_shader_form_function *const found = tb_shader_form_function_at(out->form, function);
     if (function == out->entry_function)
@@ -225,10 +225,10 @@ static const char *missing_scalar(tb_shader_scalar scalar)
     return NULL;
 }
 
-static const char *type_text(writer *out, uint32_t type);
+static const char *type_text(hlsl_writer *out, uint32_t type);
 
 /* A resource's type as HLSL writes it, its element named as this text names it. */
-static const char *resource_text(writer *out, const tb_shader_form_type *type)
+static const char *resource_text(hlsl_writer *out, const tb_shader_form_type *type)
 {
     const tb_shader_object_info *const info = tb_shader_object_info_of(type->object);
     const char *const name = info != NULL ? info->name : type->name;
@@ -255,7 +255,7 @@ static const char *resource_text(writer *out, const tb_shader_form_type *type)
 }
 
 /* A type as a declaration names it before the name: an array's element. */
-static const char *type_text(writer *out, uint32_t type)
+static const char *type_text(hlsl_writer *out, uint32_t type)
 {
     const tb_shader_form_type *const found = type_at(out, type);
     switch (found->kind)
@@ -277,7 +277,7 @@ static const char *type_text(writer *out, uint32_t type)
 }
 
 /* What follows a declaration's name: an array's sizes, `[4][2]`. */
-static const char *array_suffix(writer *out, uint32_t type)
+static const char *array_suffix(hlsl_writer *out, uint32_t type)
 {
     const char *suffix = "";
     for (const tb_shader_form_type *found = type_at(out, type); found->kind == TB_SHADER_FORM_ARRAY;
@@ -289,12 +289,12 @@ static const char *array_suffix(writer *out, uint32_t type)
     return suffix;
 }
 
-static const char *declaration(writer *out, uint32_t type, const char *name)
+static const char *declaration(hlsl_writer *out, uint32_t type, const char *name)
 {
     return format(out, "%s %s%s", type_text(out, type), name, array_suffix(out, type));
 }
 
-static bool is_resource(const writer *out, uint32_t type)
+static bool is_resource(const hlsl_writer *out, uint32_t type)
 {
     const tb_shader_form_type *found = type_at(out, type);
     while (found->kind == TB_SHADER_FORM_ARRAY)
@@ -305,7 +305,7 @@ static bool is_resource(const writer *out, uint32_t type)
 }
 
 /* Whether a value of a type can start as `(T)0`: numbers, and structs of them. */
-static bool zeroable(const writer *out, uint32_t type)
+static bool zeroable(const hlsl_writer *out, uint32_t type)
 {
     const tb_shader_form_type *const found = type_at(out, type);
     switch (found->kind)
@@ -336,7 +336,7 @@ static bool zeroable(const writer *out, uint32_t type)
 }
 
 /* `nointerpolation `, `row_major `: the modifiers of a member or a parameter. */
-static void put_modifiers(writer *out, uint64_t modifiers)
+static void put_modifiers(hlsl_writer *out, uint64_t modifiers)
 {
     for (unsigned bit = 0; bit < 64; bit++)
     {
@@ -351,7 +351,7 @@ static void put_modifiers(writer *out, uint64_t modifiers)
 /* A member's modifiers, without a layout where it is no matrix: the form
  * keeps `#pragma pack_matrix` on every member, which D3DCompiler refuses on
  * any other type. */
-static uint64_t member_modifiers(const writer *out, const tb_shader_form_member *member)
+static uint64_t member_modifiers(const hlsl_writer *out, const tb_shader_form_member *member)
 {
     const tb_shader_form_type *type = type_at(out, member->type);
     while (type->kind == TB_SHADER_FORM_ARRAY)
@@ -365,7 +365,7 @@ static uint64_t member_modifiers(const writer *out, const tb_shader_form_member 
     return member->modifiers & ~(uint64_t)TB_SHADER_FORM_LAYOUT_MODIFIERS;
 }
 
-static void put_semantic(writer *out, const char *semantic)
+static void put_semantic(hlsl_writer *out, const char *semantic)
 {
     if (semantic != NULL)
     {
@@ -377,7 +377,7 @@ static void put_semantic(writer *out, const char *semantic)
  * Literals.
  * ------------------------------------------------------------------------- */
 
-static const char *float_text(writer *out, double value, tb_shader_scalar scalar)
+static const char *float_text(hlsl_writer *out, double value, tb_shader_scalar scalar)
 {
     if (isnan(value) || isinf(value))
     {
@@ -401,7 +401,7 @@ static const char *float_text(writer *out, double value, tb_shader_scalar scalar
     return format(out, (bits >> 63) != 0 ? "(%s%s)" : "%s%s", digits, suffix);
 }
 
-static const char *literal_text(writer *out, const tb_shader_form_expression *literal)
+static const char *literal_text(hlsl_writer *out, const tb_shader_form_expression *literal)
 {
     const tb_shader_form_type *const type = type_at(out, literal->type);
     const uint64_t bits = literal->value.bits;
@@ -486,7 +486,7 @@ static size_t class_index(char register_class)
 /* The slot of a HEAP expression: one already given to the same resource,
  * read from the same place, or a new one. NONE after reporting why there
  * is none. */
-static uint32_t slot_for(writer *out, const tb_shader_form_function *function,
+static uint32_t slot_for(hlsl_writer *out, const tb_shader_form_function *function,
                          const tb_shader_form_expression *heap)
 {
     const tb_shader_form_type *const type = type_at(out, heap->type);
@@ -543,7 +543,7 @@ static uint32_t slot_for(writer *out, const tb_shader_form_function *function,
 }
 
 /* The first register of each class that no binding of the shader takes. */
-static void first_free_registers(writer *out)
+static void first_free_registers(hlsl_writer *out)
 {
     const tb_shader_reflection *const reflection = out->request->reflection;
     for (size_t index = 0; index < reflection->binding_count; index++)
@@ -577,7 +577,7 @@ static void first_free_registers(writer *out)
 }
 
 /* Give a slot to every HEAP expression of every function. */
-static void assign_slots(writer *out)
+static void assign_slots(hlsl_writer *out)
 {
     const size_t function_count = tb_shader_form_function_count(out->form);
     first_free_registers(out);
@@ -607,15 +607,15 @@ static void assign_slots(writer *out)
  * Expressions.
  * ------------------------------------------------------------------------- */
 
-static const char *operand(writer *out, uint32_t index);
+static const char *operand(hlsl_writer *out, uint32_t index);
 
-static const tb_shader_form_global *global_at(const writer *out, uint32_t index)
+static const tb_shader_form_global *global_at(const hlsl_writer *out, uint32_t index)
 {
     return TB_ARRAY_AT(out->form->globals, tb_shader_form_global, index);
 }
 
 /* The name a cbuffer's variable is declared by: `u2_Color`. */
-static const char *uniform_name(writer *out, uint32_t global, uint32_t member)
+static const char *uniform_name(hlsl_writer *out, uint32_t global, uint32_t member)
 {
     const tb_shader_form_type *const type = type_at(out, global_at(out, global)->type);
     const tb_shader_form_member *const found =
@@ -623,13 +623,13 @@ static const char *uniform_name(writer *out, uint32_t global, uint32_t member)
     return format(out, "u%u_%s", (unsigned)global, identifier(out, found->name));
 }
 
-static const char *global_name(writer *out, uint32_t global)
+static const char *global_name(hlsl_writer *out, uint32_t global)
 {
     return format(out, "g%u_%s", (unsigned)global, identifier(out, global_at(out, global)->name));
 }
 
 /* Whether an expression is written where it is used, not as a constant of its own. */
-static bool written_in_place(const writer *out, const tb_shader_form_expression *expression)
+static bool written_in_place(const hlsl_writer *out, const tb_shader_form_expression *expression)
 {
     return expression->space != TB_SHADER_FORM_VALUE || is_resource(out, expression->type) ||
            expression->kind == TB_SHADER_FORM_HEAP;
@@ -643,7 +643,7 @@ static const char *component_name(uint32_t index)
 }
 
 /* The member, component, row or element `index` of what `base` names. */
-static const char *index_text(writer *out, const tb_shader_form_expression *access)
+static const char *index_text(hlsl_writer *out, const tb_shader_form_expression *access)
 {
     const tb_shader_form_expression *const base = expression_at(out->function, access->operands[0]);
     const tb_shader_form_type *const type = type_at(out, base->type);
@@ -673,7 +673,7 @@ static const char *index_text(writer *out, const tb_shader_form_expression *acce
 }
 
 /* A whole constant buffer, as an initializer of its struct: `{u0_a, u0_b}`. */
-static const char *uniform_struct(writer *out, uint32_t global)
+static const char *uniform_struct(hlsl_writer *out, uint32_t global)
 {
     const tb_shader_form_type *const type = type_at(out, global_at(out, global)->type);
     const char *text = "{";
@@ -684,7 +684,7 @@ static const char *uniform_struct(writer *out, uint32_t global)
     return format(out, "%s}", text);
 }
 
-static const char *texel_text(writer *out, const tb_shader_form_expression *texel)
+static const char *texel_text(hlsl_writer *out, const tb_shader_form_expression *texel)
 {
     const char *const handle = operand(out, texel->operands[0]);
     const char *const location = operand(out, texel->operands[1]);
@@ -700,7 +700,7 @@ static const char *texel_text(writer *out, const tb_shader_form_expression *texe
 }
 
 /* What an expression written in place is: a place or a resource. */
-static const char *in_place_text(writer *out, uint32_t index)
+static const char *in_place_text(hlsl_writer *out, uint32_t index)
 {
     const tb_shader_form_expression *const expression = expression_at(out->function, index);
     switch (expression->kind)
@@ -745,7 +745,7 @@ static const char *in_place_text(writer *out, uint32_t index)
 }
 
 /* An operand: what names something, as it is; a value evaluated before, by its constant. */
-static const char *operand(writer *out, uint32_t index)
+static const char *operand(hlsl_writer *out, uint32_t index)
 {
     const tb_shader_form_expression *const expression = expression_at(out->function, index);
     switch (expression->kind)
@@ -787,7 +787,7 @@ static const char *operand(writer *out, uint32_t index)
     return format(out, "e%u", (unsigned)index);
 }
 
-static const char *operand_list(writer *out, uint32_t first, uint32_t count, uint32_t skip)
+static const char *operand_list(hlsl_writer *out, uint32_t first, uint32_t count, uint32_t skip)
 {
     const char *text = "";
     for (uint32_t at = skip; at < count; at++)
@@ -838,7 +838,7 @@ static const char *reinterpret_from_words(tb_shader_scalar scalar)
 
 /* Words of a byte-address buffer a value of `type` is: 1 to 4 for a 32-bit
  * scalar or vector; 0 for any other. */
-static uint32_t words_of(const writer *out, uint32_t type)
+static uint32_t words_of(const hlsl_writer *out, uint32_t type)
 {
     const tb_shader_form_type *const found = type_at(out, type);
     const bool word =
@@ -862,8 +862,8 @@ static const char *words_suffix(uint32_t words)
 }
 
 /* A method's call, `object.Method(arguments)`, as Shader Model 5 writes it. */
-static const char *method_text(writer *out, uint32_t method, uint32_t result_type, uint32_t first,
-                               uint32_t count, tb_shader_location location)
+static const char *method_text(hlsl_writer *out, uint32_t method, uint32_t result_type,
+                               uint32_t first, uint32_t count, tb_shader_location location)
 {
     const tb_shader_method_info *const info = tb_shader_method_info_of((tb_shader_method)method);
     const char *const object = operand(out, tb_shader_form_operand_at(out->function, first));
@@ -931,8 +931,8 @@ static bool missing_intrinsic(const char *name)
     return false;
 }
 
-static const char *intrinsic_text(writer *out, uint32_t intrinsic, uint32_t first, uint32_t count,
-                                  tb_shader_location location)
+static const char *intrinsic_text(hlsl_writer *out, uint32_t intrinsic, uint32_t first,
+                                  uint32_t count, tb_shader_location location)
 {
     const tb_shader_intrinsic_info *const info =
         tb_shader_intrinsic_info_of((tb_shader_intrinsic)intrinsic);
@@ -963,7 +963,7 @@ static const char *intrinsic_text(writer *out, uint32_t intrinsic, uint32_t firs
 }
 
 /* What an emitted expression computes. */
-static const char *computation(writer *out, uint32_t index)
+static const char *computation(hlsl_writer *out, uint32_t index)
 {
     const tb_shader_form_expression *const expression = expression_at(out->function, index);
     switch (expression->kind)
@@ -1035,7 +1035,7 @@ static const char *computation(writer *out, uint32_t index)
 }
 
 /* A type an expression gives that Shader Model 5 lacks is an error there. */
-static void check_type(writer *out, const tb_shader_form_expression *expression)
+static void check_type(hlsl_writer *out, const tb_shader_form_expression *expression)
 {
     const tb_shader_form_type *const type = type_at(out, expression->type);
     if (type->kind == TB_SHADER_FORM_SCALAR || type->kind == TB_SHADER_FORM_VECTOR ||
@@ -1053,14 +1053,14 @@ static void check_type(writer *out, const tb_shader_form_expression *expression)
  * Statements.
  * ------------------------------------------------------------------------- */
 
-static const tb_shader_form_statement *statement_at(const writer *out, uint32_t index)
+static const tb_shader_form_statement *statement_at(const hlsl_writer *out, uint32_t index)
 {
     return tb_shader_form_statement_at(out->function, index);
 }
 
-static void write_block(writer *out, uint32_t block);
+static void write_block(hlsl_writer *out, uint32_t block);
 
-static void write_emit(writer *out, const tb_shader_form_statement *emit)
+static void write_emit(hlsl_writer *out, const tb_shader_form_statement *emit)
 {
     for (uint32_t index = emit->operands[0]; index < emit->operands[1]; index++)
     {
@@ -1083,7 +1083,7 @@ static void write_emit(writer *out, const tb_shader_form_statement *emit)
     }
 }
 
-static void write_call(writer *out, const tb_shader_form_statement *call)
+static void write_call(hlsl_writer *out, const tb_shader_form_statement *call)
 {
     const char *callee = NULL;
     if (call->function != TB_SHADER_FORM_NONE)
@@ -1115,7 +1115,7 @@ static void write_call(writer *out, const tb_shader_form_statement *call)
 }
 
 /* Whether a block's last statement leaves it: a break, a continue or a return. */
-static bool ends_in_jump(const writer *out, uint32_t block)
+static bool ends_in_jump(const hlsl_writer *out, uint32_t block)
 {
     uint32_t last = TB_SHADER_FORM_NONE;
     for (uint32_t index = statement_at(out, block)->first; index != TB_SHADER_FORM_NONE;
@@ -1132,7 +1132,7 @@ static bool ends_in_jump(const writer *out, uint32_t block)
            kind == TB_SHADER_FORM_RETURN;
 }
 
-static void write_line(writer *out, const char *text)
+static void write_line(hlsl_writer *out, const char *text)
 {
     start_line(out);
     put(out, text);
@@ -1141,7 +1141,7 @@ static void write_line(writer *out, const char *text)
 
 /* A case's body, and those of the cases it falls through to, since Shader
  * Model 5 falls through from no case that does anything. */
-static void write_case_bodies(writer *out, uint32_t label)
+static void write_case_bodies(hlsl_writer *out, uint32_t label)
 {
     for (uint32_t index = label; index != TB_SHADER_FORM_NONE;
          index = statement_at(out, index)->next)
@@ -1159,12 +1159,12 @@ static void write_case_bodies(writer *out, uint32_t label)
     }
 }
 
-static bool is_empty_block(const writer *out, uint32_t block)
+static bool is_empty_block(const hlsl_writer *out, uint32_t block)
 {
     return statement_at(out, block)->first == TB_SHADER_FORM_NONE;
 }
 
-static void write_switch(writer *out, const tb_shader_form_statement *statement)
+static void write_switch(hlsl_writer *out, const tb_shader_form_statement *statement)
 {
     const tb_shader_form_type *const selector =
         type_at(out, expression_at(out->function, statement->operands[0])->type);
@@ -1217,7 +1217,7 @@ static void write_switch(writer *out, const tb_shader_form_statement *statement)
 
 /* A loop: the continuing block runs before each pass but the first, so that
  * a `continue` of the body, which goes to the top, runs it. */
-static void write_loop(writer *out, const tb_shader_form_statement *statement, uint32_t index)
+static void write_loop(hlsl_writer *out, const tb_shader_form_statement *statement, uint32_t index)
 {
     const bool continues = !is_empty_block(out, statement->continuing) ||
                            statement->operands[0] != TB_SHADER_FORM_NONE;
@@ -1256,7 +1256,7 @@ static void write_loop(writer *out, const tb_shader_form_statement *statement, u
     write_line(out, "}");
 }
 
-static void write_statement(writer *out, uint32_t index)
+static void write_statement(hlsl_writer *out, uint32_t index)
 {
     const tb_shader_form_statement *const statement = statement_at(out, index);
     out->location = statement->location;
@@ -1338,7 +1338,7 @@ static void write_statement(writer *out, uint32_t index)
 }
 
 /* The statements of a block, without its braces. */
-static void write_block(writer *out, uint32_t block)
+static void write_block(hlsl_writer *out, uint32_t block)
 {
     for (uint32_t index = statement_at(out, block)->first; index != TB_SHADER_FORM_NONE;
          index = statement_at(out, index)->next)
@@ -1367,7 +1367,7 @@ static const char *direction_text(tb_shader_form_direction direction)
 
 /* A function's attributes, with `[patchconstantfunc]` naming the function
  * as this text names it. */
-static void write_attributes(writer *out, uint32_t function_index)
+static void write_attributes(hlsl_writer *out, uint32_t function_index)
 {
     const tb_shader_form_function *const function =
         tb_shader_form_function_at(out->form, function_index);
@@ -1413,7 +1413,7 @@ static void write_attributes(writer *out, uint32_t function_index)
 }
 
 /* `float4 f2_shade(float2 p0 : TEXCOORD) : SV_Target` */
-static void write_signature(writer *out, uint32_t function_index)
+static void write_signature(hlsl_writer *out, uint32_t function_index)
 {
     const tb_shader_form_function *const function =
         tb_shader_form_function_at(out->form, function_index);
@@ -1437,7 +1437,7 @@ static void write_signature(writer *out, uint32_t function_index)
 /* Which resource-typed locals stand for what they are stored once: Shader
  * Model 5 resolves every resource when it compiles, which a local stored
  * more than once may defeat. */
-static void find_aliases(writer *out)
+static void find_aliases(hlsl_writer *out)
 {
     const tb_shader_form_function *const function = out->function;
     const size_t local_count = tb_array_length(function->locals);
@@ -1479,7 +1479,7 @@ static void find_aliases(writer *out)
     }
 }
 
-static void write_function(writer *out, uint32_t function_index)
+static void write_function(hlsl_writer *out, uint32_t function_index)
 {
     const tb_shader_form_function *const function =
         tb_shader_form_function_at(out->form, function_index);
@@ -1525,7 +1525,7 @@ static void write_function(writer *out, uint32_t function_index)
  * Structs and globals.
  * ------------------------------------------------------------------------- */
 
-static void write_member(writer *out, const tb_shader_form_member *member, const char *name)
+static void write_member(hlsl_writer *out, const tb_shader_form_member *member, const char *name)
 {
     start_line(out);
     put_modifiers(out, member_modifiers(out, member));
@@ -1535,7 +1535,7 @@ static void write_member(writer *out, const tb_shader_form_member *member, const
     end_line(out);
 }
 
-static void write_structs(writer *out)
+static void write_structs(hlsl_writer *out)
 {
     const size_t count = tb_array_length(out->form->types);
     for (size_t index = 0; index < count; index++)
@@ -1563,7 +1563,7 @@ static void write_structs(writer *out)
 
 /* A constant or texture buffer: a `cbuffer` or a `tbuffer` whose variables
  * are named after it, as Shader Model 5 has no ConstantBuffer<T>. */
-static void write_buffer(writer *out, uint32_t global_index, const tb_shader_binding *binding)
+static void write_buffer(hlsl_writer *out, uint32_t global_index, const tb_shader_binding *binding)
 {
     const tb_shader_form_global *const global = global_at(out, global_index);
     const tb_shader_form_type *const type = type_at(out, global->type);
@@ -1593,7 +1593,7 @@ static void write_buffer(writer *out, uint32_t global_index, const tb_shader_bin
     write_line(out, "};");
 }
 
-static bool is_heap(const writer *out, uint32_t type)
+static bool is_heap(const hlsl_writer *out, uint32_t type)
 {
     const tb_shader_form_type *const found = type_at(out, type);
     return found->kind == TB_SHADER_FORM_RESOURCE &&
@@ -1601,7 +1601,7 @@ static bool is_heap(const writer *out, uint32_t type)
             found->object == TB_SHADER_OBJECT_SAMPLER_HEAP);
 }
 
-static void write_globals(writer *out)
+static void write_globals(hlsl_writer *out)
 {
     const size_t count = tb_array_length(out->form->globals);
     for (size_t index = 0; index < count; index++)
@@ -1667,7 +1667,7 @@ static void write_globals(writer *out)
 }
 
 /* What the whole shader needs that Shader Model 5 lacks. */
-static void check_features(writer *out)
+static void check_features(hlsl_writer *out)
 {
     /* Wave operations and 64-bit integers are found where they are used. */
     static const tb_shader_feature missing[] = {
@@ -1698,7 +1698,7 @@ static void check_features(writer *out)
 }
 
 /* What the shader reads of each constant buffer the RHI binds. */
-static void constant_sizes(writer *out, tb_shader_hlsl *hlsl)
+static void constant_sizes(hlsl_writer *out, tb_shader_hlsl *hlsl)
 {
     const tb_shader_reflection *const reflection = out->request->reflection;
     for (size_t index = 0; index < reflection->buffer_count; index++)
@@ -1718,7 +1718,7 @@ bool tb_shader_write_hlsl(const tb_shader_hlsl_request *request, tb_arena *arena
 {
     const tb_shader_hlsl empty = {0};
     *hlsl = empty;
-    writer out = {0};
+    hlsl_writer out = {0};
     out.request = request;
     out.form = request->form;
     out.arena = arena;
