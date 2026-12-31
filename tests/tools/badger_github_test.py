@@ -75,6 +75,11 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-github-') as temporary:
     expect(status == 0 and 'make a private repository of it on GitHub' in out
            and not any('create' in line for line in asked), 'a dry run', out + err)
 
+    # Any name gives a repository that GitHub takes, with no more of its description than it does.
+    status, out, err, asked = new('2048 \u65e5\u672c $(x) */', '--github', '--description', '\u00e9' * 400)
+    expect(status == 0 and asked[-1][2] == 'someone/app-2048-x' and asked[-1][-1] == '\u00e9' * 350,
+           'a name and a description of any kind', out + err)
+
     # A workflow, which gh needs a permission to push unless it pushes by SSH.
     status, out, err, asked = new('Checked Road', '--github', '--ci', 'github')
     expect(status == 0 and (root / 'Checked-Road/.github/workflows/ci.yml').is_file(),

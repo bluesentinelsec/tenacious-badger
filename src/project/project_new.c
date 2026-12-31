@@ -14,6 +14,7 @@
 #include "badger/project.h"
 #include "badger/semver.h"
 #include "badger/str.h"
+#include "badger/utf8.h"
 
 /* Bytes enough for a path the plan makes. */
 #define TB_PROJECT_PATH_CAPACITY 4096
@@ -289,9 +290,8 @@ static const char *tb_project_default(tb_project_plan *plan, tb_project_field fi
     case TB_PROJECT_FIELD_LICENSE:
         return tb_project_keep(plan, field, TB_PROJECT_DEFAULT_LICENSE);
     case TB_PROJECT_FIELD_BINARY:
-        /* Written whatever its rules say; tb_project_plan_check() says it. */
-        (void)tb_name_binary_from(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), value,
-                                  sizeof(value));
+        (void)tb_name_binary_for(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME),
+                                 tb_project_plan_kind(plan)->type, value, sizeof(value));
         return tb_project_keep(plan, field, value);
     case TB_PROJECT_FIELD_COPYRIGHT:
         (void)tb_fmt_buffer(value, sizeof(value), "Copyright %d %s", plan->year,
@@ -606,6 +606,8 @@ static bool tb_project_one_line(const char *text)
 static bool tb_project_check_text(const char *what, const char *value, char *message,
                                   size_t capacity)
 {
+    size_t wrong = 0;
+
     if (value[0] == '\0')
     {
         (void)tb_fmt_buffer(message, capacity, "A %s can't be empty.", what);
@@ -616,57 +618,12 @@ static bool tb_project_check_text(const char *what, const char *value, char *mes
         (void)tb_fmt_buffer(message, capacity, "A %s must be one line.", what);
         return false;
     }
+    if (!tb_utf8_validate(value, tb_str_length(value), &wrong))
+    {
+        (void)tb_fmt_buffer(message, capacity, "A %s must be UTF-8.", what);
+        return false;
+    }
     return true;
-}
-
-/* What a binary derived from `name` breaks, said of the name. */
-static bool tb_project_check_name(const char *name, bool binary_given, char *message,
-                                  size_t capacity)
-{
-    char binary[TB_NAME_CAPACITY] = {0};
-    char suggestion[TB_NAME_CAPACITY] = {0};
-
-    if (!tb_project_check_text("name", name, message, capacity))
-    {
-        return false;
-    }
-    if (binary_given)
-    {
-        return true;
-    }
-    const tb_name_result result = tb_name_binary_from(name, binary, sizeof(binary));
-    const bool suggested = tb_name_suggest(name, suggestion, sizeof(suggestion));
-    switch (result)
-    {
-    case TB_NAME_OK:
-        return true;
-    case TB_NAME_NOT_LETTER_FIRST:
-        (void)tb_fmt_buffer(message, capacity, "A name must start with a letter.%s%s%s",
-                            suggested ? " Try \"" : "", suggested ? suggestion : "",
-                            suggested ? "\"." : "");
-        return false;
-    case TB_NAME_RESERVED_BY_WINDOWS:
-    case TB_NAME_RESERVED_BY_BADGER:
-        (void)tb_fmt_buffer(
-            message, capacity, "\"%s\" is reserved by %s and can't be a program's name.%s%s%s",
-            name, result == TB_NAME_RESERVED_BY_WINDOWS ? "Windows" : "badger",
-            suggested ? " Try \"" : "", suggested ? suggestion : "", suggested ? "\"." : "");
-        return false;
-    case TB_NAME_EMPTY:
-    case TB_NAME_INVALID_CHARACTER:
-    case TB_NAME_HYPHEN_AT_END:
-    case TB_NAME_DOUBLE_HYPHEN:
-    case TB_NAME_TOO_LONG:
-    case TB_NAME_NOT_REVERSE_DNS:
-    case TB_NAME_NOT_FETCHABLE:
-    case TB_NAME_BAD_ELEMENT:
-    case TB_NAME_NOT_LOWERCASE:
-    case TB_NAME_NO_ROOM:
-        break;
-    }
-    (void)tb_fmt_buffer(message, capacity,
-                        "A name needs a letter that can be part of a program's name.");
-    return false;
 }
 
 /* A version near one refused: "1.0" gives "1.0.0"; "v1.2.3" gives "1.2.3". */
@@ -954,8 +911,7 @@ static bool tb_project_check_value(tb_project_plan *plan, tb_project_field field
     switch (field)
     {
     case TB_PROJECT_FIELD_NAME:
-        return tb_project_check_name(value, plan->given[TB_PROJECT_FIELD_BINARY] != NULL, message,
-                                     capacity);
+        return tb_project_check_text("name", value, message, capacity);
     case TB_PROJECT_FIELD_TYPE:
         return tb_project_check_type(plan, value, message, capacity);
     case TB_PROJECT_FIELD_LANGUAGE:

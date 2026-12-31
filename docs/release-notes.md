@@ -1947,3 +1947,11 @@ is. It was ignored, and the application opened with whatever the settings said.
 `tb_fs_replace_file()` and `tb_fs_replace_file_cached()` try again for a tenth of a second when
 Windows refuses to put the new file in place, as it does while another program reads the old one. A
 settings file or a saved game could fail to be written because something was reading it.
+
+A project may be named anything. `badger new --name 2048` makes `App-2048`, and one written in
+another script is told by a hash of its name, where both were refused before. `tb_name_binary_for()`
+is the rule, and takes the place of `tb_name_suggest()`, which is gone.
+
+The engine installs nothing of its own where it is built inside another project (`TB_INSTALL_SDK`,
+off there), so a package that `badger package` makes holds the project alone. A project that
+installs the engine's headers and libraries too sets it to `ON` before it adds the engine.

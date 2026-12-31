@@ -903,7 +903,7 @@ static void tb_data_migrate_project_1(tb_data_check *check, tb_data_node *root, 
         tb_data_set_copy(tb_data_put(root, "binary"), executable);
     }
     else if (name != NULL && tb_data_node_shape(name) == TB_DATA_STRING &&
-             tb_name_binary_from(tb_data_string(name, NULL), binary, sizeof(binary)) == TB_NAME_OK)
+             tb_name_binary_for(tb_data_string(name, NULL), "app", binary, sizeof(binary)))
     {
         tb_data_set_string(tb_data_put(root, "binary"), binary, tb_str_length(binary));
     }

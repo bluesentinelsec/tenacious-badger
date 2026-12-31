@@ -43,8 +43,12 @@ static const char *const tb_name_windows_reserved[] = {
 /* The names badger keeps for itself, as Go keeps test and example. */
 static const char *const tb_name_badger_reserved[] = {"badger", "test", "example"};
 
-/* What a display name gets after it to make a reserved one usable. */
-#define TB_NAME_RESERVED_SUFFIX " Tool"
+/* The longest type put before a name that cannot stand alone. */
+#define TB_NAME_TYPE_LIMIT 32
+
+/* FNV-1a's, of 32 bits. */
+#define TB_NAME_HASH_START 2166136261u
+#define TB_NAME_HASH_PRIME 16777619u
 
 /* -------------------------------------------------------------------------
  * Characters.
@@ -264,103 +268,55 @@ tb_name_result tb_name_binary_from(const char *display, char *buffer, size_t cap
     return tb_name_check_reserved(name);
 }
 
-/* -------------------------------------------------------------------------
- * Suggestions and display names.
- * ------------------------------------------------------------------------- */
-
-/* The display name with its words that begin with no letter moved to the
- * end: "3D Viewer" becomes "Viewer 3D". */
-static bool tb_name_move_leading_words(const char *display, char *buffer, size_t capacity)
+/* A name's bytes as one number. */
+static uint32_t tb_name_hash(const char *text)
 {
-    const size_t total = tb_str_length(display);
-    size_t start = 0;
-    char binary[TB_NAME_CAPACITY] = {0};
-
-    /* Skip words until one whose first folded character is a letter. */
-    for (;;)
+    uint32_t hash = TB_NAME_HASH_START;
+    for (size_t index = 0; text[index] != '\0'; index++)
     {
-        while (start < total && display[start] == ' ')
-        {
-            start++;
-        }
-        if (start >= total)
-        {
-            return false;
-        }
-        const size_t end = tb_str_find_char(display, start, TB_STR_END, ' ');
-        char word[TB_NAME_CAPACITY] = {0};
-        const size_t word_end = end == TB_STR_NOT_FOUND ? total : end;
-        if (word_end - start >= sizeof(word))
-        {
-            return false;
-        }
-        (void)tb_fmt_buffer(word, sizeof(word), "%.*s", (int)(word_end - start), display + start);
-        if (tb_name_binary_from(word, binary, sizeof(binary)) == TB_NAME_OK ||
-            tb_name_binary_from(word, binary, sizeof(binary)) == TB_NAME_RESERVED_BY_WINDOWS ||
-            tb_name_binary_from(word, binary, sizeof(binary)) == TB_NAME_RESERVED_BY_BADGER)
-        {
-            break;
-        }
-        start = word_end;
+        hash = (hash ^ (unsigned char)text[index]) * TB_NAME_HASH_PRIME;
     }
-    size_t lead_end = start;
-    while (lead_end > 0 && display[lead_end - 1] == ' ')
-    {
-        lead_end--;
-    }
-    size_t lead_start = 0;
-    while (lead_start < lead_end && display[lead_start] == ' ')
-    {
-        lead_start++;
-    }
-    size_t rest_end = total;
-    while (rest_end > start && display[rest_end - 1] == ' ')
-    {
-        rest_end--;
-    }
-    const size_t written =
-        tb_fmt_buffer(buffer, capacity, "%.*s %.*s", (int)(rest_end - start), display + start,
-                      (int)(lead_end - lead_start), display + lead_start);
-    return written < capacity;
+    return hash;
 }
 
-bool tb_name_suggest(const char *display, char *buffer, size_t capacity)
+bool tb_name_binary_for(const char *display, const char *type, char *buffer, size_t capacity)
 {
-    char binary[TB_NAME_CAPACITY] = {0};
-    char suggestion[TB_NAME_CAPACITY] = {0};
+    char derived[TB_NAME_CAPACITY] = {0};
+    char name[TB_NAME_CAPACITY] = {0};
 
-    TB_ASSERT(display != NULL && buffer != NULL);
-    tb_name_result result = tb_name_binary_from(display, binary, sizeof(binary));
-    if (result == TB_NAME_NOT_LETTER_FIRST)
+    TB_ASSERT(display != NULL && type != NULL && buffer != NULL);
+    TB_ASSERT(tb_str_length(type) <= TB_NAME_TYPE_LIMIT);
+    const char first = tb_name_upper(type[0]);
+    const tb_name_result result = tb_name_binary_from(display, derived, sizeof(derived));
+    if (result == TB_NAME_OK)
     {
-        if (!tb_name_move_leading_words(display, suggestion, sizeof(suggestion)))
-        {
-            return false;
-        }
-        result = tb_name_binary_from(suggestion, binary, sizeof(binary));
+        (void)tb_fmt_buffer(name, sizeof(name), "%s", derived);
     }
-    else if (result == TB_NAME_RESERVED_BY_WINDOWS || result == TB_NAME_RESERVED_BY_BADGER)
+    else if (result == TB_NAME_EMPTY)
     {
-        const size_t written =
-            tb_fmt_buffer(suggestion, sizeof(suggestion), "%c%s" TB_NAME_RESERVED_SUFFIX,
-                          tb_name_upper(binary[0]), binary + 1);
-        if (written >= sizeof(suggestion))
-        {
-            return false;
-        }
-        result = tb_name_binary_from(suggestion, binary, sizeof(binary));
+        (void)tb_fmt_buffer(name, sizeof(name), "%c%s-%08x", first, type + 1,
+                            (unsigned)tb_name_hash(display));
     }
     else
     {
-        return false;
+        (void)tb_fmt_buffer(name, sizeof(name), "%c%s-%s", first, type + 1, derived);
     }
-    if (result != TB_NAME_OK || tb_str_length(suggestion) >= capacity)
+    size_t length = tb_str_length(name);
+    if (length > TB_NAME_BINARY_LIMIT)
     {
-        return false;
+        length = TB_NAME_BINARY_LIMIT;
+        while (name[length - 1] == '-')
+        {
+            length--;
+        }
+        name[length] = '\0';
     }
-    (void)tb_fmt_buffer(buffer, capacity, "%s", suggestion);
-    return true;
+    return tb_fmt_buffer(buffer, capacity, "%s", name) < capacity;
 }
+
+/* -------------------------------------------------------------------------
+ * Display names.
+ * ------------------------------------------------------------------------- */
 
 bool tb_name_display_from_directory(const char *directory, char *buffer, size_t capacity)
 {

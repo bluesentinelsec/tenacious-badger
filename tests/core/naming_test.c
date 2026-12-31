@@ -121,22 +121,54 @@ TB_TEST(core_naming, a_binary_given_is_checked_not_rewritten)
     }
 }
 
-TB_TEST(core_naming, a_refused_name_gets_a_suggestion)
+TB_TEST(core_naming, any_name_at_all_gives_a_binary)
 {
-    char suggestion[TB_NAME_CAPACITY] = {0};
+    /* A user names a project as they please, and its files, repository and packages are
+     * named by this. What it gives is a promise: a change here renames people's programs. */
+    static const struct
+    {
+        const char *display;
+        const char *binary;
+    } cases[] = {
+        {"Star Road", "Star-Road"},
+        {"My App!", "My-App"},
+        {"Tom's \"Big\" Game", "Tom-s-Big-Game"},
+        {"a/b\\c:d*e?f<g>h|i", "a-b-c-d-e-f-g-h-i"},
+        {"$(rm -rf ~) `x` %PATH%", "rm-rf-x-PATH"},
+        {"${{ github.token }}", "github-token"},
+        {"-dash", "dash"},
+        {"2048", "App-2048"},
+        {"3D Viewer", "App-3D-Viewer"},
+        {"con", "App-con"},
+        {"LPT1", "App-LPT1"},
+        {"Test", "App-Test"},
+        {"badger", "App-badger"},
+        {"\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e", "App-805f5ce7"},
+        {"!!!", "App-2d53a722"},
+        {"\xff\xfe", "App-d01ebb10"},
+        {"", "App-811c9dc5"},
+    };
 
-    TB_TEST_REQUIRE(tb_name_suggest("3D Viewer", suggestion, sizeof(suggestion)));
-    TB_TEST_EXPECT_STRING(suggestion, ==, "Viewer 3D");
-    TB_TEST_REQUIRE(tb_name_suggest("  42 7 Wonders ", suggestion, sizeof(suggestion)));
-    TB_TEST_EXPECT_STRING(suggestion, ==, "Wonders 42 7");
-    TB_TEST_REQUIRE(tb_name_suggest("con", suggestion, sizeof(suggestion)));
-    TB_TEST_EXPECT_STRING(suggestion, ==, "Con Tool");
-    TB_TEST_REQUIRE(tb_name_suggest("test", suggestion, sizeof(suggestion)));
-    TB_TEST_EXPECT_STRING(suggestion, ==, "Test Tool");
-    /* Nothing to move, or nothing wrong: no suggestion. */
-    TB_TEST_EXPECT(!tb_name_suggest("3D", suggestion, sizeof(suggestion)));
-    TB_TEST_EXPECT(!tb_name_suggest("Weather", suggestion, sizeof(suggestion)));
-    TB_TEST_EXPECT(!tb_name_suggest("!!!", suggestion, sizeof(suggestion)));
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
+    {
+        char binary[TB_NAME_CAPACITY] = {0};
+        TB_TEST_CONTEXT("'%s'", cases[index].display);
+        TB_TEST_EXPECT(tb_name_binary_for(cases[index].display, "app", binary, sizeof(binary)));
+        TB_TEST_EXPECT_STRING(binary, ==, cases[index].binary);
+        TB_TEST_EXPECT_UINT(tb_name_check_binary(binary), ==, TB_NAME_OK);
+    }
+}
+
+TB_TEST(core_naming, a_type_before_a_long_name_keeps_it_within_the_limit)
+{
+    char binary[TB_NAME_CAPACITY] = {0};
+    /* With `App-` before it, the cut falls where the hyphen is. */
+    const char *const display = "12345678901234567890123456789012345678901234567890123456789 more";
+
+    TB_TEST_EXPECT(tb_name_binary_for(display, "app", binary, sizeof(binary)));
+    TB_TEST_EXPECT_STRING(binary, ==,
+                          "App-12345678901234567890123456789012345678901234567890123456789");
+    TB_TEST_EXPECT(!tb_name_binary_for("Star Road", "app", binary, 9));
 }
 
 TB_TEST(core_naming, a_directory_gives_a_display_name)

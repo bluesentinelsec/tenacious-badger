@@ -342,16 +342,9 @@ TB_TEST(project_new, a_refused_value_says_why_as_the_spec_shows)
     tb_vcs_registry *const registry = fake_registry(&fake);
     tb_project_plan *const plan = make_plan("/work", registry);
 
-    expect_refused(plan, TB_PROJECT_FIELD_NAME, "3D!!", "A name must start with a letter.");
-    expect_refused(plan, TB_PROJECT_FIELD_NAME, "3D Viewer",
-                   "A name must start with a letter. Try \"Viewer 3D\".");
-    expect_refused(plan, TB_PROJECT_FIELD_NAME, "con",
-                   "\"con\" is reserved by Windows and can't be a program's name. Try \"Con "
-                   "Tool\".");
-    expect_refused(plan, TB_PROJECT_FIELD_NAME, "test",
-                   "\"test\" is reserved by badger and can't be a program's name. Try \"Test "
-                   "Tool\".");
     expect_refused(plan, TB_PROJECT_FIELD_NAME, "", "A name can't be empty.");
+    expect_refused(plan, TB_PROJECT_FIELD_NAME, "two\nlines", "A name must be one line.");
+    expect_refused(plan, TB_PROJECT_FIELD_NAME, "\xff", "A name must be UTF-8.");
     expect_refused(plan, TB_PROJECT_FIELD_VERSION, "1.0",
                    "\"1.0\" is not a semantic version. Use MAJOR.MINOR.PATCH, such as 1.0.0.");
     expect_refused(plan, TB_PROJECT_FIELD_VERSION, "v1.2.3",
@@ -387,9 +380,29 @@ TB_TEST(project_new, a_refused_value_says_why_as_the_spec_shows)
     tb_vcs_registry_destroy(registry);
 }
 
+TB_TEST(project_new, any_name_makes_a_project)
+{
+    /* Its files, its repository and its packages are named by the binary, which is made of
+     * a name that cannot be one with the project's type before it. */
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+
+    set(plan, TB_PROJECT_FIELD_NAME, "2048");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY), ==, "App-2048");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_MODULE), ==,
+                          "github.com/m/app-2048");
+    set(plan, TB_PROJECT_FIELD_TYPE, "library");
+    set(plan, TB_PROJECT_FIELD_NAME, "con");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY), ==, "Library-con");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), ==, "con");
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
+}
+
 TB_TEST(project_new, a_binary_given_frees_the_name)
 {
-    /* The name is free text once the binary is given. */
+    /* The name does not choose the binary once that is given. */
     fake_vcs fake = {.available = true, .user_name = "M"};
     tb_vcs_registry *const registry = fake_registry(&fake);
     tb_project_plan *const plan = make_plan("/work", registry);
@@ -1104,16 +1117,15 @@ TB_TEST(project_new, a_value_that_breaks_its_rule_is_not_written)
 {
     char workspace[TEST_PATH_CAPACITY] = {0};
     char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
-    fake_vcs fake = {.available = true, .user_name = "M"};
+    /* A default is not a value that a user was told of, and is checked as one. */
+    fake_vcs fake = {.available = true, .user_name = "M\tM"};
     tb_vcs_registry *const registry = fake_registry(&fake);
 
     make_workspace(workspace, sizeof(workspace));
-    /* A directory named from a name whose binary breaks a rule. */
     tb_project_plan *const plan = make_plan(workspace, registry);
-    set(plan, TB_PROJECT_FIELD_DIRECTORY, "3d");
     TB_TEST_EXPECT_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
                         TB_PROJECT_WRITE_INVALID);
-    TB_TEST_EXPECT(tb_str_starts_with(message, "--name "));
+    TB_TEST_EXPECT(tb_str_starts_with(message, "--publisher "));
     TB_TEST_EXPECT_UINT(entries(workspace), ==, 0);
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);

@@ -138,4 +138,15 @@ expect(stopped is None, f'it stopped at {stopped}', output)
 packages = [path.name for path in (project / 'out/dist').iterdir()
             if path.suffix in ('.zip', '.gz')]
 expect(len(packages) == 1, 'one package to keep', packages)
+
+# The engine was compiled in the project's own tree, and none of it is the project's to ship.
+if packages[0].endswith('.zip'):
+    with zipfile.ZipFile(project / 'out/dist' / packages[0]) as stream:
+        shipped = stream.namelist()
+else:
+    with tarfile.open(project / 'out/dist' / packages[0]) as stream:
+        shipped = stream.getnames()
+of_engine = [name for name in shipped
+             if re.search(r'/(include|lib|licenses|Shaders)/|badger_static', name)]
+expect(not of_engine, 'the package holds only the project', of_engine[:10])
 print('packaged', packages[0])

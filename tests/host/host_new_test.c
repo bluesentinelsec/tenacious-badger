@@ -299,15 +299,11 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
 TB_TEST(host_new, a_wrong_answer_says_why_and_is_asked_again)
 {
     static const char *const answers[] = {
-        "3D Viewer", "con", "Weather Report", "", "", "1.0", "", "", "", "GPL", "", ""};
+        "Weather Report", "", "", "1.0", "", "", "", "GPL", "", ""};
     run result;
 
     run_new(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 A name must start with a letter. Try "
-                                        "\"Viewer 3D\".\n"));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 \"con\" is reserved by Windows and can't "
-                                        "be a program's name. Try \"Con Tool\".\n"));
     TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 \"1.0\" is not a semantic version. Use "
                                         "MAJOR.MINOR.PATCH, such as 1.0.0.\n"));
     TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 \"GPL\" is not an SPDX license "
