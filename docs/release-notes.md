@@ -1889,3 +1889,7 @@ defined the same names. The GUI's have changed. What breaks, and what to write i
 `badger new` writes the project's `LICENSE` for the licenses it has the text of: MIT, ISC, 0BSD,
 the two BSD ones, Zlib, Apache-2.0 and `proprietary`. For another it warns that the file is yours to
 add. `badger package` ships it.
+
+`badger-shaderc --warnings-as-errors` fails on a shader that compiles with a warning, and the
+engine's own build asks for it. A shader with a warning is no longer kept in the shader cache, which
+holds code alone and hid the warning from every compile after the first.

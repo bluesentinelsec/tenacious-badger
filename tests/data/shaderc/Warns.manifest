@@ -1,0 +1,2 @@
+# A shader that compiles with a warning (tools/shaderc/check_warnings.cmake).
+/Game/Warns.hlsl  pixel  MainPS

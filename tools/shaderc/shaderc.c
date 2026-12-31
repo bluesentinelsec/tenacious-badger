@@ -45,6 +45,7 @@ static const char *shaderc_sources = NULL;
 static bool shaderc_no_cache = false;
 static bool shaderc_debug = false;
 static bool shaderc_quiet = false;
+static bool shaderc_warnings_are_errors = false;
 
 /* A backend a library is written for, and what its shaders compile into. */
 typedef struct shaderc_backend
@@ -114,20 +115,25 @@ static void shaderc_compile_range(void *argument, size_t first, size_t count)
  * whether it compiled. */
 static bool shaderc_report(const shaderc_shader *shader, const char *manifest)
 {
+    bool warned = false;
+
     for (size_t index = 0; index < shader->compiled.diagnostic_count; index++)
     {
+        const tb_shader_diagnostic *const diagnostic = &shader->compiled.diagnostics[index];
         char line[1024] = {0};
-        (void)tb_shader_diagnostic_format(&shader->compiled.diagnostics[index], line, sizeof(line));
+        (void)tb_shader_diagnostic_format(diagnostic, line, sizeof(line));
         (void)tb_fmt_print_error("%s\n", line);
+        warned = warned || diagnostic->severity == TB_SHADER_WARNING;
     }
-    if (shader->result == TB_SHADER_OK)
+    if (shader->result == TB_SHADER_OK && !(warned && shaderc_warnings_are_errors))
     {
         return true;
     }
-    (void)tb_fmt_print_error("%s(%zu,1): error: %s %s of %s did not compile: %s\n", manifest,
-                             shader->entry->line, tb_shader_stage_name(shader->entry->stage),
-                             shader->entry->entry_point, shader->entry->path,
-                             tb_shader_result_name(shader->result));
+    (void)tb_fmt_print_error(
+        "%s(%zu,1): error: %s %s of %s did not compile: %s\n", manifest, shader->entry->line,
+        tb_shader_stage_name(shader->entry->stage), shader->entry->entry_point, shader->entry->path,
+        shader->result == TB_SHADER_OK ? "a warning is an error (--warnings-as-errors)"
+                                       : tb_shader_result_name(shader->result));
     return false;
 }
 
@@ -567,6 +573,9 @@ static const tb_cli_option shaderc_options[] = {
     {.long_name = "debug",
      .help = "Compile for debugging: unoptimized, with the debug information PIX reads.",
      .flag = &shaderc_debug},
+    {.long_name = "warnings-as-errors",
+     .help = "Fail on a shader that compiles with a warning.",
+     .flag = &shaderc_warnings_are_errors},
     {.short_name = 'q',
      .long_name = "quiet",
      .help = "Say only what fails.",

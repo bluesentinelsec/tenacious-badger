@@ -183,7 +183,9 @@ do with a compile request, so that both give the same bytes:
 5. The cache, if one is given, is searched by the cache key, of the
    compiler the request's target names: DXC for DXIL, D3DCompiler for DXBC.
    A request without that compiler is `TB_SHADER_UNAVAILABLE`.
-6. Otherwise the shader is compiled, and what is compiled is put in the cache.
+6. Otherwise the shader is compiled, and what is compiled is put in the cache,
+   unless it has a warning: the cache holds code alone, and the next compile
+   would not say it.
 
 A shader from a library or a cache has its code only; its reflection comes
 with a compile. `tb_shader_origin` says where each shader came from.
@@ -210,6 +212,7 @@ badger-shaderc --root C:/game/shaders --backend d3d12 --output bin/Shaders shade
 | `--cache DIRECTORY` | The shader cache; the user's by default (`tb_shader_cache_default_directory()`), which the engine shares |
 | `--no-cache` | Compile without the cache |
 | `--debug` | Compile for debugging, as `TB_SHADER_COMPILE_DEBUG` |
+| `--warnings-as-errors` | A shader with a warning does not compile. The engine's own build asks for it |
 | `--quiet` | Say only what fails |
 
 Each error names its file, line and column, as editors read them; a shader

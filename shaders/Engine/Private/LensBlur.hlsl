@@ -35,7 +35,8 @@ float4 MainPS(VertexOut input) : SV_Target
         return float4(middle.rgb, 0);
     }
     const float own = abs(middle.a);
-    const float turn = (float)((place.x % 3) + (place.y % 3) * 3);
+    const uint2 of_nine = uint2(place) % 3;
+    const float turn = (float)(of_nine.x + of_nine.y * 3);
     float4 behind = float4(middle.rgb, 1);
     float4 before = float4(0, 0, 0, 0);
     for (uint index = 0; index < Lens.Count; index++)
