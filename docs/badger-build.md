@@ -156,7 +156,9 @@ project of the user shares, with one entry for each combination of:
 The first build of an entry takes minutes. Every later build that uses the
 entry takes it from the cache, and only links the program, which takes
 seconds. If the runtime's source changes, CMake brings the entry up to
-date. Two builds that need the same entry take turns with a lock file.
+date. MSBuild does not see a header change under the user's application data
+or temporary directory, so a source or a project in C that lies there is
+compiled anew by every build that compiles. Two builds that need the same entry take turns with a lock file.
 
 | Variable | What it does |
 | --- | --- |

@@ -610,6 +610,7 @@ set_source_files_properties(${tb_soft_test_shaders} rhi/software/soft_shader_tes
 set_source_files_properties(${TB_SOFT_SHADERS} ${tb_soft_test_shaders}
     PROPERTIES COMPILE_OPTIONS "${TB_NOT_ANALYZED}")
 set(TB_INTERNAL_TEST_CASE_SOURCES
+    builder/build_files_test.c
     builder/build_icon_test.c
     builder/build_links_test.c
     builder/build_metadata_test.c

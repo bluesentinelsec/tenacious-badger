@@ -125,6 +125,13 @@ bool tb_build_make_directories(const char *path);
  * frees with tb_free(). */
 char *tb_build_executable_directory(void);
 
+/* One of the system's directories, or NULL where it has none. The caller frees. */
+char *tb_build_location(tb_fs_location location);
+
+/* Whether a directory is another, or lies in it, however a letter's case and the
+ * separators are written, as Windows reads them. */
+bool tb_build_is_within(const char *directory, const char *parent);
+
 /* Removes a file, or a directory and all it holds; true when nothing is left. */
 bool tb_build_remove_tree(const char *path);
 
@@ -169,6 +176,11 @@ char *tb_build_capture(const char *program, const char *const *arguments, size_t
 bool tb_build_find_toolchain(tb_build_session *session);
 
 void tb_build_toolchain_release(tb_build_toolchain *toolchain);
+
+/* Whether a build leaves objects as they were when a header in this directory changes.
+ * MSBuild's file tracking leaves out all that lies in a user's application data and
+ * temporary directory, so a build of what is there starts clean. */
+bool tb_build_misses_headers(const tb_build_session *session, const char *directory);
 
 /* Adds -G and -A, where the toolchain has them, to a CMake command line. */
 void tb_build_generator_arguments(const tb_build_session *session, tb_build_strings *arguments);
