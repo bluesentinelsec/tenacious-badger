@@ -383,8 +383,10 @@ stage finds a top one by its index, as it finds a buffer, and traces with
   both read stay in `TB_RHI_STATE_GEOMETRY`.
 
 D3D12 has them where the device has ray tracing tier 1.1, WARP included; Vulkan where
-it has `VK_KHR_acceleration_structure` and `VK_KHR_ray_query`, as a Steam Deck's does;
-and Metal on an Apple GPU with macOS 14. `TB_RHI_FEATURE_RAY_QUERY` says so, and
+it has `VK_KHR_acceleration_structure` and `VK_KHR_ray_query`, as a Steam Deck's does,
+but of the drivers that run on the CPU only one whose vectors have eight lanes, since
+Mesa's lavapipe crashes building a structure with four, its default on ARM, and with
+sixteen (`LP_NATIVE_VECTOR_WIDTH=256` gives it eight); and Metal on an Apple GPU with macOS 14. `TB_RHI_FEATURE_RAY_QUERY` says so, and
 `rays_in_shaders` of `tb_rhi_device_info` that a Mac's GPU before the M3's has no hardware
 for them, which makes them slow; elsewhere making one
 is `TB_RHI_UNAVAILABLE`. The engine traces with ray queries alone, so there are
