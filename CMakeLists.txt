@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.25)
 
+set(TB_MACOS_MINIMUM "13.0")
 if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum supported macOS")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "${TB_MACOS_MINIMUM}" CACHE STRING "Minimum supported macOS")
 endif()
 
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" TB_VERSION LIMIT_COUNT 1)
@@ -55,6 +56,10 @@ option(TB_BUILD_BENCHMARKS "Build the benchmarks of the foundation modules" ${PR
 option(TB_BUILD_EXAMPLES
     "Build the examples: programs that consume the library as an outside project does"
     ${TB_BUILD_TESTS})
+# A project that builds the engine in its own tree may have a compiler that the
+# engine was not yet built with, whose new warnings are not that project's to fix.
+option(TB_WARNINGS_AS_ERRORS "Fail the build on a compiler warning in the engine's sources"
+    ${PROJECT_IS_TOP_LEVEL})
 option(TB_ENABLE_SANITIZERS
     "Add standalone Debug test binaries with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(TB_ENABLE_THREAD_SANITIZER
@@ -93,6 +98,9 @@ include(cmake/GpuPreference.cmake)
 include(cmake/CompilerWarnings.cmake)
 include(cmake/Sanitizers.cmake)
 include(cmake/EmbedFonts.cmake)
+# badger_project, for a project that builds the engine in its own tree.
+set_property(GLOBAL PROPERTY BADGER_MACOS_DEPLOYMENT_TARGET "${TB_MACOS_MINIMUM}")
+include(cmake/BadgerProject.cmake)
 # The release is VERSION. A git checkout also records its abbreviated commit
 # as semver build metadata, rewritten at build time when HEAD changes.
 # PROJECT_* is this engine, including when a parent adds it with FetchContent.

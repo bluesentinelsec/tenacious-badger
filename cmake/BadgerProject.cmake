@@ -233,6 +233,9 @@ function(badger_project_resources target manifest generated)
     set(PROJECT_RC_numbers "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3}")
 
     set(picture "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/badger_project.png")
+    if(NOT EXISTS "${picture}")
+        set(picture "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../resources/icons/badger.png")
+    endif()
     if(icon)
         # /Game is the project's own directory.
         string(REGEX REPLACE "^/Game/" "" icon "${icon}")

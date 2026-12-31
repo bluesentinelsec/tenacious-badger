@@ -1,0 +1,14 @@
+{
+  "format": "badger-project",
+  "version": 4,
+  "type": "app",
+  "language": "c",
+  "name": "Fetched Project",
+  "binary": "Fetched-Project",
+  "project_version": "1.2.3",
+  "description": "A project that builds the engine in its own tree.",
+  "publisher": "bluesentinelsec",
+  "copyright": "Copyright 2026 bluesentinelsec",
+  "license": "Apache-2.0",
+  "id": "io.github.bluesentinelsec.fetched-project"
+}
