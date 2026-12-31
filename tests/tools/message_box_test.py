@@ -123,7 +123,7 @@ with tempfile.TemporaryDirectory(prefix='tb-message-box-') as directory:
     # A game says where the rest is, and it is there.
     # Its screens are missing, or, where there is no display to open, its window is.
     status, said = shown([], 'Probe game', environment, temporary)
-    reason = 'no window' if 'no window' in said and os.name != 'nt' else 'the program is damaged'
+    reason = 'no window' if 'no window' in said and os.name != 'nt' else 'it is damaged: get it again'
     assert status == 1 and reason in said, (status, said)
     log = Path(said.split('More is written in ')[1].splitlines()[0])
     # Windows asks its shell for the player's directory, which no variable moves:
