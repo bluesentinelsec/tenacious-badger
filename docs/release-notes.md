@@ -1856,6 +1856,12 @@ licenses and a README. It then unpacks the archive, runs the program, and warns 
 that other machines may lack ([packaging it](projects.md#packaging-it)). In C it is
 `tb_project_package()`, in `badger/project_build.h`.
 
+`badger package --debug` packages the debug build with its symbols, in an archive whose name
+ends in `-debug`: a `.pdb` on Windows, a `.dSYM` on macOS, and in the program on Linux. A release
+build with debug symbols is not packaged. In C it is `tb_project_package_options.debug`. The
+JSON file beside an archive says its `configuration`. `badger build --debug` names what it makes
+of a tool in Ruby the same way.
+
 An application's description has a `version`: `tb_app_run()` answers a command line of
 `--version` alone with it, and opens nothing. A project that `badger new` made before this
 adds `description.version = PROJECT_VERSION;` to its `main.c` to be packaged.

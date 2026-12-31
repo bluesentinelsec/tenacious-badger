@@ -80,7 +80,7 @@ typedef struct tb_build_session
     bool obfuscate;
     uint8_t key[TB_PACKAGE_KEY_SIZE];
     char *key_file;    /* The key the runner compiles in, in `work`; NULL for none. */
-    char *dist_name;   /* <Binary>-<version>-<target>. */
+    char *dist_name;   /* <Binary>-<version>-<target>, and -debug. */
     char *dist_folder; /* out/dist/<dist_name>. */
     char *program;     /* The program's path in the folder, with `/` between its parts. */
     char *archive;     /* The archive's path. */

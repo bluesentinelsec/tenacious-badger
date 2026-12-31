@@ -15,6 +15,7 @@ badger run                                          # build it and run it
 badger test                                         # build it and run its tests
 badger build --release                              # build it as it ships
 badger package                                      # make what people download
+badger package --debug                              # make one to find a bug with
 badger upgrade                                      # move it to a newer badger
 ```
 
@@ -183,6 +184,13 @@ Each folder also has `LICENSE`, `NOTICES` with the license of badger and of all 
 carries, and a `README.txt` that says how to start the program. A project's `LICENSE` file is
 taken as it is; without one, its manifest's `license` is named, with a warning.
 
+- **It has no symbols.** The release build is optimized, stripped, and says nothing of its
+  source; one that has debug symbols, which only options of the project's own can give it, is
+  not packaged.
+- **`--debug`** packages the debug build in its place, for a tester, or to find what goes wrong on
+  another machine. Its symbols go with it, badger's and the project's: `Star-Road.pdb` on
+  Windows, `Star-Road.dSYM` on macOS, and in the program on Linux. The archive's name ends in
+  `-debug`, so that both are kept and neither is taken for the other.
 - **It is checked.** The archive is unpacked and its program run with `--version`, which has
   to write the project's version and exit 0. An app answers where its description has
   `.version = PROJECT_VERSION`, as what `badger new` writes does, and opens no window for it. A

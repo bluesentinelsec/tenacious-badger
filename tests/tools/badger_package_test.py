@@ -6,7 +6,8 @@ The build is installed in the work directory first. A game is packaged: its arch
 read here with Python's own readers, holds the program, its licenses and what its
 system's desktop reads, and what the project's CMakeLists.txt installs. A tool is one
 program in a folder. A program that does not say its version is refused, and nothing
-of it is left; --no-check packages it.
+of it is left; --no-check packages it. A debug package has what a debugger reads, and a
+release package is refused with it.
 """
 import hashlib
 import json
@@ -150,6 +151,42 @@ expect(files(folder) == sorted([*documents, f'Word-Count{suffix}']), "a tool's f
 said = subprocess.run([str(folder / f'Word-Count{suffix}'), 'Ann'], capture_output=True, text=True,
                       timeout=60)
 expect(said.stdout == 'Hello, Ann!\n', 'it runs', said)
+
+# Its debug build, whose symbols go with it, beside the release one, which has none.
+status, out, err = run(tool, 'package', '--debug')
+expect(status == 0 and 'with its symbols; it runs from its archive' in err, 'packaged to debug', out, err)
+folder = unpack(out)
+expect(folder.name.endswith('-debug'), 'its name says so', folder)
+program = folder / f'Word-Count{suffix}'
+if windows:
+    expect(files(folder) == sorted([*documents, program.name, 'Word-Count.pdb']), 'symbols',
+           files(folder))
+    expect(b'greeting_write' in (folder / 'Word-Count.pdb').read_bytes(), "the program's own")
+elif macos:
+    symbols = folder / 'Word-Count.dSYM/Contents/Resources/DWARF/Word-Count'
+    expect(symbols.is_file() and b'greeting_write' in symbols.read_bytes(), 'symbols', files(folder))
+else:
+    expect(files(folder) == sorted([*documents, program.name]), 'one file', files(folder))
+    expect(b'greeting_write' in program.read_bytes(), 'symbols in the program')
+made = {json.loads(path.read_text(encoding='utf-8'))['configuration']
+        for path in (tool / 'out/dist').glob('*.json')}
+expect(made == {'debug', 'release'}, 'both are kept', made)
+expect(run(tool, 'package', '--debug', '--release')[0] == 2, 'one of them at a time')
+
+# A release build that was given symbols is not packaged.
+listing = tool / 'CMakeLists.txt'
+known = listing.read_text(encoding='utf-8')
+# The options badger_project() strips a release build with are taken away.
+options = ('target_link_options(program PRIVATE /DEBUG)' if windows else
+           'set_target_properties(program PROPERTIES LINK_OPTIONS "")\n'
+           'foreach(target IN ITEMS program program_code)\n'
+           '    target_compile_options(${target} PRIVATE -g)\n'
+           'endforeach()')
+listing.write_text(f'{known}{options}\n', encoding='utf-8')
+status, out, err = run(tool, 'package')
+expect(status == 1 and out == '' and 'has debug symbols' in err, 'refused with symbols', out, err)
+listing.write_text(known, encoding='utf-8')
+shutil.rmtree(tool / 'out/dist')
 
 # One that does not say its version is not packaged, unless that is asked for.
 source = tool / 'src' / 'main.c'

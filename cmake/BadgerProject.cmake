@@ -31,7 +31,8 @@ It makes these targets, which a CMakeLists.txt may add to after the call:
   program_code    The code that the program and its tests share: all but main.
   program_tests   The tests, where there are any.
 
-`cmake --install` installs the program at the top of its prefix. What else the
+`cmake --install` installs the program at the top of its prefix, and beside the program of
+a Debug build its symbols, where they are not in it. What else the
 CMakeLists.txt installs, `badger package` puts beside it.
 
 On Windows the program carries the manifest's icon, name, version, publisher and
@@ -136,6 +137,7 @@ function(badger_project)
         RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/bin/$<CONFIG>>")
     badger_project_link_settings(program)
     install(TARGETS program RUNTIME DESTINATION .)
+    badger_project_install_symbols(program "${project_binary}")
     if(WIN32)
         badger_project_resources(program "${manifest}" "${generated}")
     endif()
@@ -199,6 +201,24 @@ function(badger_project_link_settings target)
     elseif(NOT MSVC)
         target_link_options(${target} PRIVATE -static-libgcc -Wl,--gc-sections
             "$<$<LINK_LANGUAGE:CXX>:-static-libstdc++>" "$<$<CONFIG:Release>:-s>")
+    endif()
+endfunction()
+
+# What a debugger reads of a build that has it, installed beside the program: a .pdb on
+# Windows, and a .dSYM on macOS, gathered from the object files, which stay where they were
+# compiled. On Linux it is in the program.
+function(badger_project_install_symbols target binary)
+    if(MSVC)
+        install(FILES "$<TARGET_PDB_FILE:${target}>" DESTINATION .
+            CONFIGURATIONS Debug RelWithDebInfo)
+    elseif(APPLE)
+        find_program(BADGER_DSYMUTIL dsymutil REQUIRED)
+        install(CODE "
+            if(CMAKE_INSTALL_CONFIG_NAME MATCHES \"^(Debug|RelWithDebInfo)$\")
+                execute_process(COMMAND \"${BADGER_DSYMUTIL}\" \"$<TARGET_FILE:${target}>\"
+                    -o \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${binary}.dSYM\"
+                    COMMAND_ERROR_IS_FATAL ANY)
+            endif()")
     endif()
 endfunction()
 

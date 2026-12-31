@@ -19,12 +19,21 @@
 int tb_host_command_package(const tb_command_call *call)
 {
     bool no_check = false;
+    bool debug = false;
+    bool release = false;
     const char *engine = NULL;
     const tb_cli_option options[] = {
         {.long_name = "no-check",
          .help = "Do not unpack the archive and run its program with --version: for a program "
                  "that does not answer it.",
          .flag = &no_check},
+        {.long_name = "debug",
+         .help = "Package the debug build with its symbols, for a tester or to debug on another "
+                 "machine; its archive's name ends in -debug.",
+         .flag = &debug},
+        {.long_name = "release",
+         .help = "Package the release build, which has no symbols. The default.",
+         .flag = &release},
         tb_host_engine_option(&engine),
     };
     const tb_cli_command command = {
@@ -37,6 +46,7 @@ int tb_host_command_package(const tb_command_call *call)
             "of badger build instead.\n\n",
         .epilog = "Examples:\n\n"
                   "  badger package\n"
+                  "  badger package --debug\n"
                   "  badger -C games/star-road package\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
@@ -57,12 +67,18 @@ int tb_host_command_package(const tb_command_call *call)
     {
         return tb_command_finish(call, &outcome);
     }
+    if (debug && release)
+    {
+        tb_command_error(call, "--debug and --release are two packages: give one of them");
+        return TB_BUILD_EXIT_USAGE;
+    }
     tb_command_flush(call);
     const tb_project_package_options package = {.directory = directory,
                                                 .no_check = no_check,
                                                 .verbose = call->style->verbosity > 0,
                                                 .color = call->style->color,
-                                                .engine = engine};
+                                                .engine = engine,
+                                                .debug = debug};
     const int code = tb_project_package(&package, &archive);
     if (code == TB_BUILD_EXIT_SUCCESS)
     {

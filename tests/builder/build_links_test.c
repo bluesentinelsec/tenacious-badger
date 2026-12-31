@@ -147,6 +147,85 @@ TB_TEST(build_links, a_macos_program_names_its_libraries)
     expect_links(make_macos, names, TB_TEST_COUNT_OF(names));
 }
 
+/* Whether a program is seen to have symbols. */
+static bool has_symbols(const uint8_t *image)
+{
+    bool symbols = false;
+
+    TB_TEST_EXPECT(tb_build_read_symbols(image, IMAGE_SIZE, &symbols));
+    return symbols;
+}
+
+TB_TEST(build_links, a_windows_program_with_symbols_names_their_file)
+{
+    uint8_t image[IMAGE_SIZE] = {0};
+
+    make_windows(image);
+    TB_TEST_EXPECT(!has_symbols(image));
+    /* Two entries: how it was optimized, and the file. */
+    put(image, 88 + 112 + 8 * 6, 0x2180, 4);
+    put(image, 88 + 112 + 8 * 6 + 4, 56, 4);
+    put(image, 512 + 384 + 12, 13, 4);
+    TB_TEST_EXPECT(!has_symbols(image));
+    put(image, 512 + 384 + 28 + 12, 2, 4);
+    TB_TEST_EXPECT(has_symbols(image));
+}
+
+TB_TEST(build_links, a_linux_program_with_symbols_has_a_table_of_them)
+{
+    uint8_t image[IMAGE_SIZE] = {0};
+
+    make_linux(image);
+    TB_TEST_EXPECT(!has_symbols(image));
+    /* The dynamic symbols, which a stripped program keeps, and the others. */
+    put(image, 40, 832, 8);
+    put(image, 60, 2, 2);
+    put(image, 832 + 4, 11, 4);
+    TB_TEST_EXPECT(!has_symbols(image));
+    put(image, 832 + 64 + 4, 2, 4);
+    TB_TEST_EXPECT(has_symbols(image));
+}
+
+TB_TEST(build_links, a_macos_program_with_symbols_has_a_debuggers)
+{
+    uint8_t image[IMAGE_SIZE] = {0};
+
+    make_macos(image);
+    TB_TEST_EXPECT(!has_symbols(image));
+    /* A symbol another program may ask for, and one that says where a source is. */
+    put(image, 16, 4, 4);
+    put(image, 216, 2, 4);
+    put(image, 220, 24, 4);
+    put(image, 224, 512, 4);
+    put(image, 228, 2, 4);
+    put(image, 512 + 4, 0x0F, 1);
+    TB_TEST_EXPECT(!has_symbols(image));
+    put(image, 512 + 16 + 4, 0x64, 1);
+    TB_TEST_EXPECT(has_symbols(image));
+}
+
+TB_TEST(build_links, symbols_are_not_read_past_the_end)
+{
+    static image_maker *const makers[] = {make_windows, make_linux, make_macos};
+
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(makers); index++)
+    {
+        uint8_t image[IMAGE_SIZE] = {0};
+        bool symbols = true;
+
+        makers[index](image);
+        /* Each table's place, set to the last bytes of the file. */
+        put(image, 88 + 112 + 8 * 6, 0x21F8, index == 0 ? 4 : 0);
+        put(image, 88 + 112 + 8 * 6 + 4, 280, index == 0 ? 4 : 0);
+        put(image, 40, IMAGE_SIZE - 8, index == 1 ? 8 : 0);
+        put(image, 60, 3, index == 1 ? 2 : 0);
+        put(image, 16, 9, index == 2 ? 4 : 0);
+        TB_TEST_CONTEXT("program %zu", index);
+        TB_TEST_EXPECT(!tb_build_read_symbols(image, sizeof(image), &symbols));
+        TB_TEST_EXPECT(!symbols);
+    }
+}
+
 TB_TEST(build_links, what_is_not_a_program_is_refused)
 {
     uint8_t image[IMAGE_SIZE] = {0};
@@ -154,6 +233,9 @@ TB_TEST(build_links, what_is_not_a_program_is_refused)
 
     TB_TEST_EXPECT(!tb_build_read_links(image, sizeof(image), &links));
     TB_TEST_EXPECT(!tb_build_read_links(NULL, 0, &links));
+    bool symbols = true;
+    TB_TEST_EXPECT(!tb_build_read_symbols(image, sizeof(image), &symbols));
+    TB_TEST_EXPECT(!symbols);
     /* A program for 32 bits, and commands that have no size and so never end. */
     make_windows(image);
     put(image, 88, 0x10B, 2);

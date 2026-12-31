@@ -61,8 +61,8 @@ static bool tb_build_clear_dist(const tb_build_session *session)
 bool tb_build_prepare_dist(tb_build_session *session)
 {
     const tb_build_project *project = &session->project;
-    session->dist_name =
-        tb_fmt_string(NULL, "%s-%s-%s", project->binary, project->version, session->target);
+    session->dist_name = tb_fmt_string(NULL, "%s-%s-%s%s", project->binary, project->version,
+                                       session->target, session->options->debug ? "-debug" : "");
     char *dist = tb_build_join(session->output, "dist");
     session->dist_folder = tb_build_join(dist, session->dist_name);
     tb_str_free(NULL, dist);
@@ -545,6 +545,7 @@ static bool tb_build_write_manifest(const tb_build_session *session, const tb_bu
     tb_build_json_pair(writer, "id", project->id);
     tb_build_json_pair(writer, "module", project->module);
     tb_build_json_pair(writer, "target", session->target);
+    tb_build_json_pair(writer, "configuration", session->options->debug ? "debug" : "release");
     tb_build_json_pair(writer, "badger_version", TB_VERSION_STRING);
     tb_build_json_pair(writer, "entry", session->program);
     tb_build_json_pair(writer, "data",
