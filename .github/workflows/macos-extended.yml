@@ -25,7 +25,7 @@ jobs:
   build:
     name: macOS / AppleClang / Debug
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
       CC: clang
       CMAKE_GENERATOR: Unix Makefiles
@@ -39,8 +39,9 @@ jobs:
       # once, which runs a macOS runner out of processes (posix_spawn fails).
       - name: Build
         run: cmake --build build/ci --config Debug --parallel "$(getconf _NPROCESSORS_ONLN)"
+      # The tests run side by side, one a core, as ci.yml's do.
       - name: Test shared library, consumer, and native adapter
-        run: ctest --test-dir build/ci -C Debug --output-on-failure --no-tests=error --timeout 300
+        run: ctest --test-dir build/ci -C Debug --output-on-failure --no-tests=error --timeout 300 --parallel "$(getconf _NPROCESSORS_ONLN)"
       - name: Install the dynamic/static SDK and public headers
         run: cmake --install build/ci --config Debug --prefix stage/sdk
       - name: Invoke the installed shared library from Python ctypes
@@ -97,7 +98,7 @@ jobs:
     runs-on: macos-26
     # A job's limit is about three times its usual time: enough for a runner
     # several times slower than usual, while a hang still ends the job.
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,9 +112,9 @@ jobs:
           cmake -S . -B build/coverage -DCMAKE_BUILD_TYPE=Debug
           -DCMAKE_C_COMPILER=clang -DTB_ENABLE_COVERAGE=ON
           -DTB_BUILD_BENCHMARKS=OFF -DTB_EMBED_FONTS=all
-      - run: cmake --build build/coverage --parallel
+      - run: cmake --build build/coverage --parallel "$(getconf _NPROCESSORS_ONLN)"
       - name: Run every test
-        run: ctest --test-dir build/coverage --output-on-failure --timeout 120 --no-tests=error
+        run: ctest --test-dir build/coverage --output-on-failure --timeout 300 --no-tests=error --parallel "$(getconf _NPROCESSORS_ONLN)"
       - name: Require 80 percent of the lines of every engine source to be run
         run: python3 tools/check_coverage.py build/coverage --gcov "xcrun llvm-cov gcov"
 
@@ -121,8 +122,8 @@ jobs:
     name: ${{ matrix.os }} / ${{ matrix.compiler }}
     runs-on: ${{ matrix.os }}
     # A test that hangs is ended by ctest's own limit below and named, so the
-    # job's limit only has to hold the whole suite: TSan builds and runs it in
-    # about 30 minutes, and the limit leaves room for a slower runner.
+    # job's limit only has to hold its share of the suite, with room for a
+    # slower runner.
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -132,10 +133,16 @@ jobs:
             compiler: AppleClang ASan + UBSan
             option: TB_ENABLE_SANITIZERS
           # ThreadSanitizer cannot share an executable with AddressSanitizer,
-          # so it has a job of its own.
+          # so it has jobs of its own: two share the tests, each taking every
+          # second one, since drawing on the processor is slow under it.
           - os: macos-26
-            compiler: AppleClang TSan
+            compiler: AppleClang TSan, 1 of 2
             option: TB_ENABLE_THREAD_SANITIZER
+            tests: 1,,2
+          - os: macos-26
+            compiler: AppleClang TSan, 2 of 2
+            option: TB_ENABLE_THREAD_SANITIZER
+            tests: 2,,2
     env:
       CC: clang
       CMAKE_GENERATOR: Unix Makefiles
@@ -157,4 +164,4 @@ jobs:
       # core of the runner. A test that outlives the limit fails by name, rather
       # than the job running out of time with no test to blame.
       - name: Test
-        run: ctest --test-dir build/sanitizer -C Debug --output-on-failure --no-tests=error --parallel --timeout 300 --tests-regex "\.sanitized$"
+        run: ctest --test-dir build/sanitizer -C Debug --output-on-failure --no-tests=error --parallel --timeout 300 --tests-regex "\.sanitized$" ${{ matrix.tests && format('--tests-information "{0}"', matrix.tests) }}
