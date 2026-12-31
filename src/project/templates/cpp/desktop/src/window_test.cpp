@@ -7,7 +7,7 @@ TB_TEST(window, counts_the_words_that_are_typed)
 {
     Window window;
     tb_gui *const gui = tb_gui_create(nullptr);
-    tb_window_event typed = {TB_WINDOW_EVENT_TEXT};
+    tb_window_event typed = {TB_WINDOW_EVENT_TEXT_INPUT};
     tb_window_event new_text = {TB_WINDOW_EVENT_KEY_DOWN};
 
     window.build(gui);
