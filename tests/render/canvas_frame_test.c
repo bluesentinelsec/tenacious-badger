@@ -1,6 +1,7 @@
 /* The canvas, on every backend: shapes, images and sprites land on the pixels they
  * should, layers in order, blended and anti-aliased. */
 #include "badger/canvas.h"
+#include "badger/log.h"
 #include "badger/window.h"
 
 #include "badger/test.h"
@@ -33,12 +34,14 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
+    options.log = golden_log();
     options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = backend, .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(opened->window);
         tb_window_system_close(opened->system);
+        (void)tb_log_shutdown();
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
 }
@@ -48,6 +51,7 @@ static void close_screen(screen *opened)
     tb_renderer_destroy(opened->renderer);
     tb_window_destroy(opened->window);
     tb_window_system_close(opened->system);
+    (void)tb_log_shutdown();
 }
 
 static void begin(tb_renderer *renderer)

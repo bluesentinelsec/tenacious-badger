@@ -3,6 +3,7 @@
  * a material; and the renderer forced to skin on the CPU draws the same pixels as the
  * GPU's pass, within a tolerance. */
 #include "badger/anim.h"
+#include "badger/log.h"
 #include "badger/material.h"
 #include "badger/memory.h"
 #include "badger/skinning.h"
@@ -46,6 +47,7 @@ static void open_screen(screen *opened)
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
+    options.log = golden_log();
     options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
@@ -56,6 +58,7 @@ static void open_screen(screen *opened)
     {
         tb_window_destroy(opened->window);
         tb_window_system_close(opened->system);
+        (void)tb_log_shutdown();
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
     tb_renderer_set_quality(opened->renderer,
@@ -69,6 +72,7 @@ static void close_screen(screen *opened)
     tb_renderer_destroy(opened->renderer);
     tb_window_destroy(opened->window);
     tb_window_system_close(opened->system);
+    (void)tb_log_shutdown();
 }
 
 /* A point on the cylinder's side, at a height and an angle around it from

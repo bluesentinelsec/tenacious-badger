@@ -4,6 +4,7 @@
  * policy's color exactly; and what is drawn in a view of the frame is drawn over the
  * upscaled frame at its own pixels. */
 #include "badger/canvas.h"
+#include "badger/log.h"
 #include "badger/memory.h"
 #include "badger/window.h"
 
@@ -48,12 +49,14 @@ static void open_screen(screen *opened)
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
+    options.log = golden_log();
     options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(opened->window);
         tb_window_system_close(opened->system);
+        (void)tb_log_shutdown();
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
 }
@@ -63,6 +66,7 @@ static void close_screen(screen *opened)
     tb_renderer_destroy(opened->renderer);
     tb_window_destroy(opened->window);
     tb_window_system_close(opened->system);
+    (void)tb_log_shutdown();
 }
 
 /* A pixel of a capture as 0xAARRGGBB. */

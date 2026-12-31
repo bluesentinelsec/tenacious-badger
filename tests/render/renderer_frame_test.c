@@ -1,5 +1,6 @@
 /* The renderer, on every backend: a mesh and debug lines land on the pixels they should.
  * */
+#include "badger/log.h"
 #include "badger/renderer.h"
 #include "badger/window.h"
 
@@ -32,6 +33,7 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
+    options.log = golden_log();
     options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = backend, .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
@@ -42,6 +44,7 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
     {
         tb_window_destroy(opened->window);
         tb_window_system_close(opened->system);
+        (void)tb_log_shutdown();
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
     tb_renderer_set_quality(opened->renderer,
@@ -55,6 +58,7 @@ static void close_screen(screen *opened)
     tb_renderer_destroy(opened->renderer);
     tb_window_destroy(opened->window);
     tb_window_system_close(opened->system);
+    (void)tb_log_shutdown();
 }
 
 /* Draw a frame: a red flat cube in the middle, a green line on top across
