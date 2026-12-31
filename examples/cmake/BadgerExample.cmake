@@ -51,10 +51,16 @@ endfunction()
 # from its build directory, with no change to the environment.
 function(_badger_example_find_shared target)
     if(WIN32)
-        add_custom_command(TARGET ${target} POST_BUILD
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-                "$<TARGET_FILE:TenaciousBadger::badger>" "$<TARGET_FILE_DIR:${target}>"
-            VERBATIM)
+        # One target copies it for every program of the example: they share a
+        # directory, and a parallel build would write the file twice at once.
+        if(NOT TARGET badger_example_library)
+            add_custom_target(badger_example_library
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:${target}>"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "$<TARGET_FILE:TenaciousBadger::badger>" "$<TARGET_FILE_DIR:${target}>"
+                VERBATIM)
+        endif()
+        add_dependencies(${target} badger_example_library)
         return()
     endif()
     foreach(config "" _DEBUG _RELEASE _RELWITHDEBINFO _MINSIZEREL)
@@ -174,10 +180,16 @@ function(badger_example name)
             endif()
         endif()
         if(arg_DATA)
-            add_custom_command(TARGET ${target} POST_BUILD
-                COMMAND "${CMAKE_COMMAND}" -E copy_directory
-                    "${CMAKE_CURRENT_SOURCE_DIR}/${arg_DATA}" "$<TARGET_FILE_DIR:${target}>/${name}.data"
-                VERBATIM)
+            # One target copies it for both programs: they share the copy, and
+            # a parallel build would write it twice at once.
+            if(NOT TARGET ${name}_data)
+                add_custom_target(${name}_data
+                    COMMAND "${CMAKE_COMMAND}" -E copy_directory
+                        "${CMAKE_CURRENT_SOURCE_DIR}/${arg_DATA}"
+                        "$<TARGET_FILE_DIR:${target}>/${name}.data"
+                    VERBATIM)
+            endif()
+            add_dependencies(${target} ${name}_data)
         endif()
     endforeach()
     set_property(GLOBAL APPEND PROPERTY BADGER_EXAMPLES ${name})
