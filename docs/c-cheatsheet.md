@@ -3400,7 +3400,7 @@ A project in C built, run, tested and packaged: what `badger build`, `badger run
 
 - `int tb_project_build(const tb_project_build_options *options, char **program)`: Build a project's program and its tests
 - `int tb_project_run(options, arguments, argument_count)`: Build a project, then run its program and wait for it to end
-- `int tb_project_test(const tb_project_build_options *options, const char *text)`: Build a project, then run its tests
+- `int tb_project_test(options, tests)`: Build a project, then run its tests
 - `int tb_project_upgrade(const tb_project_build_options *options)`: Move a project to another engine than the one it is built with
 - `int tb_project_package(const tb_project_package_options *options, char **archive)`: Package a project's program for people to download and run on systems like this one
 

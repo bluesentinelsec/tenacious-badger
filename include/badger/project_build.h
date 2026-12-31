@@ -42,6 +42,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /** @brief What to build, and how. Zero-initialize with #TB_PROJECT_BUILD_OPTIONS_INIT. */
 typedef struct tb_project_build_options
@@ -115,21 +116,54 @@ TB_API int tb_project_build(const tb_project_build_options *options, char **prog
 TB_API int tb_project_run(const tb_project_build_options *options, const char *const *arguments,
                           size_t argument_count);
 
+/** @brief Which of a project's tests to run, and how. Zero-initialize with
+ * #TB_PROJECT_TEST_OPTIONS_INIT, which runs every one. A test's name is `suite.case`. */
+typedef struct tb_project_test_options
+{
+    /** Only the tests whose names hold this text; NULL for every one. Borrowed, as all the
+     * text here is. */
+    const char *run;
+    /** `run` is the whole name of a test. Not read without `run`. */
+    bool exact;
+    /** Leave out the tests whose names hold this text; NULL for none. */
+    const char *skip;
+    /** Only the tests that failed when they last ran. `run` and `skip` are
+     * then not read. */
+    bool failed;
+    /** Write the names of the tests that would run, one to a line on the console's output, and
+     * run none. */
+    bool list;
+    /** Start no more tests once one has failed. */
+    bool fail_fast;
+    /** Run each test as many times as this, or until it fails, to find one that fails now and
+     * then; 0 is once. */
+    uint32_t repeat;
+    /** How many tests run at once; 0 for as many as the machine has processors. */
+    uint32_t jobs;
+    /** Write a report here too, in JUnit's XML, which CI systems and editors read; from the
+     * project's directory, unless absolute. NULL for none. */
+    const char *junit;
+} tb_project_test_options;
+
+/** @brief Every test, once. */
+#define TB_PROJECT_TEST_OPTIONS_INIT {NULL, false, NULL, false, false, false, 0, 0, NULL}
+
 /**
  * @brief Build a project, then run its tests: every `*_test.c` under `src/`.
  *
  * Each case runs in a process of its own, by CTest, which reports on the
- * process's own standard output.
+ * process's own standard output, with all that a test wrote where the build is verbose, and
+ * what a failing one wrote in any case.
  *
  * @param options Required; `options->directory` is required.
- * @param text Runs only the tests whose names, `suite.case`, hold this text; NULL
- * for every one.
- * @return #TB_BUILD_EXIT_SUCCESS when every test passed, or the project has none;
- * #TB_BUILD_EXIT_FAILURE when one failed, when none holds `text`, or when the
- * project was not built, said.
+ * @param tests Which tests, and how; NULL for every one, once.
+ * @return #TB_BUILD_EXIT_SUCCESS when every test that ran passed, or the project has none, or
+ * none failed last; #TB_BUILD_EXIT_FAILURE when one failed, when `run` or `skip` leaves none, or
+ * when the project was not built, said.
  * @par Threading Stage-owned by the calling thread until the tests end.
  */
-TB_API int tb_project_test(const tb_project_build_options *options, const char *text);
+TB_API int tb_project_test(const tb_project_build_options *options,
+                           const tb_project_test_options *tests);
 
 /**
  * @brief Move a project to another engine than the one it is built with: what its

@@ -1,4 +1,4 @@
-/* A project in C built, run and tested (badger/project_build.h): CMake run on
+/* A project in C built and run (badger/project_build.h): CMake run on
  * the project's own CMakeLists.txt, with the compiler the host adapter finds
  * and the engine that the project or the caller names (build_engine.c). */
 #include "build_native.h"
@@ -242,7 +242,7 @@ done:
 }
 
 /* The processors there are, as text for `--parallel`. */
-static char *tb_build_parallel(void)
+char *tb_build_parallel(void)
 {
     tb_system_processors processors = {0};
     tb_system_get_processors(&processors);
@@ -445,10 +445,8 @@ bool tb_build_native_run(tb_build_native *native, const tb_project_build_options
     return true;
 }
 
-/* Runs a program with the process's own streams, and gives its exit code;
- * TB_BUILD_EXIT_FAILURE, said, when it could not be run. */
-static int tb_build_run_inherited(const tb_build_session *session, const char *program,
-                                  const char *const *arguments, size_t count)
+int tb_build_run_inherited(const tb_build_session *session, const char *program,
+                           const char *const *arguments, size_t count)
 {
     tb_process_command command = TB_PROCESS_COMMAND_INIT;
     tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
@@ -496,75 +494,6 @@ int tb_project_run(const tb_project_build_options *options, const char *const *a
     if (tb_build_native_run(&native, options))
     {
         code = tb_build_run_inherited(&native.session, native.built, arguments, argument_count);
-    }
-    else
-    {
-        code = native.failure;
-    }
-    tb_build_native_release(&native);
-    return code;
-}
-
-/* CTest, which is installed beside CMake. */
-static char *tb_build_ctest(const tb_build_session *session)
-{
-    static const char suffix[] = "cmake.exe";
-    const char *const cmake = session->toolchain.cmake;
-    if (!tb_str_ends_with(cmake, suffix))
-    {
-        return tb_str_dup(NULL, "ctest");
-    }
-    char *const directory = tb_str_sub(NULL, cmake, 0, tb_str_length(cmake) - (sizeof(suffix) - 1));
-    char *const ctest = tb_str_cat(NULL, directory, "ctest.exe");
-    tb_str_free(NULL, directory);
-    return ctest;
-}
-
-/* A pattern of CTest's that matches text and nothing else. */
-static char *tb_build_literal_pattern(const char *text)
-{
-    tb_text_builder pattern = {0};
-
-    tb_text_builder_init(&pattern, NULL);
-    for (size_t index = 0; text[index] != '\0'; index++)
-    {
-        if (tb_str_find_char("\\.+*?[](){}^$|", 0, TB_STR_END, text[index]) != TB_STR_NOT_FOUND)
-        {
-            tb_text_builder_append_byte(&pattern, '\\');
-        }
-        tb_text_builder_append_byte(&pattern, text[index]);
-    }
-    return tb_text_builder_finish_cstr(&pattern, NULL);
-}
-
-int tb_project_test(const tb_project_build_options *options, const char *text)
-{
-    tb_build_native native = TB_ZERO;
-    int code = TB_BUILD_EXIT_FAILURE;
-
-    if (tb_build_native_run(&native, options))
-    {
-        char *const ctest = tb_build_ctest(&native.session);
-        char *const parallel = tb_build_parallel();
-        char *const pattern = text != NULL ? tb_build_literal_pattern(text) : NULL;
-        /* A project may have no tests yet; text that no test holds is a mistake. */
-        const char *const arguments[] = {"--test-dir",
-                                         native.tree,
-                                         "--build-config",
-                                         native.session.configuration,
-                                         "--output-on-failure",
-                                         "--parallel",
-                                         parallel,
-                                         text != NULL ? "--no-tests=error" : "--no-tests=ignore",
-                                         "--tests-regex",
-                                         pattern};
-        const size_t count = sizeof(arguments) / sizeof(arguments[0]) - (text != NULL ? 0 : 2);
-        code = tb_build_run_inherited(&native.session, ctest, arguments, count) == 0
-                   ? TB_BUILD_EXIT_SUCCESS
-                   : TB_BUILD_EXIT_FAILURE;
-        tb_str_free(NULL, pattern);
-        tb_str_free(NULL, parallel);
-        tb_str_free(NULL, ctest);
     }
     else
     {

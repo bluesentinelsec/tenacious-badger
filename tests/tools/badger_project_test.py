@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import time
+from xml.etree import ElementTree
 
 cmake, build, configuration, work = sys.argv[1], *map(str, sys.argv[2:4]), Path(sys.argv[4])
 prefix = work / 'prefix'
@@ -90,11 +91,36 @@ expect(status == 1 and 'greeting.greets_a_name' in out and 'Hello, Seattle!' in 
        'a failing test fails, and says why', out, err)
 status, out, err = run(project, 'test', '--run', 'no.such*test')
 expect(status == 1, 'no test of that name', out, err)
-edit(greeting, '"%s, %s!", words_hail(), name', '"Hello, %s!", name')
+status, out, err = run(project, 'test', '--list')
+names = ['greeting.greets_a_name', 'greeting.cuts_a_name_that_does_not_fit']
+expect(status == 0 and sorted(out.split()) == sorted(names), 'the names of the tests', out, err)
+status, out, err = run(project, 'test', '--list', '--skip', 'cuts')
+expect(status == 0 and out.split() == names[:1], 'all but one', out, err)
+status, out, err = run(project, 'test', '--list', '--run', 'greets', '--exact')
+expect(status == 1 and out == '' and 'no test has such a name' in err, 'part of a name', out, err)
+status, out, err = run(project, 'test', '--list', '--run', names[1], '--exact')
+expect(status == 0 and out.split() == names[1:], 'a whole name', out, err)
+
+# Only what failed, until it passes; at the first failure, nothing more; and a report.
+edit(greeting, '"%s, %s!", words_hail(), name', '"Hello, %s?", name')
+status, out, err = run(project, 'test')
+expect(status == 1, 'one of the two fails', out, err)
+status, out, err = run(project, 'test', '--failed', '--junit', 'out/tests.xml')
+expect(status == 1 and names[0] in out and names[1] not in out, 'what failed', out, err)
+report = ElementTree.parse(project / 'out/tests.xml').getroot()
+expect([case.get('name') for case in report.iter('testcase')] == names[:1]
+       and report.get('failures') == '1', 'the report', out, err)
+status, out, err = run(project, 'test', '--fail-fast', '--jobs', '1', '--repeat', '3')
+expect(status == 1, 'the first failure', out, err)
+edit(greeting, '"Hello, %s?", name', '"Hello, %s!", name')
 status, out, err = run(project, 'test', '--run', 'greeting.greets')
 expect(status == 0 and 'greets_a_name' in out and 'cuts_a_name' not in out, 'one test', out, err)
 status, out, err = run(project, 'test')
 expect(status == 0 and '100% tests passed' in out, 'every test', out, err)
+status, out, err = run(project, 'test', '--failed')
+expect(status == 0 and out == '' and 'No test failed' in err, 'nothing failed last', out, err)
+status, out, err = run(project, 'test', '--repeat', '3', '--run', names[0], '--exact')
+expect(status == 0 and out.count('Passed') == 3, 'one test three times', out, err)
 
 # An error of the compiler's is shown, and nothing older is run.
 edit(greeting, 'void greeting_write', 'not_a_type greeting_write')
@@ -165,6 +191,9 @@ for arguments, status_wanted, said in [
         (['build', '--debug', '--release'], 2, 'give one of them'),
         (['run', '--debug', '--release'], 2, 'give one of them'),
         (['test', '--debug', '--release'], 2, 'give one of them'),
+        (['test', '--failed', '--run', 'greeting'], 2, 'without --run'),
+        (['test', '--exact'], 2, 'give --run too'),
+        (['test', '--repeat', '0'], 2, 'repeat'),
         (['package', '--out', 'elsewhere'], 2, 'out'),
         (['test', '--json'], 2, '--json is not implemented')]:
     status, out, err = run(moved, *arguments)

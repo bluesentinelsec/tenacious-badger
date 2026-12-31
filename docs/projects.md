@@ -190,7 +190,7 @@ A tool in Ruby has no `engine`: the `badger` that is installed runs it and ships
 | --- | --- |
 | `badger build` | Builds the program and its tests, and writes the program's path, alone, on standard output |
 | `badger run [--args ARGUMENTS...]` | Builds, then runs the program, so that what runs is never older than its source. The program has badger's streams and current directory, and its exit code is badger's |
-| `badger test [--run TEXT]` | Builds, then runs every `*_test.c`, each case in a process of its own, or only those whose names hold `TEXT` |
+| `badger test [--run TEXT]` | Builds, then runs every `*_test.c`, each case in a process of its own, or [only some](#choosing-tests) |
 
 - **A build is one to debug** unless `--release` is given. Each is kept, in `out/debug`
   and `out/release`, so that only what changed is compiled again.
@@ -221,6 +221,26 @@ Run all of it again once a file was added or removed: Visual Studio reads its pr
 before CMake writes them anew. `badger build` sees to that itself.
 
 The program is `out/build/bin/Debug/<binary>`, with every generator.
+
+### Choosing tests
+
+A test's name is `suite.case`: `TB_TEST(greeting, greets_a_name)` is `greeting.greets_a_name`.
+
+| Flag of `badger test` | Does |
+| --- | --- |
+| `--list` | Writes the names of the tests that would run, one to a line, and runs none |
+| `--run TEXT` | Runs those whose names hold the text: a suite, a case or a part of either |
+| `--exact` | Takes `--run`'s text for a whole name |
+| `--skip TEXT` | Leaves out those whose names hold the text |
+| `--failed` | Runs those that failed when they last ran |
+| `--fail-fast` | Starts no more once one has failed |
+| `--repeat COUNT` | Runs each so many times, or until it fails, to find one that fails now and then |
+| `--jobs COUNT` | Runs so many at once; `--jobs 1` runs one after another |
+| `--junit PATH` | Writes a report too, in JUnit's XML, which CI systems and editors read |
+
+They go together, but for `--failed`, which chooses the tests itself. `badger --verbose test` shows
+all that each test writes, and not only what a failing one does. To step through a test, open
+`program_tests`, in `out/debug`, in a debugger, with the name of the test as its argument.
 
 ## Its files
 
