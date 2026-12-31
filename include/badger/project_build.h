@@ -73,7 +73,8 @@ typedef struct tb_project_build_options
 } tb_project_build_options;
 
 /** @brief Options with every field at its default. */
-#define TB_PROJECT_BUILD_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO, NULL, TB_BUILD_FILES_INIT}
+#define TB_PROJECT_BUILD_OPTIONS_INIT                                                              \
+    {NULL, false, false, NULL, TB_COLOR_AUTO, NULL, TB_BUILD_FILES_INIT}
 
 /**
  * @brief Build a project's program and its tests.

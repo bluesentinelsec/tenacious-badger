@@ -7,13 +7,13 @@
  * the order of their names, and nothing of when or where is written.
  *
  * cmake/BadgerFiles.cmake runs it (docs/consuming.md). */
+#include "badger/pack.h"
 #include "badger/cli.h"
 #include "badger/crash.h"
 #include "badger/file.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/memory.h"
-#include "badger/pack.h"
 #include "badger/package.h"
 #include "badger/path.h"
 #include "badger/process.h"
@@ -157,9 +157,8 @@ static void pack_write_bytes(tb_text_builder *source)
 /* The directories that the program reads where they are. */
 static void pack_write_live(tb_text_builder *source)
 {
-    tb_text_builder_append_format(source,
-                                  "static const tb_vfs_live_directory %s_directories[] = {\n",
-                                  pack_symbol);
+    tb_text_builder_append_format(
+        source, "static const tb_vfs_live_directory %s_directories[] = {\n", pack_symbol);
     for (size_t index = 0; index < pack_live_count; index++)
     {
         const size_t equals = tb_str_find_char(pack_live[index], 0, TB_STR_END, '=');
@@ -182,7 +181,7 @@ static bool pack_write_source(size_t size)
 
     tb_text_builder_init(&source, NULL);
     tb_text_builder_append_format(&source, "/* Written by badger-pack. Not edited by hand. */\n"
-                                         "#include \"badger/vfs.h\"\n\n");
+                                           "#include \"badger/vfs.h\"\n\n");
     if (pack_key_function != NULL)
     {
         tb_text_builder_append_format(&source, "void %s(uint8_t key[32]);\n", pack_key_function);
@@ -363,8 +362,8 @@ static int pack_main(const tb_cli_outcome *outcome, void *context)
     options.entries = pack_entries;
     options.entry_count = pack_entry_count;
     options.key = pack_key_file != NULL ? key : NULL;
-    const bool good = pack_split() && (pack_key_file == NULL || pack_read_key(key)) &&
-                      pack_write(&options);
+    const bool good =
+        pack_split() && (pack_key_file == NULL || pack_read_key(key)) && pack_write(&options);
     pack_release();
     return good ? EXIT_SUCCESS : EXIT_FAILURE;
 }
