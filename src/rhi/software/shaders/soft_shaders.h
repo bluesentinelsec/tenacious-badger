@@ -34,6 +34,9 @@ extern const tb_soft_shader tb_soft_shader_DebugLines_MainPS;
 extern const tb_soft_shader tb_soft_shader_DebugLinesOutput_MainPS;
 extern const tb_soft_shader tb_soft_shader_DeferredLighting_MainPS;
 extern const tb_soft_shader tb_soft_shader_DeferredLightingUnshadowed_MainPS;
+extern const tb_soft_shader tb_soft_shader_FlashingMeter_MainPS;
+extern const tb_soft_shader tb_soft_shader_FlashingSpread_MainPS;
+extern const tb_soft_shader tb_soft_shader_FlashingLimit_MainPS;
 extern const tb_soft_shader tb_soft_shader_HdrOutput_MainPS;
 extern const tb_soft_shader tb_soft_shader_Material_MainVS;
 extern const tb_soft_shader tb_soft_shader_Material_MainPS;
@@ -59,7 +62,7 @@ extern const tb_soft_shader tb_soft_shader_Upscale_MainPS;
 extern const tb_soft_shader tb_soft_shader_UpscalerGuides_MainPS;
 extern const tb_soft_shader tb_soft_shader_UpscalerMotion_MainPS;
 
-#define TB_SOFT_SHADER_COUNT 53
+#define TB_SOFT_SHADER_COUNT 56
 extern const tb_soft_shader *const tb_soft_shaders[TB_SOFT_SHADER_COUNT];
 
 #endif

@@ -403,6 +403,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
         (tb_color_vision)tb_setting_choice(engine->accessibility.color_blind_mode);
     quality->color_vision_strength =
         (float)tb_setting_number(engine->accessibility.color_blind_strength);
+    quality->reduce_flashing = tb_setting_boolean(engine->accessibility.reduce_flashing);
     if (textures < TB_QUALITY_LEVELS)
     {
         quality->texture_side = tb_quality_texture_sides[textures];

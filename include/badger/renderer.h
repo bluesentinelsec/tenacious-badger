@@ -224,6 +224,10 @@ typedef struct tb_renderer_quality
     tb_color_vision color_vision;
     /** How much of the correction is made, from 0, none, to 1. */
     float color_vision_strength;
+    /** Hold back what flashes, in all that is shown: any part of the picture may flash once,
+     * and once more a second. What would flash sooner, or turn a saturated red again, stays
+     * near what was shown before. A frame generator rests meanwhile. */
+    bool reduce_flashing;
     /** The most texels a side of a texture made from then on with mipmaps (tb_texture_create()):
      * a larger one is halved until it is not, which takes less memory; 0 for any size. Light
      * and cubes are left as they are. */

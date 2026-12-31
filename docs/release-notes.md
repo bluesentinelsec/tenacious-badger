@@ -1897,3 +1897,7 @@ holds code alone and hid the warning from every compile after the first.
 `accessibility.color_blind_mode` and `accessibility.color_blind_strength` correct the colors of all
 that is shown for a player who does not tell red from green, or blue from green
 (`tb_renderer_quality::color_vision`), on every graphics backend. Both options menus show them.
+
+`accessibility.reduce_flashing` holds back what flashes, for a player whom that harms
+(`tb_renderer_quality::reduce_flashing`): any part of the picture may flash once, and once more a
+second, by the measure of WCAG 2.2, where the guideline allows three. Both options menus show it.

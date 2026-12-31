@@ -58,6 +58,12 @@
 /Engine/Private/DeferredLightingUnshadowed.hlsl vertex MainVS
 /Engine/Private/DeferredLightingUnshadowed.hlsl pixel  MainPS
 /Engine/Private/GenerateMips.hlsl        compute   MainCS
+/Engine/Private/FlashingMeter.hlsl       vertex    MainVS
+/Engine/Private/FlashingMeter.hlsl       pixel     MainPS
+/Engine/Private/FlashingSpread.hlsl      vertex    MainVS
+/Engine/Private/FlashingSpread.hlsl      pixel     MainPS
+/Engine/Private/FlashingLimit.hlsl       vertex    MainVS
+/Engine/Private/FlashingLimit.hlsl       pixel     MainPS
 /Engine/Private/HdrOutput.hlsl           vertex    MainVS
 /Engine/Private/HdrOutput.hlsl           pixel     MainPS
 /Engine/Private/Material.hlsl            vertex    MainVS

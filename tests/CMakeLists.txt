@@ -538,7 +538,7 @@ if(WIN32 OR (TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER))
         render/lighting_frame_test.c render/light_shadows_frame_test.c render/material_frame_test.c
         render/compressed_textures_frame_test.c render/mesh_levels_frame_test.c
         render/particles_frame_test.c
-        render/picture_frame_test.c render/render_model_frame_test.c render/renderer_frame_test.c
+        render/picture_frame_test.c render/flashing_frame_test.c render/render_model_frame_test.c render/renderer_frame_test.c
         render/skinning_frame_test.c render/sky_frame_test.c render/text_frame_test.c
         render/viewport_frame_test.c gui/gui_frame_test.c gui/gui_look_frame_test.c)
 endif()

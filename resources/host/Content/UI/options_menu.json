@@ -8,6 +8,7 @@
     {"name": "text_size", "type": "int", "setting": "accessibility.text_size", "deferred": true},
     {"name": "color_blind_mode", "type": "int", "setting": "accessibility.color_blind_mode", "deferred": true},
     {"name": "color_blind_strength", "type": "float", "setting": "accessibility.color_blind_strength", "deferred": true},
+    {"name": "reduce_flashing", "type": "bool", "setting": "accessibility.reduce_flashing", "deferred": true},
     {
       "name": "window_mode",
       "type": "int",
@@ -1435,6 +1436,16 @@
                       "length": 480, "show_value": true, "format": "%.2f"
                     },
                     "grid": {"row": 3, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                  },
+                  {
+                    "kind": "label", "name": "reduce_flashing_label",
+                    "properties": {"style": "Field.Label", "text": "Reduce flashing"},
+                    "grid": {"row": 4, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                  },
+                  {
+                    "kind": "checkbutton", "name": "reduce_flashing",
+                    "properties": {"variable": "reduce_flashing", "text": "Hold back flashes and strobes"},
+                    "grid": {"row": 4, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   }
                 ]
               }

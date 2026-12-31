@@ -291,6 +291,10 @@ static const char *tb_generation_rests(const tb_renderer *renderer)
     {
         return "the window is changing";
     }
+    if (renderer->quality.reduce_flashing)
+    {
+        return "flashing is reduced, which made frames would undo";
+    }
     return NULL;
 }
 
@@ -471,7 +475,7 @@ void tb_renderer_generation_record(tb_renderer *renderer, tb_generation_recordin
                              renderer->hdr.on ? TB_RENDERER_HDR10_FORMAT : TB_RENDERER_COLOR_FORMAT,
                          .width = renderer->width, .height = renderer->height),
             "scene without the interface, finished");
-        tb_renderer_finish_record(renderer, &recording->finish, recording->scene, encoded);
+        tb_renderer_finish_record(renderer, &recording->finish, recording->scene, false, encoded);
         recording->scene = encoded;
     }
     if (temporal->full_motion.id == 0)

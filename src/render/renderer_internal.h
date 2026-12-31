@@ -528,6 +528,24 @@ typedef struct tb_renderer_hdr
     tb_rhi_pipeline encode_pipeline;
 } tb_renderer_hdr;
 
+/* What the limit on flashing keeps between frames (flashing.c). */
+typedef struct tb_flashing
+{
+    tb_rhi_pipeline meter_pipeline; /* made when it is first asked for */
+    tb_rhi_pipeline spread_pipeline;
+    tb_rhi_pipeline limit_pipeline;
+    tb_rhi_texture shown[2]; /* what was shown, one read while the other is written */
+    tb_rhi_texture cells[2];
+    tb_rhi_state state[2]; /* of a frame's both */
+    uint32_t written;      /* the one the next frame writes */
+    uint32_t width;        /* what they were made for */
+    uint32_t height;
+    tb_rhi_format format;
+    uint64_t metered; /* when, by tb_platform_clock_nanoseconds() */
+    bool follows;     /* the other holds the last frame's */
+    bool refused;     /* it could not be, on this device */
+} tb_flashing;
+
 struct tb_renderer
 {
     tb_rhi_device *device;
@@ -617,8 +635,9 @@ struct tb_renderer
     tb_rhi_pipeline brightness_pipeline;          /* made when a brightness is first asked for */
     bool brightness_refused;                      /* it could not be, on this device */
     bool finishing;                               /* this frame ends with a pass of its own */
-    tb_light_slot *lights;                        /* the scene's, by slot */
-    size_t light_slots;                           /* in use or freed */
+    tb_flashing flashing;
+    tb_light_slot *lights; /* the scene's, by slot */
+    size_t light_slots;    /* in use or freed */
     size_t light_capacity;
     tb_packed_light *packed_lights; /* the frame's, as shaders read them */
     size_t packed_capacity;
@@ -1850,11 +1869,26 @@ void tb_renderer_upscale_record_opacity(tb_renderer *renderer, tb_upscale_record
 void tb_renderer_copy_record(tb_renderer *renderer, tb_upscale_recording *recording,
                              tb_render_graph_texture source, tb_render_graph_texture image);
 
+/* A frame's passes that limit flashing (flashing.c). */
+typedef struct tb_flashing_recording
+{
+    tb_renderer *renderer;
+    tb_render_graph_texture drawn;
+    tb_render_graph_texture last;       /* the last frame, as it was shown */
+    tb_render_graph_texture last_cells; /* what its cells had left */
+    tb_render_graph_texture shown;
+    tb_render_graph_texture cells;
+    tb_render_graph_texture shares; /* how much of the way to `drawn` each cell goes */
+    bool follows;
+    float seconds;
+} tb_flashing_recording;
+
 /* The last pass of a frame, which writes what was drawn as it is shown. */
 typedef struct tb_finish_recording
 {
     tb_renderer *renderer;
     tb_render_graph_texture source;
+    bool changed; /* the source has the player's brightness and colors already */
 } tb_finish_recording;
 
 /* The pipelines and the format that draw into what the frame shows. */
@@ -1890,9 +1924,8 @@ void tb_renderer_hdr_refuse(tb_renderer *renderer, const char *why);
 /* Off, its pipelines gone, with the GPU idle and the device alive: a frame that
  * may show it turns it on again. */
 void tb_renderer_hdr_stop(tb_renderer *renderer);
-/* Add the pass that writes `source`, drawn in TB_RENDERER_HDR_FORMAT, as HDR10. */
-void tb_renderer_hdr_record(tb_renderer *renderer, tb_finish_recording *recording,
-                            tb_render_graph_texture source, tb_render_graph_texture output);
+/* Add the pass that writes a recording's source, drawn in TB_RENDERER_HDR_FORMAT, as HDR10. */
+void tb_renderer_hdr_record(tb_finish_recording *recording, tb_render_graph_texture output);
 /* The power of what is shown that is the player's brightness: 1 as the game was made. */
 float tb_renderer_brightness_power(const tb_renderer *renderer);
 /* What a last pass multiplies the colors by, in linear light: a row for each of red, green
@@ -1912,13 +1945,26 @@ void tb_color_vision_correction(tb_color_vision vision, float strength,
 bool tb_renderer_brightens(tb_renderer *renderer);
 /* Its pipeline gone, with the GPU idle and the device alive. */
 void tb_renderer_brightness_stop(tb_renderer *renderer);
-/* Add the pass that writes `source`, brightened and corrected, into `output`, both of the swap
- * chain's format. */
-void tb_renderer_brightness_record(tb_renderer *renderer, tb_finish_recording *recording,
-                                   tb_render_graph_texture source, tb_render_graph_texture output);
-/* Add whichever pass ends the frame: HDR10's, or the brightness's. */
+/* Add the pass that writes a recording's source, brightened and corrected, into `output`, both
+ * of the swap chain's format. */
+void tb_renderer_brightness_record(tb_finish_recording *recording, tb_render_graph_texture output);
+/* Whether this frame's flashing is limited, asked once a frame: the pipelines and textures are
+ * made here, and what was shown is let go where it is not. */
+bool tb_renderer_limits_flashing(tb_renderer *renderer);
+/* They go, with the device alive. */
+void tb_renderer_flashing_stop(tb_renderer *renderer);
+/* What was shown is lost with the device's memory: the next frame follows none. */
+void tb_renderer_flashing_forget(tb_renderer *renderer);
+/* Add the passes that make of `drawn` what may be shown of it, which they give, with the
+ * player's brightness and colors, for the pass that ends the frame. */
+tb_render_graph_texture tb_renderer_flashing_record(tb_renderer *renderer,
+                                                    tb_flashing_recording *recording,
+                                                    tb_render_graph_texture drawn);
+/* Add whichever pass ends the frame: HDR10's, or the brightness's. `source` is as drawn, or
+ * `changed` by the passes that limit flashing. */
 void tb_renderer_finish_record(tb_renderer *renderer, tb_finish_recording *recording,
-                               tb_render_graph_texture source, tb_render_graph_texture output);
+                               tb_render_graph_texture source, bool changed,
+                               tb_render_graph_texture output);
 /* HDR10's pixels as BGRA in sRGB, in place, whose white is `white` nits: what is
  * brighter is white. */
 void tb_hdr_to_standard(uint8_t *pixels, size_t count, float white);

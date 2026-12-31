@@ -480,7 +480,7 @@ the Steam Deck's, and a player can still make it larger or smaller.
 | `accessibility.color_blind_mode` | `off`, `protanopia`, `deuteranopia`, `tritanopia` | `off` | [the renderer](renderer.md#color-vision): of the scene and the interface alike |
 | `accessibility.color_blind_strength` | number, 0 to 1 | `1.0` | the renderer: how much of the correction is made |
 | `accessibility.camera_shake` | number, 0 to 1 | `1.0` | the game, to come |
-| `accessibility.reduce_flashing` | boolean | `false` | the renderer, to come |
+| `accessibility.reduce_flashing` | boolean | `false` | [the renderer](renderer.md#flashing): what flashes too often is held back |
 
 ### Language
 
