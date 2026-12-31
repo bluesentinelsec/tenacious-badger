@@ -282,29 +282,14 @@ static bool tb_build_move_engine(tb_build_session *session, const char *own, con
     return good;
 }
 
-int tb_project_upgrade(const tb_project_build_options *options)
+/* Moves a loaded project to the engine asked for; NULL for the newest. False, said. */
+static bool tb_build_upgrade(tb_build_session *session, const char *asked)
 {
-    tb_build_native native = TB_ZERO;
-    tb_build_session *const session = &native.session;
-    char *version = NULL;
-    bool good = false;
-
-    TB_ASSERT(options != NULL && options->directory != NULL);
-    native.options.directory = options->directory;
-    native.options.verbose = options->verbose;
-    native.options.console = options->console;
-    native.options.color = options->color;
-    tb_build_session_begin(session, &native.options);
-    session->native = true;
-    if (!tb_build_load_project(session) ||
-        (options->engine != NULL && !tb_build_check_named(session, options->engine)) ||
-        !tb_build_find_toolchain(session))
-    {
-        goto done;
-    }
     const char *const own =
         session->project.engine != NULL ? session->project.engine : TB_ENGINE_VERSION_NEWEST;
-    const char *to = options->engine;
+    const char *to = asked;
+    char *version = NULL;
+
     if (to == NULL)
     {
         to = tb_build_newest(session, own, &version);
@@ -315,9 +300,27 @@ int tb_project_upgrade(const tb_project_build_options *options)
         version = tb_build_fetch_version(session, to);
         to = version != NULL ? to : NULL;
     }
-    good = to != NULL && tb_build_move_engine(session, own, to, version);
-done:
+    const bool good = to != NULL && tb_build_move_engine(session, own, to, version);
     tb_str_free(NULL, version);
+    return good;
+}
+
+int tb_project_upgrade(const tb_project_build_options *options)
+{
+    tb_build_native native = TB_ZERO;
+    tb_build_session *const session = &native.session;
+
+    TB_ASSERT(options != NULL && options->directory != NULL);
+    native.options.directory = options->directory;
+    native.options.verbose = options->verbose;
+    native.options.console = options->console;
+    native.options.color = options->color;
+    tb_build_session_begin(session, &native.options);
+    session->native = true;
+    const bool good = tb_build_load_project(session) &&
+                      (options->engine == NULL || tb_build_check_named(session, options->engine)) &&
+                      tb_build_find_toolchain(session) &&
+                      tb_build_upgrade(session, options->engine);
     tb_build_flush(session);
     tb_build_native_release(&native);
     return good ? TB_BUILD_EXIT_SUCCESS : TB_BUILD_EXIT_FAILURE;
