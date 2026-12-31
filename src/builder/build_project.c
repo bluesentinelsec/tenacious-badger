@@ -108,6 +108,7 @@ static bool tb_build_read_manifest(tb_build_session *session, tb_project *loaded
     project->id = tb_build_manifest_string(root, "id");
     project->module = tb_build_manifest_string(root, "module");
     project->type = tb_str_dup(NULL, tb_project_type(loaded));
+    project->engine = tb_build_manifest_string(root, "engine");
     project->homepage = tb_build_manifest_string(root, "homepage");
     project->macos_bundle_id = tb_build_manifest_string(root, "platforms.macos.bundle_id");
     project->macos_category = tb_build_manifest_string(root, "platforms.macos.category");
@@ -218,6 +219,7 @@ void tb_build_project_release(tb_build_project *project)
                       &project->module,
                       &project->icon,
                       &project->type,
+                      &project->engine,
                       &project->homepage,
                       &project->macos_bundle_id,
                       &project->macos_category,

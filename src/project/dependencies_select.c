@@ -6,6 +6,7 @@
 
 #include "badger/array.h"
 #include "badger/assert.h"
+#include "badger/engine_version.h"
 #include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/runtime.h"
@@ -617,7 +618,10 @@ static tb_dependencies_result tb_select_check_engine(tb_select_work *work)
         const tb_select_node *const node = tb_select_node_at(work, choice->node);
         tb_semver needed = TB_SEMVER_INIT;
 
-        if (!choice->live || node->manifest->engine[0] == '\0')
+        /* The newest engine, one commit's and a directory's have no version to compare. */
+        const tb_engine_version kind = tb_engine_version_read(node->manifest->engine);
+        if (!choice->live || node->manifest->engine[0] == '\0' ||
+            (kind != TB_ENGINE_VERSION_NONE && kind != TB_ENGINE_VERSION_RELEASE))
         {
             continue;
         }

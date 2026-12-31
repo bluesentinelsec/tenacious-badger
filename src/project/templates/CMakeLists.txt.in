@@ -4,5 +4,5 @@
 cmake_minimum_required(VERSION 3.25)
 project(@BINARY@ LANGUAGES @LANGUAGES@)
 enable_testing()
-find_package(TenaciousBadger REQUIRED CONFIG)
+include(cmake/badger.cmake)
 badger_project()

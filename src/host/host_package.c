@@ -19,11 +19,13 @@
 int tb_host_command_package(const tb_command_call *call)
 {
     bool no_check = false;
+    const char *engine = NULL;
     const tb_cli_option options[] = {
         {.long_name = "no-check",
          .help = "Do not unpack the archive and run its program with --version: for a program "
                  "that does not answer it.",
          .flag = &no_check},
+        tb_host_engine_option(&engine),
     };
     const tb_cli_command command = {
         .name = call->name,
@@ -59,7 +61,8 @@ int tb_host_command_package(const tb_command_call *call)
     const tb_project_package_options package = {.directory = directory,
                                                 .no_check = no_check,
                                                 .verbose = call->style->verbosity > 0,
-                                                .color = call->style->color};
+                                                .color = call->style->color,
+                                                .engine = engine};
     const int code = tb_project_package(&package, &archive);
     if (code == TB_BUILD_EXIT_SUCCESS)
     {

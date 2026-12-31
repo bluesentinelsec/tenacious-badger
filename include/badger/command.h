@@ -429,16 +429,16 @@ TB_API tb_cli_option tb_command_args_option(const char *const **arguments, size_
 
 /**
  * @brief Refuse what may only come after `--args`: a word that is not an
- * option, or `--`, before it. The command's own options must give their
- * values as `--name=value`. Writes "NAME: error: use --args to pass
+ * option, or `--`, before it. The value of an option of the command's own is
+ * neither, as in `--name value`. Writes "NAME: error: use --args to pass
  * arguments to the program" with tb_command_usage_error(). A command line
  * that asks for help before `--args` passes, for the command's parse to
  * give the help.
- * @param call Required.
+ * @param call Required. @param command Required: the command, with its options.
  * @return Whether the command line is right; false after the error is written,
  * and the command exits with #TB_CLI_EXIT_USAGE.
  */
-TB_API bool tb_command_check_args(const tb_command_call *call);
+TB_API bool tb_command_check_args(const tb_command_call *call, const tb_cli_command *command);
 
 /** @brief Name a result, for a message: "a command of that name is
  * registered already".

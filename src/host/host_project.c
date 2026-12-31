@@ -3,6 +3,7 @@
  * which badger/tool.h runs. */
 #include "host_commands.h"
 
+#include "badger/cli.h"
 #include "badger/data.h"
 #include "badger/process.h"
 #include "badger/project.h"
@@ -37,6 +38,30 @@ static bool tb_host_project_is(const char *directory, bool ruby)
     }
     tb_data_registry_destroy(registry);
     return is;
+}
+
+tb_cli_option tb_host_engine_option(const char **engine)
+{
+    const tb_cli_option option = {
+        .long_name = "engine",
+        .name = "ENGINE",
+        .help = "Build a project in C with another badger library than its own, this time "
+                "alone: latest, a release such as 0.14.0, a commit, or the directory of a copy. "
+                "BADGER_ENGINE, in the environment, is the same for every build. Default: "
+                "\"engine\" in project.json.",
+        .text = engine};
+    return option;
+}
+
+bool tb_host_check_no_engine(const tb_command_call *call, const char *engine)
+{
+    if (engine != NULL)
+    {
+        tb_command_error(call, "a tool in Ruby is run and shipped by the badger you have: "
+                               "--engine is for a project in C");
+        return false;
+    }
+    return true;
 }
 
 bool tb_host_project_is_native(const char *directory)

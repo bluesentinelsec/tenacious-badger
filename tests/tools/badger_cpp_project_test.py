@@ -24,7 +24,8 @@ subprocess.run([cmake, '--install', build, '--config', configuration, '--prefix'
 badger = prefix / 'bin' / ('badger.exe' if os.name == 'nt' else 'badger')
 environment = dict(os.environ, NO_COLOR='1')
 environment['PATH'] = os.pathsep.join([str(Path(cmake).parent), environment.get('PATH', '')])
-environment.pop('CMAKE_PREFIX_PATH', None)
+# The engine that was installed, compiled already, in place of one that is fetched.
+environment['BADGER_ENGINE'] = str(prefix)
 
 
 def run(directory, *arguments, extra=None):

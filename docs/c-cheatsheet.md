@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3273 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3275 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2933,7 +2933,7 @@ A program of commands, `badger <command> <arguments>...`, with its commands in a
 - `int tb_command_usage_error(const tb_command_call *call, const char *format, ...)`: Report a wrong command line that the command found itself, such as two options that cannot go together
 - `int tb_command_finish(const tb_command_call *call, const tb_cli_outcome *outcome)`: Finish a parse of a command's own command line that did not succeed
 - `tb_cli_option tb_command_args_option(const char *const **arguments, size_t *count)`: Declare `--args`, the terminator after which every argument is the program's, word for word (badger/cli.h's...
-- `bool tb_command_check_args(const tb_command_call *call)`: Refuse what may only come after `--args`
+- `bool tb_command_check_args(const tb_command_call *call, const tb_cli_command *command)`: Refuse what may only come after `--args`
 - `const char *tb_command_result_name(tb_command_result result)`: Name a result
 
 ### `badger/process.h`
@@ -3392,11 +3392,12 @@ A tool project shipped as one native program: what `badger build` does (decision
 
 ### `badger/project_build.h`
 
-A project in C built, run, tested and packaged: what `badger build`, `badger run`, `badger test` and `badger package` do in one (decision 0056, docs/projects.md).
+A project in C built, run, tested and packaged: what `badger build`, `badger run`, `badger test`, `badger package` and `badger upgrade` do in one (decisions 0056 and 0059, docs/projects.md).
 
 - `int tb_project_build(const tb_project_build_options *options, char **program)`: Build a project's program and its tests
 - `int tb_project_run(options, arguments, argument_count)`: Build a project, then run its program and wait for it to end
 - `int tb_project_test(const tb_project_build_options *options, const char *text)`: Build a project, then run its tests
+- `int tb_project_upgrade(const tb_project_build_options *options)`: Move a project to another engine than the one it is built with
 - `int tb_project_package(const tb_project_package_options *options, char **archive)`: Package a project's program for people to download and run on systems like this one
 
 ### `badger/project_new.h`
@@ -3458,6 +3459,12 @@ Semantic versions, rigidly checked: `MAJOR.MINOR.PATCH`, with an optional pre-re
 - `bool tb_semver_is_valid(const char *text)`: Whether text is a semantic version
 - `int tb_semver_compare(const tb_semver *left, const tb_semver *right)`: Order two versions by precedence
 - `const char *tb_semver_result_name(tb_semver_result result)`: Say what a result means
+
+### `badger/engine_version.h`
+
+Which engine a project is built with, as its manifest's `engine` and `badger`'s `--engine` say it: the newest release, one release, one commit, or a directory that has one.
+
+- `tb_engine_version tb_engine_version_read(const char *text)`: Read what text says of an engine
 
 ### `badger/vcs.h`
 

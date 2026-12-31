@@ -249,6 +249,8 @@ static const char *tb_new_hint(tb_project_field field)
         return "Whether it is put on GitHub, with gh, and who may see it there.";
     case TB_PROJECT_FIELD_CI:
         return "What checks it after each push.";
+    case TB_PROJECT_FIELD_ENGINE:
+        return "The badger library it is built with.";
     case TB_PROJECT_FIELD_COUNT:
         break;
     }
@@ -287,6 +289,7 @@ static const tb_new_choice *tb_new_choices(tb_project_field field, size_t *count
     case TB_PROJECT_FIELD_ID:
     case TB_PROJECT_FIELD_MODULE:
     case TB_PROJECT_FIELD_DIRECTORY:
+    case TB_PROJECT_FIELD_ENGINE:
     case TB_PROJECT_FIELD_COUNT:
         *count = 0;
         return NULL;
@@ -461,6 +464,10 @@ static void tb_new_summary(tb_new_run *run)
     tb_new_fact(run, "Identifier", TB_PROJECT_FIELD_ID, NULL);
     tb_new_fact(run, "Module", TB_PROJECT_FIELD_MODULE, NULL);
     tb_new_fact(run, "Directory", TB_PROJECT_FIELD_DIRECTORY, NULL);
+    if (tb_project_plan_get(run->plan, TB_PROJECT_FIELD_ENGINE)[0] != '\0')
+    {
+        tb_new_fact(run, "Engine", TB_PROJECT_FIELD_ENGINE, "(fetched by the first build)");
+    }
     tb_new_fact(run, "Version control", TB_PROJECT_FIELD_VCS, tb_new_repository_note(run));
     if (tb_new_on_github(run))
     {
@@ -610,6 +617,7 @@ static bool tb_new_apply_flags(tb_new_run *run, const tb_new_flags *flags)
         TB_PROJECT_FIELD_DESCRIPTION, TB_PROJECT_FIELD_PUBLISHER, TB_PROJECT_FIELD_LICENSE,
         TB_PROJECT_FIELD_COPYRIGHT,   TB_PROJECT_FIELD_ID,        TB_PROJECT_FIELD_MODULE,
         TB_PROJECT_FIELD_VCS,         TB_PROJECT_FIELD_GITHUB,    TB_PROJECT_FIELD_CI,
+        TB_PROJECT_FIELD_ENGINE,
     };
     char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
     char line[TB_NEW_LINE_CAPACITY] = {0};
@@ -1066,13 +1074,19 @@ int tb_host_command_new(const tb_command_call *call)
          .help = "Write a workflow that builds, tests and packages it on Windows, macOS and "
                  "Linux after each push: github, for GitHub Actions. Default: none.",
          .text = &flags.values[TB_PROJECT_FIELD_CI]},
+        {.long_name = "engine",
+         .name = "ENGINE",
+         .help = "The badger library it is built with, which the first build fetches: latest, "
+                 "the newest release then, or one release, such as 0.14.0. badger upgrade "
+                 "moves the project to another. Default: latest.",
+         .text = &flags.values[TB_PROJECT_FIELD_ENGINE]},
         {.long_name = "yes", .help = "Accept every default; ask nothing.", .flag = &flags.yes},
         {.long_name = "dry-run",
          .help = "Show what would be created, and create nothing.",
          .flag = &flags.dry_run},
         {.long_name = "no-scaffold",
          .help = "Leave out the example code and its tests, which show how a project is "
-                 "written. What is left still builds and runs.",
+                 "written. What is left still builds and runs, and in C has one test.",
          .flag = &flags.no_scaffold},
         {.long_name = "quiet", .help = "Say nothing once it is made.", .flag = &flags.quiet},
         {.long_name = "verbose", .help = "Say more.", .flag = &flags.verbose},

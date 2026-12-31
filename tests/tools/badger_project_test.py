@@ -2,8 +2,8 @@
 
     python badger_project_test.py <cmake> <build> <configuration> <work directory>
 
-The build is installed in the work directory first, since a project in C links
-the engine that is installed with badger. Then a command-line tool is made and
+The build is installed in the work directory first, and is the engine the project is
+built with (badger_engine_test.py has a project fetch one). Then a command-line tool is made and
 built, its program's path is what `badger build` writes, and it is run with
 arguments and gives its exit code. A change of its source, and a file added to
 it, are in the next run; an error of the compiler's is shown and stops the run;
@@ -29,7 +29,8 @@ badger = prefix / 'bin' / f'badger{suffix}'
 environment = dict(os.environ, NO_COLOR='1')
 # CMake is found as this test was given it.
 environment['PATH'] = os.pathsep.join([str(Path(cmake).parent), environment.get('PATH', '')])
-environment.pop('CMAKE_PREFIX_PATH', None)
+# The engine that was installed, compiled already, in place of one that is fetched.
+environment['BADGER_ENGINE'] = str(prefix)
 
 
 def run(directory, *arguments, program=badger, extra=None):
@@ -145,20 +146,22 @@ expect(status == 0 and str(moved.resolve()) in str(Path(out.strip().splitlines()
        'built where it moved to', out, err)
 
 # Another badger builds everything anew, though it is installed where this one was.
-tree = next((moved / 'out' / 'debug').glob('**/badger-configured.txt'))
+tree = next((moved / 'out').glob('debug-*/badger-configured.txt'))
 kept = tree.with_name('kept-by-the-same-badger')
 kept.write_text('')
 status, out, err = run(moved, 'build')
 expect(status == 0 and kept.exists(), 'the same badger keeps what it built', out, err)
-version, *others = tree.read_text(encoding='utf-8').splitlines()
-expect(version in run(moved, 'version')[1], 'a build knows its badger', version)
-tree.write_text('\n'.join(['0.0.1', *others, '']), encoding='utf-8', newline='\n')
+known = tree.read_text(encoding='utf-8')
+version = run(moved, 'version')[1].split()[-1].split('+')[0]
+expect(version in known, 'a build knows its badger', version, known)
+tree.write_text(known.replace(version, '0.0.1'), encoding='utf-8', newline='\n')
 status, out, err = run(moved, 'build')
 expect(status == 0 and not kept.exists(), 'another badger builds it anew', out, err)
 
 # What is wrong before a build.
 for arguments, status_wanted, said in [
-        (['build', '--data', 'archive'], 2, 'takes --debug or --release alone'),
+        (['build', '--data', 'archive'], 2, 'takes --debug or --release, and --engine'),
+        (['build', '--engine', './nowhere'], 1, 'nor a directory that has one'),
         (['build', '--debug', '--release'], 2, 'give one of them'),
         (['package', '--obfuscate'], 2, 'obfuscate'),
         (['test', '--json'], 2, '--json is not implemented')]:
@@ -178,12 +181,4 @@ shutil.rmtree(moved / 'out')
 status, out, err = run(moved, 'build')
 expect(status == 1 and 'calls badger_project()' in err, 'no program', out, err)
 (moved / 'CMakeLists.txt').write_text(listing, encoding='utf-8')
-
-# A badger that is not installed has no engine to link, unless it is led to one.
-loose = Path(build) / 'bin'
-loose = next(iter([*loose.glob(f'{configuration}/badger{suffix}'), *loose.glob(f'badger{suffix}')]))
-status, out, err = run(moved, 'build', program=loose)
-expect(status == 1 and 'this badger is not installed' in err, 'not installed', out, err)
-status, out, err = run(moved, 'build', program=loose, extra={'CMAKE_PREFIX_PATH': str(prefix)})
-expect(status == 0, 'led to an installed one', out, err)
 print('badger built, ran and tested a project in C, and said what was wrong with one.')

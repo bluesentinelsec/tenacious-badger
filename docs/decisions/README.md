@@ -73,3 +73,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0056](0056-projects-in-c.md) | `badger` creates, builds, runs, tests and packages projects, in C by default, over CMake; `build` and `package` are two commands; sources are found under `src/` |
 | [0057](0057-projects-in-cpp.md) | A project in C++ is a project in C with `.cpp` files, compiled as C++20 over the same C API; the two languages mix, and its runtime is linked in |
 | [0058](0058-the-project-compiles-as-cpp.md) | MSVC, g++ and clang++ each compile the whole project as C++ and pass its tests; it stays C17, and is built and shipped as C |
+| [0059](0059-projects-fetch-the-engine.md) | A project in C fetches the engine and compiles it with itself: `latest` unless `project.json` names another; `--engine` overrides it for a build, and `badger upgrade` moves it |

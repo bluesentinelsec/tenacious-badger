@@ -7,7 +7,8 @@ The directory holds the archives a release would, as CI's build makes them. The 
 this system's is asked for a game with `--ci github`; then each step of the workflow that
 runs commands is run as GitHub would, in order, in the project: badger is downloaded,
 its checksum compared, and the project tested and packaged. A checksum that is wrong has to
-stop it. bash has to be on PATH, as it is on GitHub's machines.
+stop it. The engine is fetched too, from an archive of this repository's commit, and
+compiled with the project. bash has to be on PATH, as it is on GitHub's machines.
 """
 import hashlib
 import os
@@ -94,6 +95,14 @@ shutil.copy2(archive, releases / f'v{version}')
 checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
 
 
+# What GitHub would give as the newest release's source.
+repository = work / 'repository'
+(repository / 'archive/refs/heads').mkdir(parents=True)
+subprocess.run(['git', 'archive', '--format=tar.gz', '--prefix=badger/',
+                f'--output={repository / "archive/refs/heads/latest.tar.gz"}', 'HEAD'],
+               cwd=Path(__file__).resolve().parents[2], check=True)
+
+
 def run_steps(name, digest):
     """Runs the steps, each with what those before it put on PATH; how the last ended."""
     (releases / f'v{version}/SHA256SUMS').write_text(f'{digest}  {archive.name}\n', newline='\n')
@@ -107,6 +116,7 @@ def run_steps(name, digest):
         environment = {**os.environ, 'RUNNER_TEMP': str(temporary), 'GITHUB_PATH': str(added),
                        'BADGER_VERSION': version, 'BADGER_ARCHIVE': ENDING,
                        'BADGER_RELEASES': releases.as_uri(),
+                       'BADGER_REPOSITORY': f'file://{repository.as_posix()}',
                        'PATH': os.pathsep.join([*added.read_text().splitlines()[::-1],
                                                 os.environ['PATH']])}
         # As GitHub runs a step whose shell is bash.

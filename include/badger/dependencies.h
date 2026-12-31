@@ -199,7 +199,7 @@ typedef struct tb_dependency_manifest
     const char *type;    /**< Its project type: `library`, `app`, `tool` or `plugin`. */
     const char *version; /**< Its `project_version`. */
     const char *license; /**< Its `license`; empty for none. */
-    const char *engine;  /**< The lowest engine version it works with; empty for any. */
+    const char *engine;  /**< The engine it names; a release is the lowest it works with. */
     const tb_dependency *dependencies;      /**< Every dependency, of every scope, in file order. */
     size_t dependency_count;                /**< Number of `dependencies`. */
     const tb_dependency_library *libraries; /**< The libraries it offers. */

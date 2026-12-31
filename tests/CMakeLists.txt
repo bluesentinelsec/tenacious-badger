@@ -129,6 +129,7 @@ set(TB_TEST_CASE_SOURCES
     core/command_test.c
     core/license_test.c
     core/naming_test.c
+    core/engine_version_test.c
     core/semver_test.c
     core/decimal_test.c
     core/environment_test.c
@@ -1094,6 +1095,13 @@ if(TARGET badger_studio)
         set_tests_properties(studio.a_project_in_c_is_built_run_and_tested PROPERTIES
             ENVIRONMENT "LDFLAGS=--coverage")
     endif()
+    # A project's engine fetched, kept, moved on and replaced for one build, with
+    # stand-ins for the engine that compile in a moment.
+    add_test(NAME studio.a_project_fetches_its_engine
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_engine_test.py"
+            "${CMAKE_COMMAND}" "$<TARGET_FILE:badger_studio>"
+            "${CMAKE_CURRENT_BINARY_DIR}/badger_engine")
+    set_tests_properties(studio.a_project_fetches_its_engine PROPERTIES TIMEOUT 600)
     # The same in C++: a tool and a game, packaged too.
     add_test(NAME studio.a_project_in_cpp_is_built_tested_and_packaged
         COMMAND Python3::Interpreter

@@ -136,6 +136,8 @@ typedef enum tb_project_field
     TB_PROJECT_FIELD_VCS,         /**< The version-control system, by backend name. */
     TB_PROJECT_FIELD_GITHUB,      /**< `private` or `public` on GitHub; `none` for not there. */
     TB_PROJECT_FIELD_CI,          /**< `github` for a workflow; `none` for none. */
+    TB_PROJECT_FIELD_ENGINE,      /**< The engine it is built with: `latest`, a release such as
+                                     `0.14.0`, or a commit; empty for Ruby, which has none. */
     TB_PROJECT_FIELD_COUNT        /**< The number of fields. */
 } tb_project_field;
 
@@ -296,7 +298,8 @@ TB_API size_t tb_project_plan_files(tb_project_plan *plan, const char **names, s
 
 /**
  * @brief Leave the examples out, or put them back: the code that shows how a
- * project of its kind is written, and its tests. They are in by default.
+ * project of its kind is written, and its tests. They are in by default. A project
+ * in C without them has one test of what is left, so that it has where to put more.
  * @param plan Required. @param examples Whether to write them.
  */
 TB_API void tb_project_plan_set_examples(tb_project_plan *plan, bool examples);

@@ -634,6 +634,10 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                               .summary = "Build the project here, and say where its program is.",
                               .run = tb_host_command_build,
                               .version = 1};
+    const tb_command upgrade = {.name = "upgrade",
+                                .summary = "Move the project here to a newer badger library.",
+                                .run = tb_host_command_upgrade,
+                                .version = 1};
     const tb_command package = {.name = "package",
                                 .summary = "Package the project here for people to download.",
                                 .run = tb_host_command_package,
@@ -648,6 +652,7 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
     (void)tb_command_register(registry, &run);
     (void)tb_command_register(registry, &repl);
     (void)tb_command_register(registry, &build);
+    (void)tb_command_register(registry, &upgrade);
     (void)tb_command_register(registry, &package);
     (void)tb_command_register(registry, &dist);
     (void)tb_command_register(registry, &test);

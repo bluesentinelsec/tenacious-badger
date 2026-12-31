@@ -7,9 +7,8 @@ they sit beside the executable; on macOS the export assembles Badger.app around
 the build's plain executable, with the library in Contents/Frameworks and the
 files in Contents/Resources, where badger looks for them (docs/releasing.md).
 
-The export also carries the compiled engine a project in C is built with
-(Engine/), so that a compiler and CMake are all that such a project needs. The
-extracted export makes, builds, tests and runs projects to prove it.
+It carries no engine for a project in C, which fetches its own. The extracted
+export makes, builds, tests and runs projects, with the engine of the build.
 """
 import argparse
 import hashlib
@@ -191,15 +190,6 @@ def badger_of(folder, system):
         system, 'badger')
 
 
-def copy_engine(build, folder, system):
-    """Install the engine as a project links it: headers, libraries, the CMake
-    package and badger-pack, without badger itself, which the export has."""
-    engine = resources(folder, system) / 'Engine'
-    run(['cmake', '--install', build, '--config', 'Release', '--prefix', engine])
-    for name in ['badger.exe', 'badger', 'badger-runtime-source.txt']:
-        (engine / 'bin' / name).unlink(missing_ok=True)
-
-
 def metadata_check(folder, metadata, system):
     version = metadata['version']
     publisher = metadata['publisher']
@@ -351,7 +341,6 @@ def main():
             name: hashlib.sha256((build / 'bin/Shaders' / name).read_bytes()).hexdigest()
             for name in metadata['shader_libraries']}
         metadata['content_sha256'] = copy_content(build, folder, system)
-        copy_engine(build, folder, system)
         if system == 'Darwin':
             # The bundle's seal covers its resources: sign it again with them.
             run(['codesign', '--force', '--sign', '-', '--timestamp=none', folder / BUNDLE])
@@ -359,7 +348,7 @@ def main():
             shutil.copy2(ROOT / document, folder / document)
         copy_font_licenses(folder)
         copy_mruby_license(folder)
-        (folder / 'README.txt').write_text(f"Tenacious Badger — under construction\n\n{launch}\n\nbadger is the Tenacious Badger studio and toolchain. With no command it opens the studio, a home screen of the engine's demos: choose one to play it, and Escape or Start pauses it. From a terminal it makes, runs, tests, documents and formats projects: badger new, run, test, doc and format. The renderer's compiled shaders are in Shaders/, and the studio's screens, demos' files and cards in Demo/, and the compiled engine that a project in C is built with in Engine/ (Contents/Resources in the macOS bundle). A project in C needs a C compiler and CMake: badger new makes one. Run badger selftest to check that it is whole.\nPublisher: {metadata['publisher']}\nLicense: Apache-2.0\n", encoding='utf-8')
+        (folder / 'README.txt').write_text(f"Tenacious Badger — under construction\n\n{launch}\n\nbadger is the Tenacious Badger studio and toolchain. With no command it opens the studio, a home screen of the engine's demos: choose one to play it, and Escape or Start pauses it. From a terminal it makes, runs, tests, documents and formats projects: badger new, run, test, doc and format. The renderer's compiled shaders are in Shaders/, and the studio's screens, demos' files and cards in Demo/ (Contents/Resources in the macOS bundle). A project in C needs a C compiler and CMake, and fetches badger's library as it is first built: badger new makes one. Run badger selftest to check that it is whole.\nPublisher: {metadata['publisher']}\nLicense: Apache-2.0\n", encoding='utf-8')
         (folder / 'BUILD-INFO.json').write_text(json.dumps(metadata, indent=2) + '\n')
         metadata_check(folder, metadata, system)
         if system == 'Linux':
@@ -385,7 +374,10 @@ def main():
                 with zipfile.ZipFile(archive) as stream:
                     stream.extractall(extracted)
             metadata_check(Path(extracted) / name, metadata, system)
-            check_projects(badger_of(Path(extracted) / name, system), 'Release')
+            # The engine that projects are built with, in place of one that is fetched.
+            engine = Path(extracted) / 'engine'
+            run(['cmake', '--install', build, '--config', 'Release', '--prefix', engine])
+            check_projects(badger_of(Path(extracted) / name, system), 'Release', engine)
     with archive.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     archive.with_name(archive.name + '.sha256').write_text(f'{digest}  {archive.name}\n')

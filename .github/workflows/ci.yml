@@ -190,6 +190,9 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      # The library a project fetches: this commit's, where a user's is a release's.
+      BADGER_ENGINE: ${{ github.sha }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

@@ -438,9 +438,30 @@ static bool tb_command_asks_for_help(const tb_command_call *call)
     return false;
 }
 
-bool tb_command_check_args(const tb_command_call *call)
+/* Whether an argument is an option of the command's by its name alone, whose value is the
+ * next argument. */
+static bool tb_command_takes_next(const tb_cli_command *command, const char *argument)
 {
-    TB_ASSERT(call != NULL);
+    for (size_t index = 0; index < command->option_count; index++)
+    {
+        const tb_cli_option *const option = &command->options[index];
+        const bool valued = option->flag == NULL && option->counter == NULL && option->rest == NULL;
+        const bool named =
+            tb_str_starts_with(argument, "--")
+                ? option->long_name != NULL && tb_str_equal(argument + 2, option->long_name)
+                : option->short_name != 0 && argument[1] == option->short_name &&
+                      argument[2] == '\0';
+        if (valued && named)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool tb_command_check_args(const tb_command_call *call, const tb_cli_command *command)
+{
+    TB_ASSERT(call != NULL && command != NULL);
     if (tb_command_asks_for_help(call))
     {
         return true;
@@ -457,6 +478,10 @@ bool tb_command_check_args(const tb_command_call *call)
             (void)tb_command_usage_error(call, "use --%s to pass arguments to the program",
                                          TB_COMMAND_ARGS);
             return false;
+        }
+        if (tb_command_takes_next(command, argument))
+        {
+            index++;
         }
     }
     return true;

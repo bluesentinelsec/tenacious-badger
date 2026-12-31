@@ -1823,8 +1823,26 @@ the path of the program it built, `run` builds before it runs, and `test` builds
 `CMakeLists.txt`, with the compiler they find. In C they are `tb_project_build()`,
 `tb_project_run()` and `tb_project_test()`, in `badger/project_build.h`.
 
-The desktop export carries the compiled engine, in `Engine/`, so a project in C needs a C
-compiler and CMake and nothing else to be built.
+A project in C fetches the engine and compiles it with itself, so it needs a C compiler and
+CMake, and no badger installed ([the badger it is built with](projects.md#the-badger-it-is-built-with)).
+`engine` in `project.json` says which: `latest`, the newest release when it is fetched, which
+`badger new` writes; a release, as `badger new --engine 0.14.0` writes; a commit; or a directory.
+It stays as it was fetched until `badger upgrade`, in C `tb_project_upgrade()`, moves the project
+to the newest. `--engine` builds, runs, tests or packages it with another for once, and
+`tb_project_build_options.engine` and `tb_project_package_options.engine` do so in C. The desktop
+export no longer carries a compiled engine in `Engine/`. A project that `badger new` made before
+this has `find_package(TenaciousBadger REQUIRED CONFIG)` in its `CMakeLists.txt`: put
+`include(cmake/badger.cmake)` in its place, with that file from a new project.
+
+`latest` is a branch of the repository, which the release job moves to each release it publishes.
+
+`tb_engine_version_read()`, in `badger/engine_version.h`, reads what names an engine. In a
+package's manifest, `engine` may say `latest`, a commit or a directory, which ask for no version.
+
+A project made with `--no-scaffold` has a test too, of what is left.
+
+`tb_command_check_args()` takes the command as well as the call, so that an option before
+`--args` may have its value after a space: write `tb_command_check_args(call, &command)`.
 
 A project in C carries its icon, name, version, publisher and copyright in its program on
 Windows, from its manifest, with every build. On macOS its program runs on the oldest system

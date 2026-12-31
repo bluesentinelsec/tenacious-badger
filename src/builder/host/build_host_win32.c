@@ -25,7 +25,8 @@
 #define TB_BUILD_SIGN_VARIABLE "BADGER_WINDOWS_SIGN"
 #define TB_BUILD_THUMBPRINT_VARIABLE "BADGER_WINDOWS_SIGNING_THUMBPRINT"
 /* What signs a program, in the directory the engine is installed in. */
-#define TB_BUILD_SIGN_SCRIPT "lib/cmake/TenaciousBadger/Sign-Binary.ps1"
+#define TB_BUILD_SIGN_INSTALLED "lib/cmake/TenaciousBadger/Sign-Binary.ps1"
+#define TB_BUILD_SIGN_SOURCE "scripts/windows/Sign-Binary.ps1"
 
 static const tb_build_host_info tb_build_windows = {
     "windows", ".exe", true, false, "windows-" TB_BUILD_HOST_ARCH, TB_BUILD_DESKTOP_RESOURCES};
@@ -301,7 +302,8 @@ bool tb_build_host_sign(tb_build_session *session, const char *program)
     }
     const char *const thumbprint = getenv(TB_BUILD_THUMBPRINT_VARIABLE);
     const bool chosen = thumbprint != NULL && thumbprint[0] != '\0';
-    char *const script = tb_build_join(session->sdk, TB_BUILD_SIGN_SCRIPT);
+    char *const script =
+        tb_build_engine_file(session, TB_BUILD_SIGN_INSTALLED, TB_BUILD_SIGN_SOURCE);
     char *const publisher = tb_build_signing_publisher(&session->project);
     /* A PowerShell 7 above this process leaves a module path that Windows' own
      * PowerShell cannot use. */

@@ -14,9 +14,14 @@ typedef struct tb_build_native
 {
     tb_build_options options; /* What the session's parts read. */
     tb_build_session session;
-    char *tree;    /* out/debug or out/release, absolute. */
-    char *package; /* The engine's CMake package; NULL where CMake is to find it. */
-    char *built;   /* The program CMake makes, absolute. */
+    char *tree;  /* out/debug or out/release, absolute; for another engine than the
+                  * project's, the same in a directory of out/engines. */
+    char *built; /* The program CMake makes, absolute. */
+    /* The engine it is built with: `latest`, a release or a commit, or, being the
+     * directory of one, that directory. */
+    char *engine;
+    bool engine_is_directory;
+    bool engine_is_other; /* Not the project's own, but one named for this build. */
 } tb_build_native;
 
 /* Checks the project and the toolchain, and builds; false, said. */
@@ -27,5 +32,23 @@ void tb_build_native_release(tb_build_native *native);
 /* What CMake keeps under a name in the tree it configured; NULL for nothing. The
  * caller frees. */
 char *tb_build_native_cached(const tb_build_native *native, const char *name);
+
+/* ---------------------------------------------------------------------------
+ * The engine (build_engine.c).
+ * ------------------------------------------------------------------------- */
+
+/* Settles which engine to build with: what the caller names, or else the environment's
+ * BADGER_ENGINE, or else the project's; and where it is, into the session's `sdk`, once
+ * the build has fetched it. False, said. */
+bool tb_build_choose_engine(tb_build_native *native, const char *named);
+
+/* badger's own directory in a project, and where the engines that were fetched are, as
+ * src/project/templates/cmake/badger.cmake keeps them. */
+#define TB_BUILD_OWN_DIRECTORY ".badger"
+#define TB_BUILD_ENGINES ".badger/engine"
+
+/* What tells the engine that is there from another in its place, which the caller
+ * frees: empty before it is fetched. */
+char *tb_build_engine_identity(const tb_build_native *native);
 
 #endif

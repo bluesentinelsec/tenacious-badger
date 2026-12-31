@@ -129,8 +129,7 @@ static bool tb_build_check_target(tb_build_session *session)
  * Paths of the build.
  * ------------------------------------------------------------------------- */
 
-/* Whether a path is absolute, in this system's form. */
-static bool tb_build_absolute(const char *path)
+bool tb_build_is_absolute(const char *path)
 {
     return path[0] == '/' || path[0] == '\\' ||
            (path[0] != '\0' && path[1] == ':' && (path[2] == '/' || path[2] == '\\'));
@@ -141,8 +140,8 @@ static void tb_build_paths(tb_build_session *session)
     const tb_build_options *options = session->options;
     session->directory = tb_str_dup(NULL, options->directory);
     const char *output = options->output == NULL ? TB_BUILD_DEFAULT_OUTPUT : options->output;
-    session->output = tb_build_absolute(output) ? tb_str_dup(NULL, output)
-                                                : tb_build_join(session->directory, output);
+    session->output = tb_build_is_absolute(output) ? tb_str_dup(NULL, output)
+                                                   : tb_build_join(session->directory, output);
     char *work = tb_build_join(session->directory, TB_BUILD_WORK_DIRECTORY);
     char *leaf =
         tb_fmt_string(NULL, "%s-%s", session->target, options->debug ? "debug" : "release");
