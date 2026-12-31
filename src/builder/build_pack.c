@@ -248,7 +248,7 @@ static char *tb_pack_name(const char *directory, const char *resolved)
 }
 
 /* What an entry names, `NAME=PATH` or a path. Both are the lists' to release. */
-static void tb_pack_read_entry(const char *directory, const char *text, tb_build_strings *names,
+static tb_pack_entry tb_pack_read_entry(const char *directory, const char *text, tb_build_strings *names,
                                tb_build_strings *paths)
 {
     const size_t equals = tb_str_find_char(text, 0, TB_STR_END, '=');
@@ -258,10 +258,11 @@ static void tb_pack_read_entry(const char *directory, const char *text, tb_build
     {
         resolved = tb_str_dup(NULL, path);
     }
-    tb_build_strings_push_owned(names, equals == TB_STR_NOT_FOUND
-                                           ? tb_pack_name(directory, resolved)
-                                           : tb_str_sub(NULL, text, 0, equals));
+    char *const name = equals == TB_STR_NOT_FOUND ? tb_pack_name(directory, resolved)
+                                                  : tb_str_sub(NULL, text, 0, equals);
+    tb_build_strings_push_owned(names, name);
     tb_build_strings_push_owned(paths, resolved);
+    return TB_LITERAL(tb_pack_entry){name, resolved};
 }
 
 /* Packs, and says what came of it. False, said. */
@@ -276,8 +277,8 @@ static bool tb_pack_session(tb_build_session *session, const tb_project_pack_opt
 
     for (size_t index = 0; index < options->entry_count; index++)
     {
-        tb_pack_read_entry(session->directory, options->entries[index], &names, &paths);
-        entries[index] = TB_LITERAL(tb_pack_entry){names.items[index], paths.items[index]};
+        entries[index] =
+            tb_pack_read_entry(session->directory, options->entries[index], &names, &paths);
     }
     const tb_pack_options pack = {.entries = entries,
                                   .entry_count = options->entry_count,

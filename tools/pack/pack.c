@@ -36,7 +36,7 @@
 
 static const char *pack_texts[PACK_MOST_ENTRIES] = {0};
 static char *pack_names[PACK_MOST_ENTRIES] = {0};
-static tb_pack_entry pack_entries[PACK_MOST_ENTRIES] = {0};
+static tb_pack_entry pack_entries[PACK_MOST_ENTRIES] = {{NULL, NULL}};
 static size_t pack_entry_count = 0;
 static const char *pack_output = NULL;
 static const char *pack_source = NULL;

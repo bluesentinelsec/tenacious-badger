@@ -573,7 +573,7 @@ TB_TEST(vfs, a_package_beside_the_program_is_found_there)
     char problem[512] = {0};
     const unsigned char *const bytes =
         make_archive(ARCHIVE_OBFUSCATED_PACKAGE, files, TB_TEST_COUNT_OF(files), &buffer, &length);
-    const tb_vfs_archive beside = {.file = name, .key = game_key};
+    const tb_vfs_archive beside = {.key = game_key, .file = name};
     const tb_vfs_archive keyless = {.file = name};
 
     TB_TEST_REQUIRE_UINT(
