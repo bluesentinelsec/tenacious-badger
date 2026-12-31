@@ -443,10 +443,15 @@ static const tb_data_field_info tb_data_repository_package_fields[] = {
 static const char *const tb_data_build_data[] = {"embed", "archive"};
 
 static const tb_data_field_info tb_data_build_fields[] = {
+    {.name = "directories",
+     .kind = TB_DATA_KIND_LIST,
+     .doc = "In C or C++: the directories of the project whose files the program carries, such as "
+            "art/levels, each under that name. Without it, data, where there is one.",
+     .element_kind = TB_DATA_KIND_STRING},
     {.name = "data",
      .kind = TB_DATA_KIND_ENUM,
      .doc = "Where its data goes: embed compiles it into the program; archive writes "
-            "<binary>.bpk beside it.",
+            "<binary>.bpk beside it. A debug build in C reads them where they are.",
      .default_json = "\"embed\"",
      .choices = tb_data_build_data,
      .choice_count = TB_DATA_COUNT_OF(tb_data_build_data)},

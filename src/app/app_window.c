@@ -439,12 +439,11 @@ static bool tb_app_open_files(tb_app *app)
     }
     if (archive != NULL)
     {
-        const tb_vfs_result mounted = tb_vfs_mount_archive_memory(app->vfs, "", 0, archive->bytes,
-                                                                  archive->size, archive->key, 1);
-        if (mounted != TB_VFS_OK)
+        char problem[TB_APP_PATH_CAPACITY] = {0};
+        if (tb_vfs_mount_carried(app->vfs, "", 0, archive, 1, problem, sizeof(problem)) !=
+            TB_VFS_OK)
         {
-            tb_app_fail(app, TB_APP_INVALID, "the files the program carries",
-                        tb_vfs_result_name(mounted));
+            tb_app_fail(app, TB_APP_INVALID, "the files the program carries", problem);
             return false;
         }
     }

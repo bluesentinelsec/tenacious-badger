@@ -66,6 +66,28 @@ typedef enum tb_package_result
 /** @brief Bytes of a key: the game's, as tb_add_package_key gives it. */
 #define TB_PACKAGE_KEY_SIZE 32u
 
+/**
+ * @brief The key that a password gives: the SHA-256 of a fixed label and the password, as
+ * tb_add_package_key() in CMake and `--password` of badger's commands make it.
+ *
+ * It is for obfuscation: nothing slows whoever tries one password after another.
+ * @param password Required.
+ * @param[out] key Required; receives the key.
+ * @par Threading Thread-safe.
+ */
+TB_API void tb_package_key_from_password(const char *password, uint8_t key[TB_PACKAGE_KEY_SIZE]);
+
+/**
+ * @brief The key that a key file holds: 64 hexadecimal digits, up to the end of the text or
+ * of its first line.
+ * @param text The file's text; NULL only at length zero. @param length Bytes of `text`.
+ * @param[out] key Required; receives the key, and is left as it was on failure.
+ * @return false when the text is anything else.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_package_key_from_hex(const char *text, size_t length,
+                                    uint8_t key[TB_PACKAGE_KEY_SIZE]);
+
 /** @brief How an entry is stored. */
 typedef enum tb_package_codec
 {

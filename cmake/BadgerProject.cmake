@@ -22,8 +22,23 @@ Nothing is listed: a file added under src/ or data/ is found by the next build.
   include/        A library's headers, which are installed with it.
   src/**/*_test.c Tests, or *_test.cpp, in cases of TB_TEST() (badger/test.h). Each
                   is a test of CTest's, and none is in the program.
-  data/           What the program reads. It is packed into the program, under
-                  the names it has in the project: "data/player.png".
+  data/           What the program reads, by the names it has in the project:
+                  "data/player.png". The manifest's `build.directories` names others.
+
+How those files ship, `build` in the manifest says, and badger_project.h's
+`project_files` mounts them the same each way (tb_vfs_mount_carried()):
+
+  "data": "embed"     Compressed, inside the program: the default.
+  "data": "archive"   Compressed, in <binary>.bpk beside the program.
+  "obfuscate": true   And obfuscated, with a key compiled in, hidden. It is made from the
+                      password in the environment's BADGER_PACKAGE_PASSWORD, or else kept
+                      in .badger/package.key, made once.
+
+A build whose CMAKE_BUILD_TYPE is Debug packs none of them: it reads the directories
+themselves, so that a file that changes is seen without a build. These options of
+CMake's, which badger's commands set, say otherwise: BADGER_LIVE_FILES (ON or OFF),
+BADGER_DATA (embed or archive), BADGER_OBFUSCATE (ON or OFF), and
+BADGER_PACKAGE_KEY_FILE, a file with the key.
 
 A project with .cpp files says `LANGUAGES C CXX`: what is generated for it is in C.
 
@@ -119,11 +134,7 @@ function(badger_project)
     configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/badger_project.h.in"
         "${generated}/badger_project.h" @ONLY)
 
-    file(GLOB_RECURSE data CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/*")
-    set(files "")
-    if(data)
-        set(files "data=${CMAKE_CURRENT_SOURCE_DIR}/data")
-    endif()
+    badger_project_files("${manifest}" files how)
 
     if(kind STREQUAL "library")
         add_library(library SHARED ${headers})
@@ -184,9 +195,104 @@ function(badger_project)
             target_link_options(program PRIVATE "/ENTRY:mainCRTStartup")
         endif()
     endif()
-    badger_target_files(${kind} NAME project_files ${carried} EMPTY FILES ${files})
+    if("archive" IN_LIST how)
+        list(REMOVE_ITEM how "archive")
+        if(kind STREQUAL "library")
+            message(FATAL_ERROR "badger_project: a library has its files inside it, being loaded "
+                "from wherever its user puts it: \"data\" is \"embed\" under \"build\" in "
+                "project.json")
+        endif()
+        list(APPEND how BESIDE "${project_binary}.bpk")
+    endif()
+    badger_target_files(${kind} NAME project_files ${carried} EMPTY ${how} FILES ${files})
+    get_target_property(package ${kind} BADGER_PACKAGE)
+    if(package)
+        install(FILES "${package}" DESTINATION . RENAME "${project_binary}.bpk")
+    endif()
     if(tests)
-        badger_target_files(${kind}_tests NAME project_files EMPTY FILES ${files})
+        # They ship with nobody: their files are inside them, or live.
+        list(FILTER how INCLUDE REGEX "^LIVE$")
+        badger_target_files(${kind}_tests NAME project_files EMPTY ${how} FILES ${files})
+    endif()
+endfunction()
+
+# The directories whose files a project carries, as NAME=PATH for badger_target_files(), and
+# how: its options, with "archive" for a package beside the program.
+function(badger_project_files manifest files_variable how_variable)
+    set(files "")
+    string(JSON count ERROR_VARIABLE problem LENGTH "${manifest}" build directories)
+    if(problem)
+        # Looked for by each build, so that one made later is found.
+        file(GLOB data CONFIGURE_DEPENDS LIST_DIRECTORIES true "${CMAKE_CURRENT_SOURCE_DIR}/data")
+        if(data AND IS_DIRECTORY "${data}")
+            set(files "data=${CMAKE_CURRENT_SOURCE_DIR}/data")
+        endif()
+    elseif(count GREATER 0)
+        math(EXPR last "${count} - 1")
+        foreach(index RANGE ${last})
+            string(JSON name GET "${manifest}" build directories ${index})
+            if(NOT name MATCHES "^[^/\\\\:;=][^\\\\:;=]*$" OR name MATCHES "(^|/)(\\.\\.?)?(/|$)")
+                message(FATAL_ERROR "badger_project: \"directories\" under \"build\" names "
+                    "directories of the project, such as \"data\" or \"art/levels\": \"${name}\"")
+            endif()
+            if(NOT IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${name}")
+                message(FATAL_ERROR "badger_project: the project has no directory ${name}, which "
+                    "\"directories\" under \"build\" in project.json names")
+            endif()
+            list(APPEND files "${name}=${CMAKE_CURRENT_SOURCE_DIR}/${name}")
+        endforeach()
+    endif()
+    set(${files_variable} "${files}" PARENT_SCOPE)
+
+    set(live "${BADGER_LIVE_FILES}")
+    if(live STREQUAL "" AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+        set(live ON)
+    endif()
+    if(live)
+        set(${how_variable} LIVE PARENT_SCOPE)
+        return()
+    endif()
+    # What a directory that has no file yet carries is nothing.
+    set(filled "")
+    foreach(entry IN LISTS files)
+        string(REGEX REPLACE "^[^=]*=" "" path "${entry}")
+        file(GLOB_RECURSE found CONFIGURE_DEPENDS "${path}/*")
+        if(found)
+            list(APPEND filled "${entry}")
+        endif()
+    endforeach()
+    set(${files_variable} "${filled}" PARENT_SCOPE)
+
+    set(data "${BADGER_DATA}")
+    if(data STREQUAL "")
+        string(JSON data ERROR_VARIABLE problem GET "${manifest}" build data)
+    endif()
+    set(obfuscate "${BADGER_OBFUSCATE}")
+    if(obfuscate STREQUAL "")
+        string(JSON obfuscate ERROR_VARIABLE problem GET "${manifest}" build obfuscate)
+    endif()
+    set(how "")
+    if(data STREQUAL "archive")
+        list(APPEND how archive)
+    endif()
+    if(obfuscate)
+        badger_project_key(key_file)
+        list(APPEND how KEY_FILE "${key_file}")
+    endif()
+    set(${how_variable} "${how}" PARENT_SCOPE)
+endfunction()
+
+# The file of the key that a project's files are obfuscated with.
+function(badger_project_key variable)
+    if(BADGER_PACKAGE_KEY_FILE)
+        set(${variable} "${BADGER_PACKAGE_KEY_FILE}" PARENT_SCOPE)
+    elseif(NOT "$ENV{BADGER_PACKAGE_PASSWORD}" STREQUAL "")
+        string(SHA256 key "${TB_PACKAGE_KEY_LABEL}$ENV{BADGER_PACKAGE_PASSWORD}")
+        set(file "${CMAKE_CURRENT_BINARY_DIR}/package.key")
+        file(CONFIGURE OUTPUT "${file}" CONTENT "${key}\n")
+        set(${variable} "${file}" PARENT_SCOPE)
+    else()
+        set(${variable} "${CMAKE_CURRENT_SOURCE_DIR}/.badger/package.key" PARENT_SCOPE)
     endif()
 endfunction()
 

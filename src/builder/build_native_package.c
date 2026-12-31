@@ -524,7 +524,9 @@ int tb_project_package(const tb_project_package_options *options, char **archive
                                             .verbose = options->verbose,
                                             .console = options->console,
                                             .color = options->color,
-                                            .engine = options->engine};
+                                            .engine = options->engine,
+                                            .files = options->files};
+    native.packages = true;
     const bool good = tb_build_native_run(&native, &build) &&
                       tb_build_package_native(&native, !options->no_check);
     if (good)

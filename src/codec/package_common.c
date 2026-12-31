@@ -1,8 +1,11 @@
 /* What the package reader and writer share: keys, fields, and result names. */
 #include "package_internal.h"
 
+#include "badger/assert.h"
 #include "badger/sha256.h"
+#include "badger/str.h"
 
+#include <stdbool.h>
 #include <string.h>
 
 const uint8_t tb_package_nonce[TB_CHACHA20_NONCE_SIZE] = {0};
@@ -102,4 +105,63 @@ const char *tb_package_result_name(tb_package_result result)
     default:
         return "unknown result";
     }
+}
+
+/* What a password is hashed after, as cmake/BadgerPackageKey.cmake does. */
+#define TB_PACKAGE_PASSWORD_LABEL "Tenacious Badger package key v1:"
+
+void tb_package_key_from_password(const char *password, uint8_t key[TB_PACKAGE_KEY_SIZE])
+{
+    tb_sha256_state hash = TB_ZERO;
+
+    TB_ASSERT(password != NULL && key != NULL);
+    tb_sha256_init(&hash);
+    tb_sha256_update(&hash, TB_PACKAGE_PASSWORD_LABEL, sizeof(TB_PACKAGE_PASSWORD_LABEL) - 1);
+    tb_sha256_update(&hash, password, tb_str_length(password));
+    tb_sha256_final(&hash, key);
+}
+
+static int tb_package_hex_value(char digit)
+{
+    if (digit >= '0' && digit <= '9')
+    {
+        return digit - '0';
+    }
+    if (digit >= 'a' && digit <= 'f')
+    {
+        return digit - 'a' + 10;
+    }
+    if (digit >= 'A' && digit <= 'F')
+    {
+        return digit - 'A' + 10;
+    }
+    return -1;
+}
+
+bool tb_package_key_from_hex(const char *text, size_t length, uint8_t key[TB_PACKAGE_KEY_SIZE])
+{
+    uint8_t read[TB_PACKAGE_KEY_SIZE] = {0};
+    size_t end = 0;
+
+    TB_ASSERT((text != NULL || length == 0) && key != NULL);
+    while (end < length && text[end] != '\n' && text[end] != '\r')
+    {
+        end++;
+    }
+    if (end != (size_t)TB_PACKAGE_KEY_SIZE * 2)
+    {
+        return false;
+    }
+    for (size_t index = 0; index < TB_PACKAGE_KEY_SIZE; index++)
+    {
+        const int high = tb_package_hex_value(text[index * 2]);
+        const int low = tb_package_hex_value(text[index * 2 + 1]);
+        if (high < 0 || low < 0)
+        {
+            return false;
+        }
+        read[index] = (uint8_t)(high * 16 + low);
+    }
+    memcpy(key, read, sizeof(read));
+    return true;
 }

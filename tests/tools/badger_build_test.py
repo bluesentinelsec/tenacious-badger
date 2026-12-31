@@ -171,10 +171,8 @@ def build_and_run(project, label, build_arguments, expect_bpk, extra=None, comma
 def checks_before_building(project, root):
     status, out, err = run(project, 'build', '--target', 'plan9-x64')
     expect(status == 1 and 'is not implemented' in err, 'another target', out + err)
-    status, out, err = run(project, 'build', '--password', 'swordfish')
-    expect(status == 2 and 'not obfuscated' in err and 'shell' in err, 'a key unused', out + err)
-    status, out, err = run(project, 'build', '--obfuscate', '--random-key', '--password', 'x')
-    expect(status == 2 and 'give one of' in err, 'two keys', out + err)
+    status, out, err = run(project, 'build', '--random-key', '--password', 'x')
+    expect(status == 2 and 'give one of' in err and 'shell' in err, 'two keys', out + err)
     status, out, err = run(project, 'package', '--data', 'zip')
     expect(status == 2, 'a data mode it does not know', out + err)
     status, out, err = run(root, 'dist')

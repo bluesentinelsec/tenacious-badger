@@ -29,6 +29,7 @@ tb_vfs_destroy(vfs);
 | A directory | `tb_vfs_mount_directory` | Files on disk, live: files changed or added after mounting are seen. For development and mods. |
 | An archive file | `tb_vfs_mount_archive_file` | A [package](packages.md), a ZIP archive, or a TAR archive, recognized by its bytes. The file stays open and is read at offsets. |
 | An archive in memory | `tb_vfs_mount_archive_memory` | The same three kinds, from bytes that stay valid while the VFS lives, such as an archive embedded in the executable. It needs no file system at all. |
+| What a program carries | `tb_vfs_mount_carried` | Each of the three above, as a `tb_vfs_archive` says: what is inside the program, the file beside it, and directories read live. `badger_target_files()` writes one ([consuming](consuming.md#a-program-that-is-one-file)). |
 | A source of one's own | `tb_vfs_mount` | Anything that implements `tb_vfs_source_functions`: open, query, list, and release. A new kind of mount is a new source, not a change to the VFS. |
 
 An archive is indexed once, when it is mounted. Every name it has, and every

@@ -936,14 +936,12 @@ static bool tb_host_mount_carried(const tb_host_options *options, tb_vfs *vfs)
     {
         return true;
     }
+    char problem[TB_HOST_PATH_CAPACITY] = {0};
     const tb_vfs_result result =
-        tb_vfs_mount_archive_memory(vfs, "", 0, archive->bytes, archive->size, archive->key, 0);
+        tb_vfs_mount_carried(vfs, "", 0, archive, 0, problem, sizeof(problem));
     if (result != TB_VFS_OK)
     {
-        tb_host_failed(options,
-                       "the files this program carries cannot be read: %s; "
-                       "the program is damaged: get it again",
-                       tb_vfs_result_name(result));
+        tb_host_failed(options, "the files this program carries cannot be read: %s", problem);
     }
     return result == TB_VFS_OK;
 }

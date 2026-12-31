@@ -20,18 +20,16 @@
 /* Bytes enough for the current directory's path. */
 #define TB_BUILD_PATH_CAPACITY 4096
 
-/* --data's choices, in the order of tb_build_data after its default. */
-static const char *const tb_host_build_data_choices[] = {"embed", "archive"};
-
 /* Builds a project in C, and says where its program is. */
 static int tb_host_build_native(const tb_command_call *call, const char *directory, bool release,
-                                const char *engine)
+                                const char *engine, tb_build_files files)
 {
     const tb_project_build_options native = {.directory = directory,
                                              .release = release,
                                              .verbose = call->style->verbosity > 0,
                                              .color = call->style->color,
-                                             .engine = engine};
+                                             .engine = engine,
+                                             .files = files};
     char *program = NULL;
 
     const int code = tb_project_build(&native, &program);
@@ -45,49 +43,19 @@ static int tb_host_build_native(const tb_command_call *call, const char *directo
 
 int tb_host_command_build(const tb_command_call *call)
 {
-    size_t data = 0;
-    bool data_given = false;
-    bool obfuscate = false;
-    const char *key_file = NULL;
-    const char *password = NULL;
-    const char *password_file = NULL;
-    bool random_key = false;
+    tb_host_files_given given = {0};
     bool debug = false;
     bool release = false;
     const char *output = NULL;
     const char *target = NULL;
     const char *engine = NULL;
     const tb_cli_option options[] = {
-        {.short_name = 'd',
-         .long_name = "data",
-         .help = "Where the program's data goes: embed compiles it into the program; archive "
-                 "writes <binary>.bpk beside it. The manifest's build.data, or embed.",
-         .choice = &data,
-         .choices = tb_host_build_data_choices,
-         .choice_count = TB_CLI_COUNT_OF(tb_host_build_data_choices),
-         .given = &data_given},
-        {.long_name = "obfuscate",
-         .help = "Obfuscate the data with a key compiled into the program, hidden. This deters "
-                 "casual extraction; it is not security.",
-         .flag = &obfuscate},
-        {.long_name = "key-file",
-         .name = "PATH",
-         .help = "The key, as 64 hexadecimal digits; made when it is missing. By default "
-                 ".badger/package.key, made once.",
-         .text = &key_file},
-        {.long_name = "password",
-         .name = "TEXT",
-         .help = "Make the key from a password, which is never compiled in. It may be kept in "
-                 "your shell's history: prefer --password-file or BADGER_PACKAGE_PASSWORD.",
-         .text = &password},
-        {.long_name = "password-file",
-         .name = "PATH",
-         .help = "Make the key from the first line of a file.",
-         .text = &password_file},
-        {.long_name = "random-key",
-         .help = "A fresh random key for this build alone: the program and its data ship "
-                 "together.",
-         .flag = &random_key},
+        tb_host_files_option(&given, TB_HOST_FILES_DATA),
+        tb_host_files_option(&given, TB_HOST_FILES_OBFUSCATE),
+        tb_host_files_option(&given, TB_HOST_FILES_KEY_FILE),
+        tb_host_files_option(&given, TB_HOST_FILES_PASSWORD),
+        tb_host_files_option(&given, TB_HOST_FILES_PASSWORD_FILE),
+        tb_host_files_option(&given, TB_HOST_FILES_RANDOM_KEY),
         {.long_name = "debug",
          .help = "An unoptimized build with symbols, as a project in C is built unless told "
                  "otherwise.",
@@ -98,7 +66,8 @@ int tb_host_command_build(const tb_command_call *call)
         {.short_name = 'o',
          .long_name = "out",
          .name = "DIR",
-         .help = "Where results go, out/ by default: the folder and archive in DIR/dist.",
+         .help = "For a tool in Ruby: where results go, out/ by default: the folder and archive "
+                 "in DIR/dist.",
          .text = &output},
         {.long_name = "target",
          .name = "OS-ARCH",
@@ -112,17 +81,19 @@ int tb_host_command_build(const tb_command_call *call)
             "Build the project in the current directory. It needs a C compiler and CMake. The "
             "program and the tests of a project in C are built, with its own CMakeLists.txt, in "
             "out/debug or out/release, and the path of the program, or of the library, is written. "
+            "Its files, those of data/ or of the manifest's build.directories, are read where they "
+            "are by a debug build, and are in a release build, or in one that --data or a key is "
+            "given for. "
             "A tool in Ruby is "
             "shipped as one native program: its Ruby compiled, its data/ packed, and the "
             "runtime with only the features it declares linked in; the folder, its archive and "
-            "checksum, and a manifest for badger get go in out/dist. The options but "
-            "--debug, --release and --engine are for a tool in Ruby.\n\n",
+            "checksum, and a manifest for badger get go in out/dist.\n\n",
         .epilog = "Examples:\n\n"
                   "  badger build\n"
                   "  badger build --release\n"
                   "  badger build --engine 0.14.0\n"
-                  "  badger build --data archive --obfuscate\n"
-                  "  badger build --obfuscate --password-file secrets/password.txt\n"
+                  "  badger build --release --data archive --obfuscate\n"
+                  "  badger build --release --password-file secrets/password.txt\n"
                   "  badger -C tools/weather --verbose build --debug -o build-out\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
@@ -144,41 +115,28 @@ int tb_host_command_build(const tb_command_call *call)
     }
     if (tb_host_project_is_native(directory))
     {
-        if (data_given || obfuscate || random_key || key_file != NULL || password != NULL ||
-            password_file != NULL || output != NULL || target != NULL)
+        if (output != NULL || target != NULL)
         {
-            tb_command_error(call, "a project in C takes --debug or --release, and --engine");
+            tb_command_error(call, "--out and --target are for a tool in Ruby: a project in C is "
+                                   "built in its out/, for this machine");
             return TB_BUILD_EXIT_USAGE;
         }
+        const tb_build_files files = tb_host_take_files(call, &given);
         tb_command_flush(call);
-        return tb_host_build_native(call, directory, release, engine);
+        return tb_host_build_native(call, directory, release, engine, files);
     }
     if (!tb_host_check_no_engine(call, engine))
     {
         return TB_BUILD_EXIT_USAGE;
     }
-    if (password != NULL)
-    {
-        tb_command_diagnostic(call, "badger build: warning: --password may be kept in your "
-                                    "shell's history; --password-file or "
-                                    "BADGER_PACKAGE_PASSWORD keeps it out [password]\n");
-    }
-    tb_command_flush(call);
     tb_build_options build = TB_BUILD_OPTIONS_INIT;
     build.directory = directory;
     build.output = output;
-    if (data_given)
-    {
-        build.data = data == 0 ? TB_BUILD_DATA_EMBED : TB_BUILD_DATA_ARCHIVE;
-    }
-    build.obfuscate = obfuscate;
-    build.key_file = key_file;
-    build.password = password;
-    build.password_file = password_file;
-    build.random_key = random_key;
+    build.files = tb_host_take_files(call, &given);
     build.debug = debug;
     build.target = target;
     build.verbose = call->style->verbosity > 0;
     build.color = call->style->color;
+    tb_command_flush(call);
     return tb_build_run(&build);
 }

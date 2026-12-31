@@ -1726,11 +1726,15 @@ tb_options_menu_switch_renderer
 tb_options_menu_update
 tb_orientation_name
 tb_orientation_of
+tb_pack_write
+tb_pack_write_file
 tb_package_add
 tb_package_close
 tb_package_count
 tb_package_entry_at
 tb_package_find
+tb_package_key_from_hex
+tb_package_key_from_password
 tb_package_open
 tb_package_open_entry
 tb_package_result_name
@@ -1842,6 +1846,7 @@ tb_project_language
 tb_project_load
 tb_project_mount
 tb_project_name
+tb_project_pack
 tb_project_package
 tb_project_plan_check
 tb_project_plan_check_destination
@@ -3018,6 +3023,7 @@ tb_vfs_list
 tb_vfs_mount
 tb_vfs_mount_archive_file
 tb_vfs_mount_archive_memory
+tb_vfs_mount_carried
 tb_vfs_mount_directory
 tb_vfs_open
 tb_vfs_query

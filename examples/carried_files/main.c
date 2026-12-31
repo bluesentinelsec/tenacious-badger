@@ -18,8 +18,7 @@ int main(void)
     size_t length = 0;
     int status = EXIT_FAILURE;
 
-    tb_vfs_result result = tb_vfs_mount_archive_memory(vfs, "", 0, carried_files_archive.bytes,
-                                                       carried_files_archive.size, NULL, 0);
+    tb_vfs_result result = tb_vfs_mount_carried(vfs, "", 0, &carried_files_archive, 0, NULL, 0);
     if (result == TB_VFS_OK)
     {
         result = tb_vfs_open(vfs, name, sizeof(name) - 1, NULL, &file);

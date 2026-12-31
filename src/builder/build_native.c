@@ -21,6 +21,9 @@
 
 /* What a tree was configured with: one configured otherwise is made anew. */
 #define TB_BUILD_CONFIGURED_FILE "badger-configured.txt"
+/* What it was told of the project's files, and the key they are obfuscated with. */
+#define TB_BUILD_FILES_FILE "badger-files.txt"
+#define TB_BUILD_KEY_FILE "package.key"
 /* How many digits of a directory's hash, or of a commit, name the tree that is built with
  * the engine there. Two that share them take turns: the tree is made anew. */
 #define TB_BUILD_TREE_DIGITS 4
@@ -42,6 +45,129 @@ static char *tb_build_configuration_key(const tb_build_native *native)
     return key;
 }
 
+/* Whether anything says how the project's files are to ship. */
+static bool tb_build_says_files(const tb_build_files *files)
+{
+    return files->data != TB_BUILD_DATA_DEFAULT || files->obfuscate || files->key_file != NULL ||
+           files->password != NULL || files->password_file != NULL || files->random_key;
+}
+
+/* Whether the program is to read the project's files where they are. */
+static bool tb_build_is_live(const tb_build_native *native)
+{
+    const tb_build_options *const options = native->session.options;
+    return options->debug && !native->packages && !tb_build_says_files(&options->files);
+}
+
+/* That the project's files can ship as is asked; and, of a build that reads them live, that
+ * neither a key nor a place is needed. False, said. */
+static bool tb_build_check_files(tb_build_native *native)
+{
+    tb_build_session *const session = &native->session;
+    if (tb_build_is_live(native))
+    {
+        session->obfuscate = false;
+        session->project.data = TB_BUILD_DATA_EMBED;
+        return true;
+    }
+    if (session->project.data == TB_BUILD_DATA_ARCHIVE && tb_build_is_library(&session->project))
+    {
+        tb_build_error(session,
+                       "project.json:1:1: error: a library has its files inside it, being loaded "
+                       "from wherever its user puts it: \"data\" under \"build\" is \"embed\" "
+                       "[data]\n");
+        return false;
+    }
+    return true;
+}
+
+/* Puts the key where the tree reads it, before it is made or built. False, said. */
+static bool tb_build_place_key(tb_build_native *native)
+{
+    tb_build_session *const session = &native->session;
+    if (!session->obfuscate)
+    {
+        return true;
+    }
+    char *const path = tb_build_join(session->work, TB_BUILD_KEY_FILE);
+    const bool placed =
+        tb_build_make_directories(session->work) && tb_build_write_key(session, path);
+    tb_str_free(NULL, path);
+    return placed;
+}
+
+/* What the tree is told of the project's files, which can be told anew without making it so. */
+static void tb_build_files_arguments(const tb_build_native *native, tb_build_strings *arguments)
+{
+    const tb_build_session *const session = &native->session;
+    const bool archive = session->project.data == TB_BUILD_DATA_ARCHIVE;
+    char *const key = session->obfuscate ? tb_build_join(session->work, TB_BUILD_KEY_FILE)
+                                         : tb_str_dup(NULL, "");
+
+    tb_build_strings_push(arguments, tb_build_is_live(native) ? "-DBADGER_LIVE_FILES=ON"
+                                                              : "-DBADGER_LIVE_FILES=OFF");
+    tb_build_strings_push(arguments, archive ? "-DBADGER_DATA=archive" : "-DBADGER_DATA=embed");
+    tb_build_strings_push(arguments,
+                          session->obfuscate ? "-DBADGER_OBFUSCATE=ON" : "-DBADGER_OBFUSCATE=OFF");
+    tb_build_strings_push_owned(arguments,
+                                tb_fmt_string(NULL, "-DBADGER_PACKAGE_KEY_FILE:STRING=%s", key));
+    tb_str_free(NULL, key);
+}
+
+/* What the tree was told, or is to be, as one text. The caller frees. */
+static char *tb_build_files_text(const tb_build_native *native)
+{
+    tb_build_strings arguments = {0};
+    tb_build_files_arguments(native, &arguments);
+    char *const text =
+        tb_str_join(NULL, (const char *const *)arguments.items, arguments.count, "\n");
+    tb_build_strings_release(&arguments);
+    return text;
+}
+
+/* Keeps what the tree was told. False, said. */
+static bool tb_build_keep_files(const tb_build_native *native)
+{
+    char *const path = tb_build_join(native->tree, TB_BUILD_FILES_FILE);
+    char *const text = tb_build_files_text(native);
+    const bool kept = tb_build_write_file(path, text, tb_str_length(text));
+    if (!kept)
+    {
+        tb_build_error(&native->session,
+                       "badger build: error: %s could not be written [output]\n", path);
+    }
+    tb_str_free(NULL, text);
+    tb_str_free(NULL, path);
+    return kept;
+}
+
+/* Tells a tree that is made how the project's files ship now, unless it was told. False,
+ * said. */
+static bool tb_build_configure_files(const tb_build_native *native)
+{
+    const tb_build_session *const session = &native->session;
+    char *const path = tb_build_join(native->tree, TB_BUILD_FILES_FILE);
+    char *const text = tb_build_files_text(native);
+    size_t size = 0;
+    uint8_t *const kept = tb_build_is_file(path) ? tb_build_read_file(path, &size) : NULL;
+    bool told = kept != NULL && size == tb_str_length(text) && memcmp(kept, text, size) == 0;
+
+    if (!told)
+    {
+        tb_build_strings arguments = {0};
+        tb_build_files_arguments(native, &arguments);
+        tb_build_strings_push(&arguments, native->tree);
+        told = tb_build_run_program(session, "preparing the build", session->toolchain.cmake,
+                                    (const char *const *)arguments.items, arguments.count, NULL) &&
+               tb_build_keep_files(native);
+        tb_build_strings_release(&arguments);
+    }
+    tb_free(kept);
+    tb_str_free(NULL, text);
+    tb_str_free(NULL, path);
+    return told;
+}
+
 /* Configures the tree, unless it is as this build would configure it: CMake
  * itself sees a change of the project's files as it builds. False, said. */
 static bool tb_build_configure(tb_build_native *native)
@@ -56,6 +182,7 @@ static bool tb_build_configure(tb_build_native *native)
 
     if (configured)
     {
+        configured = tb_build_configure_files(native);
         goto done;
     }
     /* CMake refuses a tree of another generator, or of a project that moved. The
@@ -73,6 +200,7 @@ static bool tb_build_configure(tb_build_native *native)
     tb_build_strings_push(&arguments, "-B");
     tb_build_strings_push(&arguments, native->tree);
     tb_build_generator_arguments(session, &arguments);
+    tb_build_files_arguments(native, &arguments);
     tb_build_strings_push_owned(
         &arguments, tb_fmt_string(NULL, "-DCMAKE_BUILD_TYPE=%s", session->configuration));
     if (native->engine_is_other)
@@ -93,6 +221,7 @@ static bool tb_build_configure(tb_build_native *native)
     /* Fetched by now, the engine says which it is. */
     tb_str_free(NULL, key);
     key = tb_build_configuration_key(native);
+    configured = configured && tb_build_keep_files(native);
     if (configured && !tb_build_write_file(stamp, key, tb_str_length(key)))
     {
         tb_build_error(session, "badger build: error: %s could not be written [output]\n", stamp);
@@ -277,10 +406,12 @@ bool tb_build_native_run(tb_build_native *native, const tb_project_build_options
     native->options.verbose = options->verbose;
     native->options.console = options->console;
     native->options.color = options->color;
+    native->options.files = options->files;
     tb_build_session_begin(session, &native->options);
     session->native = true;
     if (!tb_build_load_project(session) || (native->runs && !tb_build_check_runs(session)) ||
-        !tb_build_choose_engine(native, options->engine) || !tb_build_find_toolchain(session))
+        tb_build_resolve_key(session) != TB_BUILD_EXIT_SUCCESS ||
+        !tb_build_check_files(native) || !tb_build_choose_engine(native, options->engine) || !tb_build_find_toolchain(session))
     {
         return false;
     }
@@ -291,7 +422,8 @@ bool tb_build_native_run(tb_build_native *native, const tb_project_build_options
     tb_build_echo(session, said, tb_str_length(said));
     tb_str_free(NULL, said);
     tb_build_flush(session);
-    if (!tb_build_configure(native) || !tb_build_find_files(native) || !tb_build_compile(native))
+    if (!tb_build_place_key(native) || !tb_build_configure(native) ||
+        !tb_build_find_files(native) || !tb_build_compile(native))
     {
         return false;
     }

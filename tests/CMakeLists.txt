@@ -108,6 +108,7 @@ set(TB_TEST_CASE_SOURCES
     codec/checksum_test.c
     codec/deflate_test.c
     codec/inflate_test.c
+    builder/pack_test.c
     codec/package_test.c
     codec/sha256_test.c
     codec/tar_test.c
@@ -1132,6 +1133,16 @@ if(TARGET badger_studio)
     set_tests_properties(studio.a_project_in_c_is_packaged PROPERTIES TIMEOUT 900)
     if(TB_ENABLE_COVERAGE)
         set_tests_properties(studio.a_project_in_c_is_packaged PROPERTIES
+            ENVIRONMENT "LDFLAGS=--coverage")
+    endif()
+    # How the files of one ship: live, inside it, and beside it with a password.
+    add_test(NAME studio.the_files_of_a_project_ship_each_way
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_files_test.py"
+            "${CMAKE_COMMAND}" "${PROJECT_BINARY_DIR}" "$<CONFIG>"
+            "${CMAKE_CURRENT_BINARY_DIR}/badger_files")
+    set_tests_properties(studio.the_files_of_a_project_ship_each_way PROPERTIES TIMEOUT 900)
+    if(TB_ENABLE_COVERAGE)
+        set_tests_properties(studio.the_files_of_a_project_ship_each_way PROPERTIES
             ENVIRONMENT "LDFLAGS=--coverage")
     endif()
     # badger format: what badger new writes is formatted; --check, --diff,

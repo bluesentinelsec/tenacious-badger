@@ -205,7 +205,8 @@ int tb_build_run(const tb_build_options *options)
         goto done;
     }
     code = TB_BUILD_EXIT_FAILURE;
-    if (!tb_build_find_toolchain(&session) || !tb_build_prepare_dist(&session) ||
+    if (!tb_build_hand_key_to_runner(&session) || !tb_build_find_toolchain(&session) ||
+        !tb_build_prepare_dist(&session) ||
         !tb_build_make_package(&session) || !tb_build_prepare_runtime(&session) ||
         !tb_build_link_program(&session) || !tb_build_finish_dist(&session))
     {

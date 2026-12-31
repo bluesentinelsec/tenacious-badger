@@ -55,7 +55,7 @@ test of what is left, so that `badger test` works from the start.
   `TB_TEST()` ([testing your program](consuming.md#testing-your-program)), and is
   in no program that ships. Tests are built without `main.c`, so what is worth
   testing goes in files of its own.
-- **`data/` ships inside the program**, which reads a file by the name it has in the
+- **`data/` ships [with the program](#its-files)**, which reads a file by the name it has in the
   project: `data/player.png`.
 - **`project.json` is the one place** for the name and the version. The code has them
   from `badger_project.h`, which the build writes:
@@ -63,7 +63,7 @@ test of what is left, so that `badger test` works from the start.
   | In `badger_project.h` | Is |
   | --- | --- |
   | `PROJECT_NAME`, `PROJECT_BINARY`, `PROJECT_VERSION`, `PROJECT_DESCRIPTION`, `PROJECT_ID` | The manifest's `name`, `binary`, `project_version`, `description` and `id`, as string literals |
-  | `project_files` | The archive of `data/`, for `tb_app_desc.archive` or `tb_vfs_mount_archive()` |
+  | `project_files` | The project's [files](#its-files), for `tb_app_desc.archive` or `tb_vfs_mount_carried()` |
 
 ## A shared library
 
@@ -181,6 +181,9 @@ A tool in Ruby has no `engine`: the `badger` that is installed runs it and ships
   has compares whole seconds, so a file saved in the second it was compiled in is built at
   its next change.
 
+How the project's files ship can be said for one build, by the options in
+[its files](#its-files).
+
 They are a C API first, `badger/project_build.h`: `tb_project_build()`, `tb_project_run()`,
 `tb_project_test()`, `tb_project_upgrade()` and, for what follows, `tb_project_package()`.
 
@@ -197,6 +200,67 @@ Run all of it again once a file was added or removed: Visual Studio reads its pr
 before CMake writes them anew. `badger build` sees to that itself.
 
 The program is `out/build/bin/Debug/<binary>`, with every generator.
+
+## Its files
+
+A program reads its files by the names they have in the project, `data/player.png`, wherever
+they are. Where that is changes from development to release, and the program does not.
+
+| When | Where its files are |
+| --- | --- |
+| A debug build | In the project's own directories, read as they are: a file that changes is there the next time the program opens it, with no build |
+| A release build, and every package | Compressed, inside the program: one file to give to people |
+| The same, with `"data": "archive"` | Compressed, in `Star-Road.bpk` beside the program, as Doom has its `.wad`: large files, or files that are updated by themselves. In a macOS app it is in `Contents/Resources` |
+
+`"build"` in `project.json` says it for the project:
+
+```json
+"build": {
+  "directories": ["data", "art/levels"],
+  "data": "archive",
+  "obfuscate": true
+}
+```
+
+- **`directories`** are the project's, each under its own name: `art/levels/snow.json`. Without
+  it, `data` is, where there is one.
+- **`obfuscate`** hides them, the names too, with ChaCha20 and a key that the program has
+  inside it in three parts, so that `strings`, or an archive tool, shows nothing. **It is not
+  security:** who runs the program in a debugger can find the key.
+- **The key** is made from a password in `BADGER_PACKAGE_PASSWORD`, in the environment, which is
+  a secret in CI. Without one it is kept in `.badger/package.key`, made once and never
+  committed. The password itself is nowhere in the program.
+
+`badger build` and `badger package` take the same for one build, over the manifest: `--data`,
+`--obfuscate`, and `--password-file`, `--password`, `--key-file` or `--random-key`, each of which
+obfuscates. A debug build that is given one has its files with it too.
+
+The application runner reads them once it is given `.archive = &project_files`, as what
+`badger new` writes does. A program without it mounts them on a VFS of its own:
+
+```c
+#include "badger/vfs.h"
+#include "badger_project.h"
+
+char problem[1024] = {0};
+tb_vfs *const files = tb_vfs_create(NULL);
+if (tb_vfs_mount_carried(files, "", 0, &project_files, 0, problem, sizeof(problem)) != TB_VFS_OK)
+{
+    (void)tb_fmt_print_error("%s\n", problem); /* Star-Road.bpk is missing, ... */
+}
+```
+
+**`badger pack`** makes such a file of any directories, for a level, a mod, or what is
+downloaded, which the program mounts with `tb_vfs_mount_archive_file()`:
+
+```text
+badger pack --directory levels --output levels.bpk
+badger pack --directory art --directory sound -o more.bpk --password-file password.txt
+```
+
+A program opens one with a password by the key that `tb_package_key_from_password()` gives, or
+that [`tb_add_package_key()`](packages.md#the-key) compiles in. A library has its files inside it
+always, being loaded from wherever its user puts it.
 
 ## Packaging it
 

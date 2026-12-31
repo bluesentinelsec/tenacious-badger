@@ -83,13 +83,31 @@ with tempfile.TemporaryDirectory(prefix='tb pack ') as temporary:
            '--symbol', 'files', f'one={root / "one.txt"}')
     assert coff(root / 'arm.obj')[0] == 0xAA64
 
+    # Obfuscated, beside the program, and read live: what each has the program told.
+    (root / 'package.key').write_text('0123456789abcdef' * 4 + '\n')
+    packed(root, '--output', root / 'hidden.bpk', '--source', root / 'hidden.c', '--symbol', 'files',
+           '--key-file', root / 'package.key', '--key-function', 'files_key', '--beside', 'My "own".bpk',
+           '--live', 'art="C:\\art"', f'one={root / "one.txt"}')
+    hidden, source = (root / 'hidden.bpk').read_bytes(), (root / 'hidden.c').read_text()
+    assert b'one' not in hidden, hidden
+    for said in ['void files_key(uint8_t key[32]);', '.key_function = files_key',
+                 '.file = "My \\"own\\".bpk"', '{"art", "\\"C:\\\\art\\""}',
+                 '.directory_count = 1']:
+        assert said in source, (said, source)
+    assert '_bytes' not in source and '.incbin' not in source, source
+
     # Refusals, each saying which argument and why, and writing no package.
     for arguments, said, status in [
             ([f'x={root / "missing"}'], 'missing', 1),
             ([str(root / 'one.txt')], 'NAME=PATH', 1),
             ([f'one={root / "one.txt"}', f'one={root / "assets/a.txt"}'], 'one', 1),
             ([f'../out={root / "one.txt"}'], '../out', 1),
-            (['--source', root / 'bad.c', f'one={root / "one.txt"}'], '--symbol', 2)]:
+            (['--source', root / 'bad.c', f'one={root / "one.txt"}'], '--symbol', 2),
+            (['--key-file', root / 'one.txt', f'one={root / "one.txt"}'], '64 hexadecimal', 1),
+            (['--source', root / 'bad.c', '--symbol', 'x', '--key-file', root / 'package.key'],
+             '--key-function', 2),
+            (['--live', 'art'], 'NAME=PATH', 2),
+            (['--object', root / 'bad.obj', '--symbol', 'x', '--beside', 'x.bpk'], '--beside', 2)]:
         result = pack(root, '--output', root / 'bad.bpk', *arguments)
         assert result.returncode == status and said in result.stderr, result
         assert not (root / 'bad.bpk').exists(), arguments

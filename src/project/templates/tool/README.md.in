@@ -48,8 +48,12 @@ takes the directory of a copy of badger too.
 - `src/main.@EXTENSION@`: where the program starts: the command line. Tests are built without it.
 @EXAMPLE@- `src/greeting/`: the work of the tool, in a directory of its own, with its test beside it.
 - `src/**/*_test.@EXTENSION@`: tests, beside what they test. They never ship.
-- `data/`: art, sound and whatever else the program reads. It ships inside the program,
-  which reads it by the names it has here, such as `data/words.txt`.
+- `data/`: art, sound and whatever else the program reads, by the names it has here, such as
+  `data/words.txt`. While you work, the program reads the directory itself, so that a file you
+  change is there at its next start. A release has the files with it, compressed, as `"build"`
+  in `project.json` says: `"directories"` names others, `"data": "archive"` puts them in one
+  file beside the program, and `"obfuscate": true` hides them, by the password in
+  `BADGER_PACKAGE_PASSWORD` where there is one.
 - `out/` and `.badger/`: what is built. They are not committed.
 
 Files that are added to `src/` and `data/` are found by the next build. There is no list
