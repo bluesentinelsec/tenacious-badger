@@ -27,7 +27,8 @@ static char *tb_vfs_file_in(const char *directory, const char *place, const char
     char *const there =
         tb_path_join_new(NULL, style, tb_vfs_view(directory), tb_vfs_view(place), &joined);
     TB_ASSERT(there != NULL);
-    char *const file = tb_path_join_new(NULL, style, tb_vfs_view(there), tb_vfs_view(name), &joined);
+    char *const file =
+        tb_path_join_new(NULL, style, tb_vfs_view(there), tb_vfs_view(name), &joined);
     TB_ASSERT(file != NULL);
     tb_str_free(NULL, there);
     return file;

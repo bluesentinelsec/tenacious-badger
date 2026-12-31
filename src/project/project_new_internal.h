@@ -72,14 +72,22 @@ typedef struct tb_project_file
 /* A kind of project that badger makes: a type in a language. */
 typedef struct tb_project_kind
 {
-    const char *type;
+    const char *type; /* As --type names it. */
+    /* The manifest's type, where that is another: a game is an app. NULL for the same. */
+    const char *manifest_type;
     const char *language;
     const char *name;        /* The default name. */
     const char *description; /* The default description. */
     const char *feature;     /* The runtime's feature it is granted; NULL for none. */
+    /* Where the systems' desktops list it; NULL for the manifest's defaults, a game's. */
+    const char *macos_category;
+    const char *linux_category;
     const tb_project_file *files;
     size_t file_count;
 } tb_project_kind;
+
+/* What the manifest of a kind says its type is. */
+const char *tb_project_kind_manifest_type(const tb_project_kind *kind);
 
 /* The kinds. The first is the default of `badger new`; the first of a type or
  * of a language is that one's default. */

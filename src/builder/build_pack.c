@@ -248,8 +248,8 @@ static char *tb_pack_name(const char *directory, const char *resolved)
 }
 
 /* What an entry names, `NAME=PATH` or a path. Both are the lists' to release. */
-static tb_pack_entry tb_pack_read_entry(const char *directory, const char *text, tb_build_strings *names,
-                               tb_build_strings *paths)
+static tb_pack_entry tb_pack_read_entry(const char *directory, const char *text,
+                                        tb_build_strings *names, tb_build_strings *paths)
 {
     const size_t equals = tb_str_find_char(text, 0, TB_STR_END, '=');
     const char *const path = equals == TB_STR_NOT_FOUND ? text : text + equals + 1;
@@ -283,8 +283,7 @@ static bool tb_pack_session(tb_build_session *session, const tb_project_pack_opt
     const tb_pack_options pack = {.entries = entries,
                                   .entry_count = options->entry_count,
                                   .key = session->obfuscate ? session->key : NULL};
-    const bool good =
-        tb_pack_write_file(&pack, output != NULL ? output : options->output, &report);
+    const bool good = tb_pack_write_file(&pack, output != NULL ? output : options->output, &report);
     if (!good)
     {
         tb_build_error(session, "badger pack: error: %s [pack]\n", report.problem);

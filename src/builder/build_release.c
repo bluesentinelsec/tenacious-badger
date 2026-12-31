@@ -171,8 +171,9 @@ static void tb_release_say_next(const tb_build_release *release)
                                        "%s builds, tests and packages it on each system, then "
                                        "publishes it: see Actions in the repository\n",
                                        release->forge->label)
-                       : tb_fmt_string(NULL, "No %s publishes it: badger new --ci github writes "
-                                             "one\n",
+                       : tb_fmt_string(NULL,
+                                       "No %s publishes it: badger new --ci github writes "
+                                       "one\n",
                                        TB_RELEASE_WORKFLOW));
     tb_str_free(NULL, workflow);
 }
@@ -292,10 +293,9 @@ static bool tb_release_sum(const tb_build_release *release, const char *director
         goto cleanup;
     }
     tb_build_sha256_hex(bytes, size, hex);
-    good = said == NULL ||
-           (said_size >= TB_RELEASE_DIGITS &&
-            tb_text_equal(tb_text_make((const char *)said, TB_RELEASE_DIGITS),
-                          tb_text_make(hex, TB_RELEASE_DIGITS)));
+    good = said == NULL || (said_size >= TB_RELEASE_DIGITS &&
+                            tb_text_equal(tb_text_make((const char *)said, TB_RELEASE_DIGITS),
+                                          tb_text_make(hex, TB_RELEASE_DIGITS)));
     if (!good)
     {
         tb_build_error(session,
@@ -339,8 +339,8 @@ static bool tb_release_collect(const tb_build_release *release, tb_build_strings
             (tb_str_ends_with(name, ".zip") || tb_str_ends_with(name, ".tar.gz")))
         {
             good = tb_release_sum(release, directory, name, &sums);
-            tb_build_strings_push_owned(
-                files, tb_fmt_string(NULL, "%s/%s", TB_RELEASE_PACKAGES, name));
+            tb_build_strings_push_owned(files,
+                                        tb_fmt_string(NULL, "%s/%s", TB_RELEASE_PACKAGES, name));
         }
     }
     if (good && files->count == 0)

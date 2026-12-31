@@ -107,8 +107,8 @@ static void tb_build_files_arguments(const tb_build_native *native, tb_build_str
 {
     const tb_build_session *const session = &native->session;
     const bool archive = session->project.data == TB_BUILD_DATA_ARCHIVE;
-    char *const key = session->obfuscate ? tb_build_join(session->work, TB_BUILD_KEY_FILE)
-                                         : tb_str_dup(NULL, "");
+    char *const key =
+        session->obfuscate ? tb_build_join(session->work, TB_BUILD_KEY_FILE) : tb_str_dup(NULL, "");
 
     tb_build_strings_push(arguments, tb_build_is_live(native) ? "-DBADGER_LIVE_FILES=ON"
                                                               : "-DBADGER_LIVE_FILES=OFF");
@@ -139,8 +139,8 @@ static bool tb_build_keep_files(const tb_build_native *native)
     const bool kept = tb_build_write_file(path, text, tb_str_length(text));
     if (!kept)
     {
-        tb_build_error(&native->session,
-                       "badger build: error: %s could not be written [output]\n", path);
+        tb_build_error(&native->session, "badger build: error: %s could not be written [output]\n",
+                       path);
     }
     tb_str_free(NULL, text);
     tb_str_free(NULL, path);

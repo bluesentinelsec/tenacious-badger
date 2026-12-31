@@ -76,7 +76,8 @@ typedef struct tb_vcs_backend
      * text, and with which line endings; NULL for none. */
     const char *attributes_file;
     /** The version of the table's contract this entry was written for: 4,
-     * which added `describe` and `push_tag`; 3 added `commit_all`; 2 added what fetching needs; 1 has neither. */
+     * which added `describe` and `push_tag`; 3 added `commit_all`; 2 added what fetching needs; 1
+     * has neither. */
     uint32_t version;
     /** Given to every function. */
     void *context;

@@ -162,8 +162,7 @@ TB_TEST(project_vcs, git_describes_a_repository_and_keeps_no_tag_it_cannot_push)
         TB_TEST_EXPECT(tb_str_starts_with(message, "git status failed: "));
     }
     TB_TEST_REQUIRE(git->create_repository(git->context, workspace, message, sizeof(message)));
-    TB_TEST_REQUIRE(
-        git->describe(git->context, workspace, &repository, message, sizeof(message)));
+    TB_TEST_REQUIRE(git->describe(git->context, workspace, &repository, message, sizeof(message)));
     TB_TEST_EXPECT(repository.is_root);
     TB_TEST_EXPECT_STRING(repository.changed, ==, "");
     TB_TEST_EXPECT(repository.branch[0] != '\0');
@@ -173,8 +172,7 @@ TB_TEST(project_vcs, git_describes_a_repository_and_keeps_no_tag_it_cannot_push)
     TB_TEST_REQUIRE_UINT(
         tb_fs_write_file(TB_LITERAL(tb_path_view){file, tb_str_length(file)}, "new", 3), ==,
         TB_FS_OK);
-    TB_TEST_REQUIRE(
-        git->describe(git->context, workspace, &repository, message, sizeof(message)));
+    TB_TEST_REQUIRE(git->describe(git->context, workspace, &repository, message, sizeof(message)));
     TB_TEST_EXPECT_STRING(repository.changed, ==, "new.txt");
 
     /* Nothing is committed, so there is nothing to tag. */

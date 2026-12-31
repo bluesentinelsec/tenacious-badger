@@ -1977,3 +1977,9 @@ tag comes
 ([releasing it](https://github.com/bluesentinelsec/tenacious-badger/blob/main/docs/projects.md#releasing-it)).
 A new project's README says how to build, change, test, package and release it. From C it is
 `badger/project_release.h`, and `tb_vcs_backend` and `tb_forge` have the operations under it.
+
+**Breaking:** `badger new --type app`, the default, makes a desktop application: a window with
+menus, a button, keys of its own and light and dark. The game that it made before is
+`badger new --type game`
+([the kinds](https://github.com/bluesentinelsec/tenacious-badger/blob/main/docs/projects.md#the-kinds)).
+The manifest of either says `app`, and a project that is made already does not change.
