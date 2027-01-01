@@ -52,6 +52,10 @@ void tb_mx_read_notations(const tb_xml_document *document, tb_mx_part *part, tb_
         {
             part->tuplet_count++;
         }
+        else if (tb_text_equal(name, TB_TEXT("fermata")))
+        {
+            note->has_fermata = true;
+        }
     }
 }
 

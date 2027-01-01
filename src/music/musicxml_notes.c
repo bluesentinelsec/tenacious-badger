@@ -99,15 +99,29 @@ typedef enum tb_mx_field
     TB_MX_FIELD_DOT,
     TB_MX_FIELD_ACCIDENTAL,
     TB_MX_FIELD_TIME_MODIFICATION,
+    TB_MX_FIELD_NOTEHEAD,
     TB_MX_FIELD_STAFF,
     TB_MX_FIELD_NOTATIONS,
     TB_MX_FIELD_COUNT
 } tb_mx_field;
 
 /* In the order the schema holds them to, by which each is sought only after the last. */
-static const char *const tb_mx_field_names[TB_MX_FIELD_COUNT] = {
-    "grace", "cue",  "chord", "pitch",      "unpitched",         "rest",  "duration", "tie",
-    "voice", "type", "dot",   "accidental", "time-modification", "staff", "notations"};
+static const char *const tb_mx_field_names[TB_MX_FIELD_COUNT] = {"grace",
+                                                                 "cue",
+                                                                 "chord",
+                                                                 "pitch",
+                                                                 "unpitched",
+                                                                 "rest",
+                                                                 "duration",
+                                                                 "tie",
+                                                                 "voice",
+                                                                 "type",
+                                                                 "dot",
+                                                                 "accidental",
+                                                                 "time-modification",
+                                                                 "notehead",
+                                                                 "staff",
+                                                                 "notations"};
 
 static const char *const tb_mx_type_names[] = {"1024th", "512th", "256th",  "128th",   "64th",
                                                "32nd",   "16th",  "eighth", "quarter", "half",
@@ -125,7 +139,7 @@ static tb_mx_field tb_mx_field_of(tb_text name, tb_mx_field from)
     return TB_MX_FIELD_COUNT;
 }
 
-static tb_musicxml_note_type tb_mx_type_of(tb_text name)
+tb_musicxml_note_type tb_mx_type_of(tb_text name)
 {
     for (size_t type = 0; type < sizeof(tb_mx_type_names) / sizeof(tb_mx_type_names[0]); type++)
     {
@@ -244,6 +258,13 @@ static tb_musicxml_result tb_mx_read_field(const tb_mx_cursor *cursor, tb_mx_par
         break;
     case TB_MX_FIELD_TIME_MODIFICATION:
         return tb_mx_read_ratio(cursor, node, note);
+    case TB_MX_FIELD_NOTEHEAD:
+        note->notehead = tb_mx_trim(tb_xml_text(document, node));
+        if (tb_text_equal(note->notehead, TB_TEXT("normal")))
+        {
+            note->notehead = TB_TEXT("");
+        }
+        break;
     case TB_MX_FIELD_STAFF:
         return tb_mx_read_staff(cursor, node, &note->staff);
     case TB_MX_FIELD_NOTATIONS:
@@ -402,10 +423,18 @@ static tb_musicxml_result tb_mx_read_measure(tb_mx_cursor *cursor, tb_mx_part *p
         else if (tb_text_equal(name, TB_TEXT("attributes")))
         {
             result = tb_mx_read_attributes(cursor, part, node, index);
+            if (result == TB_MUSICXML_OK)
+            {
+                result = tb_mx_read_marks(cursor, part, node, index);
+            }
         }
         else if (tb_text_equal(name, TB_TEXT("harmony")))
         {
             result = tb_mx_read_harmony(cursor, part, node, index);
+        }
+        else
+        {
+            result = tb_mx_read_marks(cursor, part, node, index);
         }
         if (result != TB_MUSICXML_OK)
         {
@@ -445,7 +474,8 @@ static bool tb_mx_make_notes(const tb_musicxml_score *score, tb_mx_part *part, t
     }
     part->note_count = count;
     return part->first_notes != NULL && (count == 0 || part->notes != NULL) &&
-           tb_mx_make_attributes(score, part, arena) && tb_mx_make_chords(score, part, arena);
+           tb_mx_make_attributes(score, part, arena) && tb_mx_make_chords(score, part, arena) &&
+           tb_mx_make_marks(score, part, arena);
 }
 
 static tb_musicxml_result tb_mx_read_part(tb_musicxml_score *score, tb_mx_part *part,
@@ -504,7 +534,8 @@ static bool tb_mx_place_measures(tb_musicxml_score *score)
             }
         }
         if (!tb_mx_place_attributes(score, &score->parts[part]) ||
-            !tb_mx_place_chords(score, &score->parts[part]))
+            !tb_mx_place_chords(score, &score->parts[part]) ||
+            !tb_mx_place_marks(score, &score->parts[part]))
         {
             return false;
         }

@@ -268,6 +268,8 @@ typedef struct tb_musicxml_note
     uint32_t actual_notes;      /**< In a tuplet, how many notes come in the time of */
     uint32_t normal_notes;      /**< this many: 3 and 2 in a triplet; 1 and 1 outside. */
     tb_text accidental;         /**< The accidental printed, as `sharp`; empty when none is. */
+    tb_text notehead;           /**< The head it is drawn with, as `slash`; empty for the usual. */
+    bool has_fermata;           /**< It is held: a fermata is over it, or under it. */
     bool begins_tie;            /**< The file says that a tie begins here. */
     bool ends_tie;              /**< The file says that a tie ends here. */
     size_t tied_to;             /**< The note that its tie goes to, or #TB_MUSICXML_NO_NOTE. */
@@ -723,6 +725,111 @@ TB_API const char *tb_musicxml_chord_kind_name(tb_musicxml_chord_kind kind);
 TB_API bool tb_musicxml_concert_letter(char step, tb_fraction alter,
                                        const tb_musicxml_transposition *transposition,
                                        tb_musicxml_pitch *pitch);
+
+/* -------------------------------------------------------------------------
+ * Marks: the form of a score, its tempo, and what is written over its staves.
+ * ------------------------------------------------------------------------- */
+
+/** @brief What a mark says. */
+typedef enum tb_musicxml_mark_kind
+{
+    /** The music between here and the repeat's end is played again. */
+    TB_MUSICXML_MARK_REPEAT_START,
+    /** Go back to the repeat's start; `count` is how often the music is played in all. */
+    TB_MUSICXML_MARK_REPEAT_END,
+    /** A volta bracket begins: played only the `times` it is for. */
+    TB_MUSICXML_MARK_ENDING_START,
+    /** The bracket ends. */
+    TB_MUSICXML_MARK_ENDING_END,
+    /** Where a dal segno goes back to. */
+    TB_MUSICXML_MARK_SEGNO,
+    /** Where a to coda goes on to. */
+    TB_MUSICXML_MARK_CODA,
+    /** Go on to the coda, once the music has gone back. */
+    TB_MUSICXML_MARK_TO_CODA,
+    /** Go back to the beginning. */
+    TB_MUSICXML_MARK_DA_CAPO,
+    /** Go back to the segno. */
+    TB_MUSICXML_MARK_DAL_SEGNO,
+    /** Stop here, once the music has gone back. */
+    TB_MUSICXML_MARK_FINE,
+    /** The tempo to play at from here on. */
+    TB_MUSICXML_MARK_TEMPO,
+    /** How to play pairs of short notes from here on. */
+    TB_MUSICXML_MARK_SWING,
+    /** A metronome mark as it is printed. */
+    TB_MUSICXML_MARK_METRONOME,
+    /** A rehearsal mark: `A`, `Bridge`. */
+    TB_MUSICXML_MARK_REHEARSAL,
+    /** Words over or under the staff: `Medium swing`, `D.S. al Coda`. */
+    TB_MUSICXML_MARK_WORDS,
+    /** A fermata over a barline. One over a note is the note's. */
+    TB_MUSICXML_MARK_FERMATA,
+    /** The next `count` measures are rests, drawn as one. */
+    TB_MUSICXML_MARK_MULTIPLE_REST,
+    /** From here, measures are drawn as repeating the `count` before. */
+    TB_MUSICXML_MARK_MEASURE_REPEAT_START,
+    /** From here they are not. */
+    TB_MUSICXML_MARK_MEASURE_REPEAT_END,
+    /** From here, beats are drawn as repeating the one before. */
+    TB_MUSICXML_MARK_BEAT_REPEAT_START,
+    /** From here they are not. */
+    TB_MUSICXML_MARK_BEAT_REPEAT_END,
+    /** From here, slashes are drawn in place of notes. */
+    TB_MUSICXML_MARK_SLASHES_START,
+    /** From here they are not. */
+    TB_MUSICXML_MARK_SLASHES_END
+} tb_musicxml_mark_kind;
+
+/**
+ * @brief Something said between notes: where to go, how fast, or what is drawn there.
+ *
+ * What is played and what is printed are two things, as the format has them: a
+ * `D.S. al Coda` is WORDS to draw, and a DAL_SEGNO where the file says that it
+ * is one. Fields that a kind has no use for are 0, or empty.
+ */
+typedef struct tb_musicxml_mark
+{
+    tb_musicxml_place place;    /**< Where it is, and its element. */
+    tb_musicxml_mark_kind kind; /**< What it says. */
+    tb_text text;    /**< As printed: words, a rehearsal mark, an ending's text, the number of a
+                          metronome mark; a swing's style. Of SEGNO, CODA, DAL_SEGNO and TO_CODA the
+                          name that pairs them, empty for a sign that is only drawn. */
+    tb_text times;   /**< The times through that it is for, `1, 2`; empty for all, and for an ending
+                          whose number the file does not know. See tb_musicxml_mark_is_for(). */
+    uint32_t count;  /**< Of REPEAT_END how often in all, 2 when the file does not say; of
+                          MULTIPLE_REST and MEASURE_REPEAT_START how many measures. */
+    bool after_jump; /**< Of REPEAT_END: it is played again after a da capo or a dal segno too. */
+    bool has_stems;  /**< Of SLASHES_START: the slashes show a rhythm. */
+    tb_fraction tempo;          /**< Of TEMPO and METRONOME, quarter notes a minute; 0 when the file
+                                     gives no number. */
+    tb_musicxml_note_type beat; /**< Of METRONOME, the note that is counted; of SWING, the note that
+                                     is played unevenly: an eighth or a 16th. */
+    uint32_t beat_dots;         /**< Of METRONOME, the dots of that note. */
+    uint32_t swing_first;       /**< Of SWING, how long the first of two is */
+    uint32_t swing_second;      /**< to the second: 2 to 1 as a triplet, and 1 to 1 for straight. */
+} tb_musicxml_mark;
+
+/** @brief The marks of a part, in the order of time, and of the file where they are at one time.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_mark *tb_musicxml_marks(const tb_musicxml_score *score, size_t part,
+                                                 size_t *count);
+
+/** @brief Whether a mark is for a time through the music.
+ * @param mark Required.
+ * @param time Which time, from 1.
+ * @return true when its `times` have that one, or are empty. */
+TB_API bool tb_musicxml_mark_is_for(const tb_musicxml_mark *mark, uint32_t time);
+
+/**
+ * @brief Name a kind of mark, for a log or a message: "repeat start".
+ * @param kind Any value; one that is no kind is named "unknown kind".
+ * @return A string with static storage duration; never NULL.
+ */
+TB_API const char *tb_musicxml_mark_kind_name(tb_musicxml_mark_kind kind);
 
 /**
  * @brief Name a result, for a log or a message: "invalid score", "unsupported".
