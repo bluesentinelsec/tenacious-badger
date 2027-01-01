@@ -963,7 +963,8 @@ typedef struct tb_musicxml_playback
  * @param arena Required; what the playback is kept in. As it was when the call fails.
  * @param[out] playback Required; empty on failure.
  * @param[out] error Optional; what is wrong; result OK and reason "" when nothing is.
- * @return What tb_musicxml_unfold() does.
+ * @return OK; INVALID with #TB_MUSICXML_FAULT_REPEAT when a repeat, an ending or a jump leads
+ * nowhere; TOO_LARGE; or NO_MEMORY.
  */
 TB_API tb_musicxml_result tb_musicxml_play(const tb_musicxml_score *score,
                                            const tb_musicxml_playing *playing,

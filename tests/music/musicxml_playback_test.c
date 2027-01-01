@@ -102,6 +102,14 @@ TB_TEST(musicxml_playback, plays_notes_in_the_order_of_the_music)
         NULL, "C@0+1 E@0+1 F@3+0 A@3+1 C@4+1 E@4+1 F@7+0 A@7+1");
 }
 
+/* Those that end a measure are played with it: once before each repeat, and at the very end. */
+TB_TEST(musicxml_playback, plays_grace_notes_that_end_a_measure)
+{
+    expect_events(NOTE("C", "1") "<note><grace/>" PITCH("D") "</note>" REPEAT NEXT NOTE(
+                      "E", "1") "<note><grace/>" PITCH("F") "</note>",
+                  NULL, "C@0+1 D@1+0 C@1+1 D@2+0 E@2+1 F@3+0");
+}
+
 TB_TEST(musicxml_playback, holds_what_is_tied)
 {
     expect_events(TIED("C", "1", START) TIED("C", "2", STOP START) TIED("C", "1", STOP), NULL,

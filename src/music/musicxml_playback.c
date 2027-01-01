@@ -104,6 +104,8 @@ static void tb_mx_gather_marks(tb_mx_player *player)
         for (size_t index = 0; index < count; index++)
         {
             const tb_musicxml_mark *const mark = &marks[index];
+            /* Room was made for as many as there are. */
+            TB_ASSERT(player->swings.items != NULL && player->tempos.items != NULL);
             if (mark->kind == TB_MUSICXML_MARK_SWING)
             {
                 player->swings.items[player->swings.count] = mark;
@@ -127,6 +129,7 @@ static size_t tb_mx_marks_until(const tb_mx_marks *marks, tb_fraction time)
 {
     size_t low = 0;
     size_t high = marks->count;
+    TB_ASSERT(marks->items != NULL || marks->count == 0);
     while (low < high)
     {
         const size_t middle = low + (high - low) / 2;
@@ -428,12 +431,31 @@ static tb_musicxml_result tb_mx_play_note(tb_mx_player *player, size_t first_eve
                : tb_mx_fail_long(player);
 }
 
-/* Find the notes of a passage: from the first, until one begins at its end. */
+/* The first note that is played from a place on. Grace notes that end a measure are at the time the
+ * next one begins, and are played with the one they are written in. */
+static size_t tb_mx_first_from(const tb_mx_player *player, size_t part, tb_fraction written)
+{
+    const tb_mx_part *const music = &player->score->parts[part];
+    size_t first = tb_musicxml_find_note(player->score, part, written);
+    while (first < music->note_count)
+    {
+        const tb_musicxml_note *const note = &music->notes[first];
+        if (note->offset.numerator == 0 || tb_fraction_compare(note->onset, written) != 0 ||
+            tb_fraction_compare(note->offset, player->score->times[note->measure].length) != 0)
+        {
+            break;
+        }
+        first++;
+    }
+    return first;
+}
+
+/* Find the notes of a passage: how many, from the first. */
 static size_t tb_mx_notes_in(const tb_mx_player *player, const tb_musicxml_passage *passage,
                              size_t part, size_t *first)
 {
-    *first = tb_musicxml_find_note(player->score, part, passage->start);
-    return tb_musicxml_find_note(player->score, part, passage->end) - *first;
+    *first = tb_mx_first_from(player, part, passage->start);
+    return tb_mx_first_from(player, part, passage->end) - *first;
 }
 
 static tb_musicxml_result tb_mx_make_event_room(tb_mx_player *player)
