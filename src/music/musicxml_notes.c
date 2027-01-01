@@ -219,7 +219,10 @@ static tb_musicxml_result tb_mx_read_field(const tb_mx_cursor *cursor, tb_mx_par
     case TB_MX_E_STAFF:
         return tb_mx_read_staff(cursor, node, &note->staff);
     case TB_MX_E_NOTATIONS:
-        tb_mx_read_notations(document, part, node, note);
+        tb_mx_read_notations(cursor, part, node, note);
+        break;
+    case TB_MX_E_LYRIC:
+        part->lyric_count += tb_mx_count_lyrics(cursor, node);
         break;
     default:
         break;
@@ -553,7 +556,8 @@ tb_musicxml_result tb_mx_read_notes(tb_musicxml_score *score, tb_arena *arena,
         {
             return result;
         }
-        if (!tb_mx_join_notes(score, &score->parts[part], arena))
+        if (!tb_mx_join_notes(score, &score->parts[part], arena) ||
+            !tb_mx_read_signs(score, &score->parts[part], arena))
         {
             return tb_mx_fail_memory_of(error);
         }
