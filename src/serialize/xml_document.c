@@ -132,6 +132,34 @@ static bool tb_xml_add_line(tb_xml_builder *builder, size_t start)
     return true;
 }
 
+/* Whether one of the eight bytes of a word is a byte. */
+static bool tb_xml_word_has(uint64_t word, char byte)
+{
+    static const uint64_t ones = 0x0101010101010101ull;
+    const uint64_t zeros = word ^ (ones * (unsigned char)byte);
+    return ((zeros - ones) & ~zeros & (ones << 7)) != 0;
+}
+
+/* The next line feed or carriage return from a place on, or the end of the text. */
+static size_t tb_xml_find_line_end(const tb_xml_document *document, size_t at)
+{
+    uint64_t word = 0;
+    while (document->length - at >= sizeof(word))
+    {
+        memcpy(&word, document->text + at, sizeof(word));
+        if (tb_xml_word_has(word, '\n') || tb_xml_word_has(word, '\r'))
+        {
+            break;
+        }
+        at += sizeof(word);
+    }
+    while (at < document->length && document->text[at] != '\n' && document->text[at] != '\r')
+    {
+        at++;
+    }
+    return at;
+}
+
 /* Make the tables, and find where the lines begin before decoding moves anything. */
 static tb_xml_result tb_xml_survey(tb_xml_builder *builder)
 {
@@ -146,13 +174,10 @@ static tb_xml_result tb_xml_survey(tb_xml_builder *builder)
     {
         return TB_XML_NO_MEMORY;
     }
-    for (size_t index = 0; index < document->length; index++)
+    for (size_t index = tb_xml_find_line_end(document, 0); index < document->length;
+         index = tb_xml_find_line_end(document, index + 1))
     {
         const char byte = document->text[index];
-        if (byte != '\n' && byte != '\r')
-        {
-            continue;
-        }
         /* A carriage return before a line feed is one line end with it. */
         if (byte == '\r' && index + 1 < document->length && document->text[index + 1] == '\n')
         {
@@ -328,6 +353,15 @@ static void tb_xml_join(tb_xml_document *document, tb_xml_item *item, tb_xml_ran
     }
 }
 
+/* Whether an element begins where a text ends. */
+static bool tb_xml_leads_to_element(const tb_xml_document *document, const tb_xml_token *token)
+{
+    const size_t end = token->offset + token->text.length;
+    return end + 1 < document->length && document->text[end] == '<' &&
+           document->text[end + 1] != '/' && document->text[end + 1] != '!' &&
+           document->text[end + 1] != '?';
+}
+
 static tb_xml_result tb_xml_build_text(tb_xml_builder *builder, const tb_xml_token *token)
 {
     tb_xml_document *const document = builder->document;
@@ -344,7 +378,7 @@ static tb_xml_result tb_xml_build_text(tb_xml_builder *builder, const tb_xml_tok
         builder->last_is_space = builder->last_is_space && space;
         return TB_XML_OK;
     }
-    if (item != NULL && space)
+    if (space && (item != NULL || tb_xml_leads_to_element(document, token)))
     {
         return TB_XML_OK;
     }
@@ -455,7 +489,7 @@ static tb_xml_result tb_xml_build(tb_xml_builder *builder, const tb_xml_options 
     do
     {
         tb_text encoding = TB_ZERO;
-        result = tb_xml_reader_next(reader, &token);
+        result = tb_xml_read_event(reader, &token);
         if (result != TB_XML_OK)
         {
             tb_xml_reader_error(reader, error);
