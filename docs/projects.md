@@ -328,6 +328,9 @@ Each folder also has `LICENSE`, `NOTICES` with the license of badger and of all 
 carries, and a `README.txt` that says how to start the program. A project's `LICENSE` file is
 taken as it is; without one, its manifest's `license` is named, with a warning.
 
+- **On Linux it runs where the C library is as new** as the one it was built with, or newer
+  (#982). One that GitHub's `ubuntu-latest` built starts on SteamOS and Ubuntu 26.04, and not on
+  older distributions. Build it on an older one for those.
 - **It has no symbols.** The release build is optimized, stripped, and says nothing of its
   source; one that has debug symbols, which only options of the project's own can give it, is
   not packaged.
