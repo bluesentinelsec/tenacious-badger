@@ -74,7 +74,7 @@ GROUPS = [
     ('The foundation', 'Memory, containers, text and the platform, under everything else.',
      ['language.h', 'memory.h', 'allocator.h', 'arena.h', 'pool.h', 'memory_debug.h', 'virtual_memory.h',
       'array.h', 'list.h', 'ring.h', 'table.h', 'set.h', 'bit.h', 'atom.h', 'sort.h', 'hash.h',
-      'str.h', 'text.h', 'utf8.h', 'fmt.h', 'decimal.h', 'size.h', 'core.h', 'ap.h', 'xp.h',
+      'str.h', 'text.h', 'utf8.h', 'fmt.h', 'decimal.h', 'fraction.h', 'size.h', 'core.h', 'ap.h', 'xp.h',
       'random.h', 'platform.h', 'system.h', 'library.h', 'stack.h', 'assert.h', 'fatal.h',
       'crash.h', 'exclusive.h']),
 ]

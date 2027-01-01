@@ -49,6 +49,7 @@ set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/semver.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/d3dcompiler.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/decimal.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/fraction.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/dxc.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/environment.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/exclusive.c"

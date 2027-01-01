@@ -27,6 +27,7 @@ The foundation layer so far, one public header per module under
 | `edit_buffer.h`, `line_history.h`, `keymap.h`, `completion.h`, `edit_actions.h` | [Editing](editing.md): text edited at a cursor, the lines entered, keys bound to actions, and completion, the parts of a REPL apart from any terminal |
 | `ruby_repl.h`, `ruby_repl_view.h`, `window_keys.h` | [The Ruby REPL](repl.md): Ruby evaluated an entry at a time over a script session and the editing primitives, driven by a terminal, a pipe or keys; `badger repl` is its front end; and the same REPL as a widget of a GUI, fed a window's keys as keystrokes |
 | `decimal.h` | [Floating-point text that reads back](strings.md#floating-point-text-that-reads-back): the shortest text of a `double`, and reading text into one |
+| `fraction.h` | Exact fractions in lowest terms, whose arithmetic tells of overflow and never rounds |
 | `platform.h` | [Native platform interfaces](platforms.md): the clock, sleeping and pacing, abort, writing to stderr without the C library, and atomic values |
 | `thread.h` | [Threads, mutexes, condition variables, semaphores, and thread-local values](platforms.md#threads-mutexes-and-condition-variables) |
 | `system.h` | [The processors the process may run on](platforms.md#processors): how many, and which; and [the system and its processes](platforms.md#the-system-and-its-processes): memory, processor times, what this process uses, the processes that run, the operating system, and uptime |

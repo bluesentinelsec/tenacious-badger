@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3323 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3331 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4045,6 +4045,19 @@ Exact conversion between `double` and text: the shortest text that reads back as
 - `const char *tb_decimal_result_name(tb_decimal_result result)`: Name a result for a log or a message
 - `tb_decimal_result tb_decimal_shortest(double value, char *buffer, size_t size, size_t *required)`: Write the shortest text that reads back as exactly the same value
 - `tb_decimal_result tb_decimal_parse(const char *text, size_t length, double *value)`: Read text as the nearest `double`
+
+### `badger/fraction.h`
+
+Exact fractions: thirds and sevenths that add up without drift.
+
+- `bool tb_fraction_make(int64_t numerator, int64_t denominator, tb_fraction *result)`: Make a fraction of two numbers, in lowest terms
+- `bool tb_fraction_from_text(tb_text text, tb_fraction *result)`: Read a decimal number
+- `bool tb_fraction_add(tb_fraction left, tb_fraction right, tb_fraction *result)`: Add two fractions
+- `bool tb_fraction_subtract(tb_fraction left, tb_fraction right, tb_fraction *result)`: Take one fraction from another
+- `bool tb_fraction_multiply(tb_fraction left, tb_fraction right, tb_fraction *result)`: Multiply two fractions
+- `bool tb_fraction_divide(tb_fraction left, tb_fraction right, tb_fraction *result)`: Divide one fraction by another
+- `int tb_fraction_compare(tb_fraction left, tb_fraction right)`: Compare two fractions, exactly and whatever their size
+- `double tb_fraction_to_double(tb_fraction fraction)`: The nearest floating-point number
 
 ### `badger/size.h`
 

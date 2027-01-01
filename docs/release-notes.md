@@ -21,6 +21,8 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **MusicXML is read, strictly.** `badger/musicxml.h` reads the parts, the measures and the metadata
   of a `.musicxml` or `.mxl` file. It holds the score to the schema of MusicXML 4.0 and says what is
   wrong, where, and what was expected ([music](music.md)). Reading its notes comes next.
+- **Exact fractions.** `badger/fraction.h` holds thirds and sevenths without drift, and tells of
+  overflow where it cannot.
 
 What was new in 0.14.0 is in
 [its own notes](https://github.com/bluesentinelsec/tenacious-badger/releases/tag/v0.14.0).
