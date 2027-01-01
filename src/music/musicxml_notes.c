@@ -393,6 +393,8 @@ static tb_musicxml_result tb_mx_read_measure(tb_mx_cursor *cursor, tb_xml_node m
         if (tb_text_equal(name, TB_TEXT("note")))
         {
             tb_musicxml_note *const note = &notes[read];
+            /* Room was made for as many as there are. */
+            TB_ASSERT(notes != NULL);
             result = tb_mx_read_note(cursor, node, note);
             note->measure = index;
             is_sorted = is_sorted && (read == 0 || tb_fraction_compare(notes[read - 1].offset,
