@@ -93,14 +93,37 @@ TB_API tb_name_result tb_name_check_binary(const char *name);
 TB_API tb_name_result tb_name_binary_from(const char *display, char *buffer, size_t capacity);
 
 /**
- * @brief Suggest a display name near one whose binary breaks a rule: "3D
- * Viewer" gives "Viewer 3D", and "con" gives "Con Tool".
- * @param display Terminated; required.
- * @param buffer Receives the suggestion, terminated; required.
- * @param capacity Bytes of `buffer`.
- * @return Whether a suggestion was written, whose binary follows the rules.
+ * @brief Derive a binary name from any display name whatever, by one rule that anyone
+ * can work out: what tb_name_binary_from() makes, where that follows the rules of a
+ * binary; and otherwise a word before it, and a hyphen.
+ *
+ * | Display name | For an `app` | Because |
+ * | --- | --- | --- |
+ * | "Star Road" | `Star-Road` | It follows the rules |
+ * | "2048", "3D Viewer" | `App-2048`, `App-3D-Viewer` | A binary begins with a letter |
+ * | "con", "Test" | `App-con`, `App-Test` | Windows, or badger, keeps the name |
+ * | "日本" | `App-` and eight hexadecimal digits | None of it is a Latin
+ * letter or a digit |
+ *
+ * The digits are the 32-bit FNV-1a hash of the display name's bytes, so that the same
+ * name always gives the same binary, and two names two. A result longer than
+ * #TB_NAME_BINARY_LIMIT is cut there.
+ *
+ * This is the productivity layer; tb_name_binary_from(), under it, says which rule a name
+ * breaks.
+ *
+ * @param display The display name, terminated; required. It may be empty, and need not be
+ * UTF-8.
+ * @param type What the name is of, such as a project's type, `app`: the word, its first
+ * letter made a capital, put before a name that cannot stand alone. A binary's name itself,
+ * of 32 bytes at most; required.
+ * @param buffer Receives the name, terminated; required.
+ * @param capacity Bytes of `buffer`; #TB_NAME_CAPACITY is enough.
+ * @return Whether it was written: false only when `buffer` is too small. What is written
+ * always passes tb_name_check_binary().
  */
-TB_API bool tb_name_suggest(const char *display, char *buffer, size_t capacity);
+TB_API bool tb_name_binary_for(const char *display, const char *type, char *buffer,
+                               size_t capacity);
 
 /**
  * @brief Derive a display name from a directory's name: `weather` gives

@@ -32,6 +32,9 @@
  * included, which a system may look at first. */
 #define TB_BUILD_VERSION_MILLISECONDS 60000u
 
+/* The longest project's name that names a bundle: a file's name has 255 bytes at most. */
+#define TB_BUILD_BUNDLE_LIMIT 200
+
 /* Where the parts of a package go, relative to the folder that ships, each the
  * caller's to free. */
 typedef struct tb_build_layout_paths
@@ -90,7 +93,8 @@ static bool tb_build_put_text(const tb_build_session *session, const char *relat
 static char *tb_build_bundle_name(const tb_build_project *project)
 {
     const char *title = tb_build_title(project);
-    if (title[0] == '.' || tb_str_find_char(title, 0, TB_STR_END, '/') != TB_STR_NOT_FOUND ||
+    if (title[0] == '.' || tb_str_length(title) > TB_BUILD_BUNDLE_LIMIT ||
+        tb_str_find_char(title, 0, TB_STR_END, '/') != TB_STR_NOT_FOUND ||
         tb_str_find_char(title, 0, TB_STR_END, ':') != TB_STR_NOT_FOUND)
     {
         title = project->binary;

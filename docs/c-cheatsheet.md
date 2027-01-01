@@ -3432,7 +3432,7 @@ The names a project is known by, made sane from a display name: its binary and d
 
 - `tb_name_result tb_name_check_binary(const char *name)`: Check a binary name
 - `tb_name_result tb_name_binary_from(const char *display, char *buffer, size_t capacity)`: Derive a binary name from a display name
-- `bool tb_name_suggest(const char *display, char *buffer, size_t capacity)`: Suggest a display name near one whose binary breaks a rule
+- `bool tb_name_binary_for(const char *display, const char *type, char *buffer, size_t capacity)`: Derive a binary name from any display name whatever, by one rule that anyone can work out
 - `bool tb_name_display_from_directory(const char *directory, char *buffer, size_t capacity)`: Derive a display name from a directory's name
 - `tb_name_result tb_name_handle_from(const char *publisher, char *buffer, size_t capacity)`: Derive a handle
 - `tb_name_result tb_name_identifier(handle, binary, buffer, capacity)`: Make an identifier, `io.github.<handle>.<binary, lowercase>`

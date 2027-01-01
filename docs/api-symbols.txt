@@ -1693,6 +1693,7 @@ tb_move_and_slide2d
 tb_mutex_lock
 tb_mutex_try_lock
 tb_mutex_unlock
+tb_name_binary_for
 tb_name_binary_from
 tb_name_check_binary
 tb_name_check_identifier
@@ -1703,7 +1704,6 @@ tb_name_identifier
 tb_name_module
 tb_name_namespace
 tb_name_result_name
-tb_name_suggest
 tb_notebook
 tb_notebook_add
 tb_notebook_class

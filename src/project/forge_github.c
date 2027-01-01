@@ -8,6 +8,7 @@
 #include "badger/process.h"
 #include "badger/str.h"
 #include "badger/text.h"
+#include "badger/utf8.h"
 
 #define TB_GITHUB_HOST "github.com"
 
@@ -15,6 +16,9 @@
  * milliseconds. */
 #define TB_GITHUB_TIMEOUT 30000u
 #define TB_GITHUB_PUSH_TIMEOUT 600000u
+
+/* The most characters that GitHub takes in a repository's description. */
+#define TB_GITHUB_DESCRIPTION_LIMIT 350
 
 /* What gh exits with where nobody is signed in (`gh help exit-codes`). */
 #define TB_GITHUB_SIGNED_OUT 4
@@ -172,6 +176,19 @@ static bool tb_github_user(void *context, char *buffer, size_t capacity)
     return known;
 }
 
+/* A description cut to what GitHub takes, which refuses a repository with a longer one. */
+static void tb_github_description(const char *text, char *buffer, size_t capacity)
+{
+    size_t length = tb_str_length(text);
+    size_t limit = 0;
+
+    if (tb_utf8_offset(text, length, TB_GITHUB_DESCRIPTION_LIMIT, &limit) && limit < length)
+    {
+        length = limit;
+    }
+    (void)tb_fmt_buffer(buffer, capacity, "%.*s", (int)length, text);
+}
+
 static bool tb_github_create(void *context, const tb_forge_repository *repository, char *url,
                              size_t url_capacity, char *message, size_t capacity)
 {
@@ -180,6 +197,7 @@ static bool tb_github_create(void *context, const tb_forge_repository *repositor
     size_t count = 9;
     tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
     char said[TB_FORGE_MESSAGE_CAPACITY] = {0};
+    char description[TB_GITHUB_DESCRIPTION_LIMIT * TB_UTF8_MAX_BYTES + 1] = {0};
 
     (void)context;
     TB_ASSERT(repository != NULL && repository->directory != NULL && repository->path != NULL);
@@ -190,8 +208,9 @@ static bool tb_github_create(void *context, const tb_forge_repository *repositor
     arguments[3] = repository->is_public ? "--public" : "--private";
     if (repository->description != NULL)
     {
+        tb_github_description(repository->description, description, sizeof(description));
         arguments[count] = "--description";
-        arguments[count + 1] = repository->description;
+        arguments[count + 1] = description;
         count += 2;
     }
     const bool created =

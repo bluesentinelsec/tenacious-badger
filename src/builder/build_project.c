@@ -156,7 +156,7 @@ static bool tb_build_check_manifest(tb_build_session *session)
     if (project->binary == NULL && project->name != NULL)
     {
         char derived[TB_BUILD_BINARY_CAPACITY] = {0};
-        if (tb_name_binary_from(project->name, derived, sizeof(derived)) == TB_NAME_OK)
+        if (tb_name_binary_for(project->name, project->type, derived, sizeof(derived)))
         {
             project->binary = tb_str_dup(NULL, derived);
         }

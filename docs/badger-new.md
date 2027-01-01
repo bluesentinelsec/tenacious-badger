@@ -199,19 +199,6 @@ Module
 ### When an answer is wrong, it says why and asks again
 
 ```text
-Name
-  The name people see. The program's file name is made from it.
-
-  My Game › 3D!!
-  ✗ A name must start with a letter. Try "Viewer 3D".
-
-Name
-  The name people see. The program's file name is made from it.
-
-  My Game › Weather Report
-```
-
-```text
 Version
   The release, MAJOR.MINOR.PATCH.
 
@@ -372,9 +359,23 @@ and run `git init`.
 | `weather_report` | `weather-report` | `…weather-report` | `…/weather-report` |
 | `  Café   Ünïcode  ` | `Cafe-Unicode` | `…cafe-unicode` | `…/cafe-unicode` |
 | `My--Tool!!` | `My-Tool` | `…my-tool` | `…/my-tool` |
-| `3D Viewer` | refused: "must start with a letter"; suggests `Viewer 3D` | | |
-| `con`, `NUL`, `Com1` | refused: reserved by Windows | | |
-| `badger`, `test`, `example` | refused: reserved by badger, as Go reserves `test` and `example` | | |
+| `3D Viewer` | `App-3D-Viewer` | `…app-3d-viewer` | `…/app-3d-viewer` |
+| `con` | `App-con` | `…app-con` | `…/app-con` |
+| `日本語` | `App-805f5ce7` | `…app-805f5ce7` | `…/app-805f5ce7` |
+
+**Any name of one line makes a project.** People name programs as they please, and what they
+typed stays the name that people see: in a window's title, in a desktop's menu, in the README.
+Files, directories, repositories and packages have the binary's name alone, so that none of
+them, and no step of CI, meets a space, a quote or a letter that some system refuses.
+
+**A name that cannot be a program's gets its type before it**, `App-`, `Tool-` or `Library-`
+(decision 0062):
+- one that would begin with a digit: `2048` is `App-2048`;
+- a Windows device's name (`con`, `NUL`, `Com1`), and those badger keeps, as Go keeps two of
+  them (`badger`, `test`, `example`);
+- one with no Latin letter or digit, which is told by eight hexadecimal digits, the 32-bit
+  FNV-1a hash of its bytes. The same name gives the same digits everywhere. `--binary` gives it a
+  better name.
 
 **The rules for `--binary`:**
 - **Characters:** ASCII letters, keeping their case, digits and single hyphens.
@@ -386,6 +387,16 @@ and run `git init`.
   - Runs of hyphens collapse to one.
   - Case is kept.
 - **The program's file** is `--binary`, plus `.exe` on Windows.
+- **The names that come of it:**
+
+  | What | Name, for "Star Road" 1.2.0 |
+  | --- | --- |
+  | The program | `Star-Road`, `Star-Road.exe` |
+  | The macOS bundle | `Star Road.app`: the display name, or the binary's where a file cannot have that |
+  | The repository on GitHub | `star-road` |
+  | A package, and its folder | `Star-Road-1.2.0-<system>-<processor>`, such as `windows-x64`, `macos-arm64` or `linux-x64`, and `-debug` after a debug one's |
+  | A library's headers and functions | `star_road/star_road.h`, `star_road_version()` |
+
 - **A `--binary` given explicitly** must already follow these rules; it is not rewritten.
 
 Two names that differ only by case are the same name on Windows and macOS,
@@ -670,7 +681,7 @@ Go's tools and Cargo also use 2 for usage errors.
 | `--version` | Kept, scoped to `new` |
 | Project type | `--type`, default `app` (decision 0056) |
 | Language | `--language`, default `c` (decision 0056) |
-| Name normalization | Case kept: "Weather Report" becomes `Weather-Report` and `Weather-Report.exe` |
+| Name normalization | Case kept: "Weather Report" becomes `Weather-Report` and `Weather-Report.exe`. No name is refused for what it would make (decision 0062) |
 | Prompts | Every mandatory field, each with a default that Enter accepts |
 | `badger init` | An alias of `badger new` |
 | Version control | git through a subprocess, behind a backend interface for other systems later |

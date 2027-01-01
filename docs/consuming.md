@@ -27,7 +27,8 @@ set_target_properties(my_game PROPERTIES
 
 Embedded builds default to libraries only: `TB_BUILD_STUDIO`, `TB_BUILD_SHADERS`,
 `TB_BUILD_DATA_TOOL`, `TB_BUILD_TESTS` and `TB_BUILD_BENCHMARKS` are off, and so is
-`TB_WARNINGS_AS_ERRORS`: a newer compiler's warnings do not stop your build. `badger_project()`
+`TB_WARNINGS_AS_ERRORS`: a newer compiler's warnings do not stop your build. `TB_INSTALL_SDK` is off too, so that
+`cmake --install` installs what is yours and nothing of the engine's. `badger_project()`
 ([projects](projects.md#badger_project)) and `badger_target_files()` are there too.
 The engine has no package dependencies or dependency downloads. Source
 consumption fetches only this project. For static linking, use
