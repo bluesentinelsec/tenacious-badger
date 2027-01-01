@@ -797,7 +797,8 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         platform/linux/window_clipboard_test.c
         platform/linux/gamepad_linux_test.c)
     if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/linux/math_versions_test.c)
+        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/linux/math_versions_test.c
+            "${TB_MATH_VERSIONS_SOURCE}")
         list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/wait_test.c rhi/gl_context_test.c rhi/gl_timing_test.c rhi/rhi_opengl_test.c rhi/gl_linux_test.c
             render/recovery_vulkan_test.c)
     endif()
