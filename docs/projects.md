@@ -16,6 +16,7 @@ badger test                                         # build it and run its tests
 badger build --release                              # build it as it ships
 badger package                                      # make what people download
 badger package --debug                              # make one to find a bug with
+badger release                                      # tag this version, which publishes it
 badger upgrade                                      # move it to a newer badger
 ```
 
@@ -32,6 +33,7 @@ Star-Road/
   LICENSE            the text of its license, where badger has it
   .gitignore         what is built, what machines leave, and signing keys
   .gitattributes     line endings, and which files are art and sound
+  .github/           what GitHub builds, tests and releases it by, with --ci github
   src/
     main.c           where the program starts
     game.c, game.h   the game: how it starts, moves and is drawn
@@ -319,13 +321,55 @@ badger new --name "Star Road" --github --ci github
 ```
 
 `--github` commits the new project, makes a private repository for it with `gh`, and pushes;
-`--github public` makes one that everyone sees. `--ci github` adds a workflow that builds, tests
-and packages it on Windows, macOS and Linux after each push, and keeps the packages with each
-run. Neither is done unasked ([the rules](badger-new.md#on-github-when-asked)).
+`--github public` makes one that everyone sees. `--ci github` adds what GitHub Actions runs.
+Neither is done unasked ([the rules](badger-new.md#on-github-when-asked)).
 
-The workflow downloads the release of badger that its `BADGER_VERSION` names, and stops when the
-archive's checksum is not the release's. Change that line to move to a newer `badger` command.
-The library is the project's `engine`, fetched there as anywhere.
+| File, in `.github/` | Runs | Does |
+| --- | --- | --- |
+| `workflows/ci.yml` | On each push to the main branch, on each pull request, and when asked | Tests the debug build and the release build, and packages both, on Windows, macOS and Linux. The packages are kept with the run |
+| `workflows/release.yml` | When a tag that begins with `v` is pushed | Checks that the tag is the version's, runs `ci.yml` for it, and publishes the packages |
+| `actions/badger/action.yml` | In each job of both | Downloads the `badger` command that its `BADGER_VERSION` names, and stops when the archive's checksum is not the release's |
+
+Every step is a `badger` command that does the same on your own machine. Change
+`BADGER_VERSION` to move to a newer one. The library is the project's `engine`, fetched there as
+anywhere. A project whose files are obfuscated by a password has it in the repository's secret
+`BADGER_PACKAGE_PASSWORD`.
+
+## Releasing it
+
+```text
+$ badger release
+Tagged v1.2.0, and pushed it with main to https://github.com/someone/star-road.git
+GitHub builds, tests and packages it on each system, then publishes it: see Actions in the repository
+v1.2.0
+```
+
+1. Raise `project_version` in `project.json`, the one place that has the version, and commit it.
+2. Run `badger release`. It tags what is committed, and pushes the tag and the branch, both or
+   neither. `--dry-run` checks everything and does nothing.
+
+The release that GitHub then makes has, for each system, a package to download and one to debug,
+and one `SHA256SUMS` of them all:
+
+```text
+Star-Road-1.2.0-windows-x64.zip       Star-Road-1.2.0-windows-x64-debug.zip
+Star-Road-1.2.0-macos-arm64.zip       Star-Road-1.2.0-macos-arm64-debug.zip
+Star-Road-1.2.0-linux-x64.tar.gz      Star-Road-1.2.0-linux-x64-debug.tar.gz
+```
+
+- **It is refused** while a change is not committed, on no branch, and for a version that is
+  released already: people have that one, and a new one is a new number.
+- **A version with a suffix**, `1.3.0-beta.1`, is published as a prerelease, which GitHub does
+  not offer as the newest.
+- **A tag made by hand**, `git tag v1.2.0` and `git push origin v1.2.0`, does the same. One that is
+  not the version's builds nothing.
+- **What is new** is GitHub's own list of what was merged. `badger release --publish TAG --notes
+  FILE` in `release.yml` takes a file in its place.
+- **A failed run** publishes nothing. Run it again from GitHub's page; or, when the code has to
+  change, raise the version.
+
+In C it is `badger/project_release.h`: `tb_project_release()`, `tb_project_release_check()` and
+`tb_project_release_publish()`, over a table for the version control and one for the forge.
 
 ## `badger_project()`
 

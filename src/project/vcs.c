@@ -177,6 +177,99 @@ static bool tb_vcs_git_commit_all(void *context, const char *path, const char *t
     return committed;
 }
 
+/* -------------------------------------------------------------------------
+ * git: what releasing a project needs.
+ * ------------------------------------------------------------------------- */
+
+/* The first line git answers with, or nothing where it answers nothing or fails. */
+static void tb_vcs_git_answer(const char *path, const char *const *arguments, size_t count,
+                              char *buffer, size_t capacity)
+{
+    tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
+
+    if (!tb_vcs_git_run(path, arguments, count, &outcome) ||
+        !tb_project_command_first_line(&outcome, buffer, capacity))
+    {
+        buffer[0] = '\0';
+    }
+    tb_process_outcome_release(&outcome);
+}
+
+static bool tb_vcs_git_describe(void *context, const char *path, tb_vcs_repository *repository,
+                                char *message, size_t capacity)
+{
+    /* Two characters say how a file differs, and a space comes before its path. */
+    static const size_t before_path = 3;
+    static const char *const status[] = {"status", "--porcelain", "--untracked-files=normal"};
+    static const char *const prefix[] = {"rev-parse", "--show-prefix"};
+    static const char *const branch[] = {"symbolic-ref", "--quiet", "--short", "HEAD"};
+    static const char *const remote[] = {"remote", "get-url", "origin"};
+    tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
+    char line[TB_VCS_NAME_CAPACITY] = {0};
+
+    (void)context;
+    TB_ASSERT(path != NULL && repository != NULL && message != NULL);
+    *repository = TB_LITERAL(tb_vcs_repository){0};
+    if (!tb_vcs_git_run(path, status, TB_VCS_COUNT_OF(status), &outcome))
+    {
+        tb_vcs_git_failed(&outcome, "status", message, capacity);
+        tb_process_outcome_release(&outcome);
+        return false;
+    }
+    if (outcome.output_length > 0)
+    {
+        /* One whose path is too long to hold is still a change. */
+        const bool held = tb_project_command_first_line(&outcome, line, sizeof(line)) &&
+                          tb_str_length(line) > before_path;
+        (void)tb_fmt_buffer(repository->changed, sizeof(repository->changed), "%s",
+                            held ? line + before_path : "a file");
+    }
+    tb_process_outcome_release(&outcome);
+    tb_vcs_git_answer(path, prefix, TB_VCS_COUNT_OF(prefix), line, sizeof(line));
+    repository->is_root = line[0] == '\0';
+    tb_vcs_git_answer(path, branch, TB_VCS_COUNT_OF(branch), repository->branch,
+                      sizeof(repository->branch));
+    tb_vcs_git_answer(path, remote, TB_VCS_COUNT_OF(remote), repository->remote,
+                      sizeof(repository->remote));
+    return true;
+}
+
+static bool tb_vcs_git_push_tag(void *context, const char *path, const char *branch,
+                                const char *tag, const char *text, char *message, size_t capacity)
+{
+    const char *const make[] = {"tag", "--annotate", "--message", text, tag};
+    const char *const forget[] = {"tag", "--delete", tag};
+    tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
+
+    (void)context;
+    TB_ASSERT(path != NULL && branch != NULL && tag != NULL && text != NULL && message != NULL);
+    /* A tag may ask for a signature. */
+    if (!tb_vcs_git_run_with(path, make, TB_VCS_COUNT_OF(make), NULL, 0, TB_VCS_GIT_FETCH_TIMEOUT,
+                             &outcome))
+    {
+        tb_vcs_git_failed(&outcome, "tag", message, capacity);
+        tb_process_outcome_release(&outcome);
+        return false;
+    }
+    tb_process_outcome_release(&outcome);
+    char *const branch_ref = tb_str_cat(NULL, "refs/heads/", branch);
+    char *const tag_ref = tb_str_cat(NULL, "refs/tags/", tag);
+    const char *const push[] = {"push", "--quiet", "--atomic", "origin", branch_ref, tag_ref};
+    const bool pushed = tb_vcs_git_run_with(path, push, TB_VCS_COUNT_OF(push), NULL, 0,
+                                            TB_VCS_GIT_FETCH_TIMEOUT, &outcome);
+    if (!pushed)
+    {
+        tb_process_outcome forgotten = TB_PROCESS_OUTCOME_INIT;
+        tb_vcs_git_failed(&outcome, "push", message, capacity);
+        (void)tb_vcs_git_run(path, forget, TB_VCS_COUNT_OF(forget), &forgotten);
+        tb_process_outcome_release(&forgotten);
+    }
+    tb_process_outcome_release(&outcome);
+    tb_str_free(NULL, tag_ref);
+    tb_str_free(NULL, branch_ref);
+    return pushed;
+}
+
 /* A line of `git ls-remote --tags`: its commit, and its tag without
  * `refs/tags/`, each terminated in place. False for a line of another shape. */
 static bool tb_vcs_tag_line(char *line, char **commit, char **tag)
@@ -550,7 +643,7 @@ static const tb_vcs_backend tb_vcs_git_backend = {
     .metadata_directory = ".git",
     .ignore_file = ".gitignore",
     .attributes_file = ".gitattributes",
-    .version = 3,
+    .version = 4,
     .available = tb_vcs_git_available,
     .install_hint = "Install git from https://git-scm.com, or choose --vcs none.",
     .inside_repository = tb_vcs_git_inside,
@@ -562,6 +655,8 @@ static const tb_vcs_backend tb_vcs_git_backend = {
     .read_file = tb_vcs_git_read_file,
     .export_tree = tb_vcs_git_export_tree,
     .commit_all = tb_vcs_git_commit_all,
+    .describe = tb_vcs_git_describe,
+    .push_tag = tb_vcs_git_push_tag,
 };
 
 const tb_vcs_backend *tb_vcs_git(void)

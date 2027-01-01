@@ -29,6 +29,7 @@ set(TB_BUILD_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/build_pack.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_package.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_project.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/build_release.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_runtime.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_toolchain.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_upgrade.c"

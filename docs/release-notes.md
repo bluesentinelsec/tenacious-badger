@@ -1969,3 +1969,11 @@ mounts its files with `tb_vfs_mount_carried()`, and `badger/pack.h` packs from C
 Of the C API, `tb_build_options` has its data and key fields in one structure, `files`, which
 `tb_project_build_options` and `tb_project_package_options` have too: write `options.files.password`
 for `options.password`. A key that is given asks for obfuscation by itself.
+
+`badger release` releases a project: it tags the version in `project.json` and pushes the tag. The
+workflows that `badger new --ci github` writes now test and package both the release build and the
+debug build on Windows, macOS and Linux, and publish the packages with their checksums when such a
+tag comes
+([releasing it](https://github.com/bluesentinelsec/tenacious-badger/blob/main/docs/projects.md#releasing-it)).
+A new project's README says how to build, change, test, package and release it. From C it is
+`badger/project_release.h`, and `tb_vcs_backend` and `tb_forge` have the operations under it.

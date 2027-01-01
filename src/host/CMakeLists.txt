@@ -27,6 +27,7 @@ set(TB_HOST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/host_run.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_build.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_test.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host_release.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_upgrade.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_rows.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_shell.c"

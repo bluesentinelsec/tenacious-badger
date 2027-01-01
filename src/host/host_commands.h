@@ -88,6 +88,12 @@ int tb_host_command_test(const tb_command_call *call);
  * and 2 for options that contradict. */
 int tb_host_command_build(const tb_command_call *call);
 
+/* `NAME release [--dry-run] [--check TAG] [--publish TAG [--notes FILE]]`: the version of the
+ * project in the current directory tagged, or its packages published
+ * (badger/project_release.h); 0 when it was, 1 when it could not be, and 2 for a usage
+ * error. */
+int tb_host_command_release(const tb_command_call *call);
+
 /* `NAME upgrade [--engine ENGINE]`: the project in the current directory moved to a newer
  * engine, or the one named (badger/project_build.h); 0 when it is built with it from now
  * on, 1 when it could not be moved, and 2 for a usage error. */

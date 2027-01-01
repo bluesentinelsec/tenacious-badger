@@ -1093,20 +1093,33 @@ TB_TEST(project_new, a_librarys_name_is_made_one_that_c_has)
     tb_vcs_registry_destroy(registry);
 }
 
-/* The workflow is written only when asked, and names the badger that wrote it. */
+/* The workflows are written only when asked, and name the badger that wrote them. */
 TB_TEST(project_new, a_workflow_is_of_this_badger)
 {
     fake_vcs fake = {.available = true, .user_name = "M"};
     tb_vcs_registry *const registry = fake_registry(&fake);
     tb_project_plan *const plan = make_plan("/work", registry);
-    static const char name[] = ".github/workflows/ci.yml";
+    static const char *const names[] = {".github/actions/badger/action.yml",
+                                        ".github/workflows/release.yml",
+                                        ".github/workflows/ci.yml"};
+    const char *text = tb_project_plan_file_text(plan, "README.md");
 
-    TB_TEST_EXPECT(tb_project_plan_file_text(plan, name) == NULL);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "badger release") == TB_STR_NOT_FOUND);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
+    {
+        TB_TEST_EXPECT(tb_project_plan_file_text(plan, names[index]) == NULL);
+    }
     set(plan, TB_PROJECT_FIELD_CI, "github");
-    const char *const text = tb_project_plan_file_text(plan, name);
+    text = tb_project_plan_file_text(plan, "README.md");
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "\n## Release it\n") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "@CI@") == TB_STR_NOT_FOUND);
+    TB_TEST_REQUIRE(tb_project_plan_file_text(plan, names[1]) != NULL);
+    text = tb_project_plan_file_text(plan, names[0]);
     TB_TEST_REQUIRE(text != NULL);
     TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "BADGER_VERSION: \"" TB_VERSION_RELEASE "\"") !=
                    TB_STR_NOT_FOUND);
+    text = tb_project_plan_file_text(plan, names[2]);
+    TB_TEST_REQUIRE(text != NULL);
     TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "name: My-Game-${{ matrix.system }}") !=
                    TB_STR_NOT_FOUND);
     tb_project_plan_destroy(plan);

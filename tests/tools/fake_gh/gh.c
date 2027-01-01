@@ -1,4 +1,5 @@
-/* In place of GitHub's command line, for the test of `badger new --github`: it adds the
+/* In place of GitHub's command line, for the tests of `badger new --github` and `badger
+ * release`: it adds the
  * arguments it is given to the file FAKE_GH_LOG names, a line for each run, and answers as
  * FAKE_GH says. It reaches no network and makes nothing. */
 #include "badger/environment.h"
@@ -59,6 +60,16 @@ static int create(const char *mode)
                                          : EXIT_SUCCESS;
 }
 
+static int release(const char *mode, const char *tag)
+{
+    if (tb_str_equal(mode, "taken"))
+    {
+        return fail("a release with the same tag name already exists: v1.0.0", EXIT_FAILURE);
+    }
+    (void)tb_fmt_print("https://github.com/someone/star-road/releases/tag/%s\n", tag);
+    return EXIT_SUCCESS;
+}
+
 /* A variable's value; empty when it is not set. */
 static void read_variable(const char *name, char *buffer, size_t capacity)
 {
@@ -113,6 +124,10 @@ static int answer(size_t count, const char *const *arguments)
     {
         read_variable("FAKE_GH_PROTOCOL", value, sizeof(value));
         (void)tb_fmt_print("%s\n", value);
+    }
+    else if (tb_str_equal(arguments[1], "release") && count > 3)
+    {
+        status = release(mode, arguments[3]);
     }
     else
     {

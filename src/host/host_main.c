@@ -647,6 +647,10 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                                 .summary = "Package the project here for people to download.",
                                 .run = tb_host_command_package,
                                 .version = 1};
+    const tb_command release = {.name = "release",
+                                .summary = "Tag the project's version, which has it published.",
+                                .run = tb_host_command_release,
+                                .version = 1};
     const tb_command dist = {.name = "dist",
                              .summary = "Package the project here: the same as package.",
                              .run = tb_host_command_package,
@@ -660,6 +664,7 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
     (void)tb_command_register(registry, &upgrade);
     (void)tb_command_register(registry, &package);
     (void)tb_command_register(registry, &dist);
+    (void)tb_command_register(registry, &release);
     (void)tb_command_register(registry, &pack);
     (void)tb_command_register(registry, &test);
     (void)tb_command_register(registry, &doc);

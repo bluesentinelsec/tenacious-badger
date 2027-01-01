@@ -1,0 +1,52 @@
+# Publishes a release of @BINARY@ with its packages when a version's tag is pushed, which
+# `badger release` does: raise "project_version" in project.json, commit it, and run that.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  # A tag made by hand may not be the version's: nothing is built for one.
+  check:
+    name: The tag is the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/badger
+      - name: Compare the tag with project.json
+        run: badger release --check "$GITHUB_REF_NAME"
+
+  build:
+    name: Build
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The one job that may change the repository.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/badger
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+          path: out/dist
+      - name: Publish the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: badger release --publish "$GITHUB_REF_NAME"

@@ -42,6 +42,24 @@ typedef void tb_vcs_tag_visitor(void *context, const char *tag, const char *comm
 /** @brief A path of a tree, `/` between names, for tb_vcs_backend::export_tree. */
 typedef void tb_vcs_path_visitor(void *context, const char *path);
 
+/** @brief Bytes enough for the name of a branch, or a path of a repository, that
+ * tb_vcs_repository holds. */
+#define TB_VCS_NAME_CAPACITY 1024
+
+/** @brief How a repository is now, for tb_vcs_backend::describe. */
+typedef struct tb_vcs_repository
+{
+    /** Whether the path asked about is the root, not a directory in it. */
+    bool is_root;
+    /** A file that differs from what is committed, or that is new and not ignored; empty when
+     * there is none. */
+    char changed[TB_VCS_NAME_CAPACITY];
+    /** The branch that is checked out; empty for none. */
+    char branch[TB_VCS_NAME_CAPACITY];
+    /** Where the remote named `origin` is; empty for none. */
+    char remote[TB_VCS_NAME_CAPACITY];
+} tb_vcs_repository;
+
 /** @brief A version-control system, as a table of what a project needs of it. */
 typedef struct tb_vcs_backend
 {
@@ -57,8 +75,9 @@ typedef struct tb_vcs_backend
     /** The file it reads what kind each file is from, ".gitattributes": which are
      * text, and with which line endings; NULL for none. */
     const char *attributes_file;
-    /** The version of the table's contract this entry was written for: 3,
-     * which added `commit_all`; 2 added what fetching needs; 1 has neither. */
+    /** The version of the table's contract this entry was written for: 4,
+     * which added `describe` and `push_tag`; 3 added `commit_all`; 2 added what fetching needs; 1
+     * has neither. */
     uint32_t version;
     /** Given to every function. */
     void *context;
@@ -115,6 +134,19 @@ typedef struct tb_vcs_backend
      * `message` holds why. */
     bool (*commit_all)(void *context, const char *path, const char *text, char *message,
                        size_t capacity);
+
+    /* What releasing a project needs (badger/project_release.h). Both are optional: with a
+     * backend without them a project is released by hand. */
+
+    /** Say how the repository that holds `path`, an existing directory, is now. Changes
+     * nothing. When false, `message` holds why. */
+    bool (*describe)(void *context, const char *path, tb_vcs_repository *repository, char *message,
+                     size_t capacity);
+    /** Tag what is committed in the repository at `path` as `tag`, with `text` as the tag's
+     * message, and push the tag and `branch` to `origin`, both or neither. A tag that is not
+     * pushed is not kept. When false, `message` holds why. */
+    bool (*push_tag)(void *context, const char *path, const char *branch, const char *tag,
+                     const char *text, char *message, size_t capacity);
 } tb_vcs_backend;
 
 /** @brief Backends, by name. Opaque. */

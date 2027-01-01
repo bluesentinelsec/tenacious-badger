@@ -82,8 +82,15 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-github-') as temporary:
 
     # A workflow, which gh needs a permission to push unless it pushes by SSH.
     status, out, err, asked = new('Checked Road', '--github', '--ci', 'github')
-    expect(status == 0 and (root / 'Checked-Road/.github/workflows/ci.yml').is_file(),
-           'with a workflow', out + err)
+    checked = root / 'Checked-Road'
+    expect(status == 0 and sorted(path.relative_to(checked).as_posix()
+                                  for path in (checked / '.github').rglob('*.yml'))
+           == ['.github/actions/badger/action.yml', '.github/workflows/ci.yml',
+               '.github/workflows/release.yml'], 'with its workflows', out + err)
+    readme = (checked / 'README.md').read_text(encoding='utf-8')
+    quiet = (root / 'Quiet-Road/README.md').read_text(encoding='utf-8')
+    expect('## Release it' in readme and '`badger release`' in readme and '@' not in readme
+           and 'Release it' not in quiet and '@' not in quiet, 'the README says how to', readme)
     status, out, err, asked = new('Shell Road', '--github', '--ci', 'github', mode='no-workflow',
                                   FAKE_GH_PROTOCOL='ssh')
     expect(status == 0, 'SSH needs no permission', out + err)
