@@ -997,8 +997,9 @@ add_test(NAME source_checks.static_contents_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_static_contents.py"
         --self-test)
 # GNU's dialect of C++, which TB_BUILD_AS_CPP compiles the engine as, takes strtoul and
-# sscanf at glibc 2.38's versions. What ships is C.
-if(TB_MATH_VERSIONS_SOURCE AND NOT TB_BUILD_AS_CPP)
+# sscanf at glibc 2.38's versions, and so does what GCC adds to count coverage. What ships
+# is C, and has neither.
+if(TB_MATH_VERSIONS_SOURCE AND NOT TB_BUILD_AS_CPP AND NOT TB_ENABLE_COVERAGE)
     set(tb_linux_programs "$<TARGET_FILE:badger>")
     if(TARGET badger_studio)
         list(APPEND tb_linux_programs "$<TARGET_FILE:badger_studio>")

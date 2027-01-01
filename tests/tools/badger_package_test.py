@@ -142,9 +142,10 @@ readme = (folder / 'README.txt').read_text(encoding='utf-8')
 expect('Star Road 1.2.0' in readme, 'README.txt', readme)
 if not windows and not macos:
     glibc = re.search(r'glibc 2\.(\d+) or newer', readme)
-    # The engine compiled as C++ takes newer functions (tests/CMakeLists.txt).
+    # The engine compiled as C++, or to count coverage, takes newer functions
+    # (tests/CMakeLists.txt).
     cache = (Path(build) / 'CMakeCache.txt').read_text(encoding='utf-8')
-    oldest = 38 if re.search(r'^TB_BUILD_AS_CPP:\w+=(ON|1|TRUE)$', cache, re.MULTILINE) else 34
+    oldest = 38 if re.search(r'^TB_(?:BUILD_AS_CPP|ENABLE_COVERAGE):\w+=(ON|1|TRUE)$', cache, re.MULTILINE) else 34
     expect(glibc and int(glibc[1]) <= oldest, 'the glibc it needs is one that older systems have', readme)
 else:
     expect('glibc' not in readme, 'says nothing of Linux', readme)

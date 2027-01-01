@@ -24,11 +24,13 @@
 #error "Name the first version of glibc on this processor, as its libm.abilist has it"
 #endif
 
-/* A function `name` of `parameters`, which calls glibc's first with `arguments`. */
+/* A function `name` of `parameters`, which calls glibc's first with `arguments`. It is hidden
+ * by the assembler, since a compiler may have declared it already, as the system's. */
 #define TB_FIRST_VERSION(type, name, parameters, arguments)                                        \
     TB_EXTERN_C type tb_first_##name parameters;                                                   \
     __asm__(".symver tb_first_" #name "," #name "@" TB_GLIBC_FIRST);                               \
-    TB_EXTERN_C __attribute__((visibility("hidden"))) type name parameters;                        \
+    __asm__(".hidden " #name);                                                                     \
+    TB_EXTERN_C type name parameters;                                                              \
     type name parameters                                                                           \
     {                                                                                              \
         return tb_first_##name arguments;                                                          \
