@@ -44,6 +44,13 @@ tb_allocator tb_allocator_resolve(const tb_allocator *allocator)
     return heap;
 }
 
+void *tb_allocator_try_calloc(const tb_allocator *allocator, size_t count, size_t size,
+                              size_t alignment)
+{
+    /* Packing has no use for a font it could not hold: it stops either way. */
+    return tb_allocator_calloc(allocator, count, size, alignment);
+}
+
 void *tb_allocator_calloc(const tb_allocator *allocator, size_t count, size_t size,
                           size_t alignment)
 {

@@ -4,8 +4,10 @@
 #include "badger/assert.h"
 #include "badger/checksum.h"
 #include "badger/deflate.h"
+#include "badger/hash.h"
 #include "badger/sort.h"
 #include "badger/table.h"
+#include "badger/text.h"
 #include "badger/utf8.h"
 #include "entry_stream.h"
 #include "zip_internal.h"
@@ -15,6 +17,8 @@
 
 /* Bytes of the central directory read at a time. */
 #define TB_ZIP_DIRECTORY_BUFFER ((size_t)65536)
+/* The most bytes of UTF-8 that a byte of code page 437 becomes. */
+#define TB_ZIP_MAX_UTF8_PER_CP437 ((size_t)3)
 
 /* What a code page 437 byte from 0x80 up is in Unicode. */
 static const uint16_t tb_zip_cp437[128] = {
@@ -36,7 +40,8 @@ typedef struct tb_zip_record
 {
     size_t name; /* Offset in `names` of the UTF-8 name, NUL after it. */
     size_t name_length;
-    size_t raw; /* Offset in `names` of the name as stored, for the local header. */
+    tb_text key; /* The name, by which the index has the record. */
+    size_t raw;  /* Offset in `names` of the name as stored, for the local header. */
     size_t raw_length;
     uint64_t local_offset;
     uint64_t limit; /* Where the next entry, or the central directory, begins. */
@@ -110,8 +115,13 @@ static tb_zip_result tb_zip_cursor_need(tb_zip_cursor *cursor, size_t length,
     if (length > cursor->capacity)
     {
         const size_t capacity = length > TB_ZIP_DIRECTORY_BUFFER ? length : TB_ZIP_DIRECTORY_BUFFER;
-        cursor->buffer = (unsigned char *)tb_allocator_realloc(
+        unsigned char *const buffer = (unsigned char *)tb_allocator_try_realloc(
             &cursor->archive->allocator, cursor->buffer, cursor->capacity, capacity, 1);
+        if (buffer == NULL)
+        {
+            return TB_ZIP_NO_MEMORY;
+        }
+        cursor->buffer = buffer;
         cursor->capacity = capacity;
     }
     want = cursor->end - cursor->position < cursor->capacity
@@ -133,23 +143,40 @@ static tb_zip_result tb_zip_cursor_need(tb_zip_cursor *cursor, size_t length,
  * Names and times.
  * ------------------------------------------------------------------------- */
 
-/* Append bytes and a NUL to `names`; return where they begin. */
+/* Make room in `names` for `length` more bytes. False, with nothing changed, without memory. */
+static bool tb_zip_names_reserve(tb_zip_archive *archive, size_t length)
+{
+    size_t capacity = archive->names_capacity == 0 ? 4096u : archive->names_capacity;
+    char *names = NULL;
+    while (capacity - archive->names_length < length)
+    {
+        if (capacity > SIZE_MAX / 2)
+        {
+            return false;
+        }
+        capacity *= 2;
+    }
+    if (capacity == archive->names_capacity)
+    {
+        return true;
+    }
+    names = (char *)tb_allocator_try_realloc(&archive->allocator, archive->names,
+                                             archive->names_capacity, capacity, 1);
+    if (names == NULL)
+    {
+        return false;
+    }
+    archive->names = names;
+    archive->names_capacity = capacity;
+    return true;
+}
+
+/* Append bytes and a NUL to `names`, which has the room, so that the bytes may
+ * be of `names` too; return where they begin. */
 static size_t tb_zip_names_append(tb_zip_archive *archive, const void *bytes, size_t length)
 {
     const size_t start = archive->names_length;
-    TB_ASSERT(length < SIZE_MAX - start - 1);
-    if (archive->names_capacity - start < length + 1)
-    {
-        size_t capacity = archive->names_capacity == 0 ? 4096u : archive->names_capacity;
-        while (capacity - start < length + 1)
-        {
-            TB_ASSERT(capacity <= SIZE_MAX / 2);
-            capacity *= 2;
-        }
-        archive->names = (char *)tb_allocator_realloc(&archive->allocator, archive->names,
-                                                      archive->names_capacity, capacity, 1);
-        archive->names_capacity = capacity;
-    }
+    TB_ASSERT(length < archive->names_capacity - start);
     if (length > 0)
     {
         memcpy(archive->names + start, bytes, length);
@@ -159,23 +186,23 @@ static size_t tb_zip_names_append(tb_zip_archive *archive, const void *bytes, si
     return start;
 }
 
-/* Append a name in code page 437 as UTF-8; return where it begins and its length. */
+/* Append a name in code page 437 as UTF-8 to `names`, which has the room;
+ * return where it begins and its length. */
 static size_t tb_zip_names_append_cp437(tb_zip_archive *archive, const unsigned char *bytes,
                                         size_t length, size_t *converted)
 {
-    /* Each byte becomes at most three. */
-    char *const text = (char *)tb_allocator_alloc(&archive->allocator, length * 3 + 1, 1);
-    size_t written = 0;
-    size_t start = 0;
+    const size_t start = archive->names_length;
+    size_t at = start;
+    TB_ASSERT(length * TB_ZIP_MAX_UTF8_PER_CP437 < archive->names_capacity - start);
     for (size_t index = 0; index < length; index++)
     {
         const uint32_t scalar =
             bytes[index] < 0x80u ? bytes[index] : tb_zip_cp437[bytes[index] - 0x80u];
-        written += tb_utf8_encode(scalar, text + written, length * 3 + 1 - written);
+        at += tb_utf8_encode(scalar, archive->names + at, archive->names_capacity - at);
     }
-    start = tb_zip_names_append(archive, text, written);
-    tb_allocator_free(&archive->allocator, text, length * 3 + 1, 1);
-    *converted = written;
+    archive->names[at] = '\0';
+    archive->names_length = at + 1;
+    *converted = at - start;
     return start;
 }
 
@@ -290,11 +317,18 @@ static tb_zip_result tb_zip_parse_extras(const unsigned char *extra, size_t leng
     return TB_ZIP_OK;
 }
 
-/* The entry's name, as UTF-8, and its raw bytes, into `names`. */
-static void tb_zip_store_names(tb_zip_archive *archive, tb_zip_record *record,
+/* The entry's name, as UTF-8, and its raw bytes, into `names`. False without memory. */
+static bool tb_zip_store_names(tb_zip_archive *archive, tb_zip_record *record,
                                const unsigned char *raw, size_t raw_length,
                                const tb_zip_extras *extras)
 {
+    const size_t converted = raw_length * TB_ZIP_MAX_UTF8_PER_CP437;
+    const size_t longest = extras->unicode_length > converted ? extras->unicode_length : converted;
+    /* The raw name, the name, and the copy a directory's may need. */
+    if (!tb_zip_names_reserve(archive, raw_length + 1 + 2 * (longest + 1)))
+    {
+        return false;
+    }
     record->raw = tb_zip_names_append(archive, raw, raw_length);
     record->raw_length = raw_length;
     if (extras->unicode_name != NULL)
@@ -311,6 +345,7 @@ static void tb_zip_store_names(tb_zip_archive *archive, tb_zip_record *record,
     {
         record->name = tb_zip_names_append_cp437(archive, raw, raw_length, &record->name_length);
     }
+    return true;
 }
 
 /* What the entry is, from its name and its attributes; a directory's
@@ -413,7 +448,10 @@ static tb_zip_result tb_zip_read_record(tb_zip_cursor *cursor, tb_zip_record *re
     {
         record->modified = extras.time;
     }
-    tb_zip_store_names(archive, record, bytes + TB_ZIP_CENTRAL_LENGTH, name_length, &extras);
+    if (!tb_zip_store_names(archive, record, bytes + TB_ZIP_CENTRAL_LENGTH, name_length, &extras))
+    {
+        return TB_ZIP_NO_MEMORY;
+    }
     cursor->position += total;
     return tb_zip_classify(archive, record, made_by, external);
 }
@@ -466,7 +504,12 @@ static tb_zip_result tb_zip_check_overlaps(tb_zip_archive *archive)
     {
         return TB_ZIP_OK;
     }
-    order = TB_ALLOCATOR_NEW_ARRAY(&archive->allocator, tb_zip_record *, archive->count);
+    order = (tb_zip_record **)tb_allocator_try_calloc(&archive->allocator, archive->count,
+                                                      sizeof(*order), TB_ALIGN_OF(tb_zip_record *));
+    if (order == NULL)
+    {
+        return TB_ZIP_NO_MEMORY;
+    }
     for (size_t index = 0; index < archive->count; index++)
     {
         order[index] = &archive->records[index];
@@ -490,15 +533,31 @@ static tb_zip_result tb_zip_check_overlaps(tb_zip_archive *archive)
     return result;
 }
 
+static uint64_t tb_zip_hash_name(const void *key)
+{
+    const tb_text *const name = (const tb_text *)key;
+    return tb_hash_bytes(name->bytes, name->length);
+}
+
+static bool tb_zip_equal_names(const void *left, const void *right)
+{
+    return tb_text_equal(*(const tb_text *)left, *(const tb_text *)right);
+}
+
 static tb_zip_result tb_zip_build_index(tb_zip_archive *archive, bool allow_duplicates)
 {
-    archive->index = tb_table_create(&archive->allocator, archive->count, tb_table_string_hash,
-                                     tb_table_string_equal);
+    /* With room for every entry, so that putting them in takes no more memory. */
+    archive->index = tb_table_try_create(&archive->allocator, archive->count, tb_zip_hash_name,
+                                         tb_zip_equal_names);
+    if (archive->index == NULL)
+    {
+        return TB_ZIP_NO_MEMORY;
+    }
     for (size_t index = 0; index < archive->count; index++)
     {
         tb_zip_record *const record = &archive->records[index];
-        const char *const name = archive->names + record->name;
-        if (tb_table_put(archive->index, name, record) != NULL && !allow_duplicates)
+        record->key = tb_text_make(archive->names + record->name, record->name_length);
+        if (tb_table_put(archive->index, &record->key, record) != NULL && !allow_duplicates)
         {
             return TB_ZIP_DUPLICATE_NAME;
         }
@@ -524,8 +583,13 @@ static tb_zip_result tb_zip_find_end(tb_zip_archive *archive, uint64_t size, tb_
     const size_t tail = size < TB_ZIP_END_LENGTH + TB_ZIP_MAX_FIELD
                             ? (size_t)size
                             : TB_ZIP_END_LENGTH + TB_ZIP_MAX_FIELD;
-    unsigned char *const bytes = (unsigned char *)tb_allocator_alloc(&archive->allocator, tail, 1);
+    unsigned char *const bytes =
+        (unsigned char *)tb_allocator_try_alloc(&archive->allocator, tail, 1);
     tb_zip_result result = TB_ZIP_MALFORMED;
+    if (bytes == NULL)
+    {
+        return TB_ZIP_NO_MEMORY;
+    }
     if (tail >= TB_ZIP_END_LENGTH)
     {
         result = tb_zip_read_at(archive, size - tail, bytes, tail);
@@ -628,8 +692,12 @@ static tb_zip_result tb_zip_read_directory(tb_zip_archive *archive, const tb_zip
     }
     archive->directory_offset = end->directory_offset;
     archive->count = (size_t)end->entries;
-    archive->records = TB_ALLOCATOR_NEW_ARRAY(&archive->allocator, tb_zip_record,
-                                              archive->count == 0 ? 1 : archive->count);
+    archive->records = (tb_zip_record *)tb_allocator_try_calloc(
+        &archive->allocator, archive->count, sizeof(*archive->records), TB_ALIGN_OF(tb_zip_record));
+    if (archive->records == NULL)
+    {
+        return TB_ZIP_NO_MEMORY;
+    }
     cursor.archive = archive;
     cursor.position = end->directory_offset;
     cursor.end = end->directory_offset + end->directory_size;
@@ -673,7 +741,12 @@ tb_zip_result tb_zip_open(tb_stream *source, const tb_zip_options *options,
     {
         return sized == TB_STREAM_UNSUPPORTED ? TB_ZIP_UNSUPPORTED : TB_ZIP_INPUT_FAILED;
     }
-    opened = TB_ALLOCATOR_NEW(&resolved, tb_zip_archive);
+    opened = (tb_zip_archive *)tb_allocator_try_calloc(&resolved, 1, sizeof(*opened),
+                                                       TB_ALIGN_OF(tb_zip_archive));
+    if (opened == NULL)
+    {
+        return TB_ZIP_NO_MEMORY;
+    }
     opened->source = *source;
     opened->allocator = resolved;
     result = tb_zip_find_end(opened, size, &end);
@@ -757,29 +830,12 @@ void tb_zip_entry_at(const tb_zip_archive *archive, size_t index, tb_zip_entry *
 
 bool tb_zip_find(const tb_zip_archive *archive, const char *name, size_t length, size_t *index)
 {
-    char stack[256] = {0};
-    char *key = stack;
+    const tb_text key = tb_text_make(name, length);
     const tb_zip_record *record = NULL;
     TB_ASSERT(archive != NULL);
     TB_ASSERT(name != NULL || length == 0);
     TB_ASSERT(index != NULL);
-    /* The index is keyed by NUL-terminated names, which hold no NUL. */
-    if (length == 0 || memchr(name, '\0', length) != NULL)
-    {
-        return false;
-    }
-    if (length >= sizeof(stack))
-    {
-        TB_ASSERT(length < SIZE_MAX);
-        key = (char *)tb_allocator_alloc(&archive->allocator, length + 1, 1);
-    }
-    memcpy(key, name, length);
-    key[length] = '\0';
-    record = (const tb_zip_record *)tb_table_get(archive->index, key);
-    if (key != stack)
-    {
-        tb_allocator_free(&archive->allocator, key, length + 1, 1);
-    }
+    record = (const tb_zip_record *)tb_table_get(archive->index, &key);
     if (record == NULL)
     {
         return false;
@@ -797,8 +853,7 @@ static tb_zip_result tb_zip_locate_data(tb_zip_archive *archive, const tb_zip_re
                                         uint64_t *data_offset)
 {
     unsigned char header[TB_ZIP_LOCAL_LENGTH] = {0};
-    char stack[256] = {0};
-    char *name = stack;
+    char name[256] = {0}; /* As much of the local name as is compared at a time. */
     uint64_t room = 0;
     size_t name_length = 0;
     size_t extra_length = 0;
@@ -825,22 +880,19 @@ static tb_zip_result tb_zip_locate_data(tb_zip_archive *archive, const tb_zip_re
     {
         return TB_ZIP_MALFORMED;
     }
-    if (name_length > sizeof(stack))
+    for (size_t at = 0; at < name_length; at += sizeof(name))
     {
-        name = (char *)tb_allocator_alloc(&archive->allocator, name_length, 1);
-    }
-    result = tb_zip_read_at(archive, record->local_offset + TB_ZIP_LOCAL_LENGTH, name, name_length);
-    if (result == TB_ZIP_OK && memcmp(name, archive->names + record->raw, name_length) != 0)
-    {
-        result = TB_ZIP_MALFORMED;
-    }
-    if (name != stack)
-    {
-        tb_allocator_free(&archive->allocator, name, name_length, 1);
-    }
-    if (result != TB_ZIP_OK)
-    {
-        return result;
+        const size_t count = name_length - at < sizeof(name) ? name_length - at : sizeof(name);
+        result =
+            tb_zip_read_at(archive, record->local_offset + TB_ZIP_LOCAL_LENGTH + at, name, count);
+        if (result != TB_ZIP_OK)
+        {
+            return result;
+        }
+        if (memcmp(name, archive->names + record->raw + at, count) != 0)
+        {
+            return TB_ZIP_MALFORMED;
+        }
     }
     room = record->limit - record->local_offset - TB_ZIP_LOCAL_LENGTH - name_length;
     if (extra_length > room || room - extra_length < record->compressed_size)
@@ -849,6 +901,12 @@ static tb_zip_result tb_zip_locate_data(tb_zip_archive *archive, const tb_zip_re
     }
     *data_offset = record->local_offset + TB_ZIP_LOCAL_LENGTH + name_length + extra_length;
     return TB_ZIP_OK;
+}
+
+/* Why a stream over an entry's data could not be opened. */
+static tb_zip_result tb_zip_from_stream(tb_stream_result result)
+{
+    return result == TB_STREAM_NO_MEMORY ? TB_ZIP_NO_MEMORY : TB_ZIP_MALFORMED;
 }
 
 tb_zip_result tb_zip_open_entry(tb_zip_archive *archive, size_t index,
@@ -860,6 +918,7 @@ tb_zip_result tb_zip_open_entry(tb_zip_archive *archive, size_t index,
     const tb_zip_record *record = NULL;
     tb_entry_layers layers = TB_ZERO;
     uint64_t data_offset = 0;
+    tb_stream_result opened = TB_STREAM_OK;
     tb_zip_result result = TB_ZIP_OK;
     TB_ASSERT(archive != NULL);
     TB_ASSERT(stream != NULL);
@@ -876,19 +935,28 @@ tb_zip_result tb_zip_open_entry(tb_zip_archive *archive, size_t index,
     {
         return result;
     }
-    if (tb_stream_open_range(&archive->source, data_offset, record->compressed_size, &resolved,
-                             &layers.layers[0]) != TB_STREAM_OK)
+    opened = tb_stream_open_range(&archive->source, data_offset, record->compressed_size, &resolved,
+                                  &layers.layers[0]);
+    if (opened != TB_STREAM_OK)
     {
-        return TB_ZIP_MALFORMED;
+        return tb_zip_from_stream(opened);
     }
     layers.count = 1;
     if (record->method == TB_ZIP_DEFLATED)
     {
-        const tb_stream_result opened =
+        opened =
             tb_inflate_open_stream(&layers.layers[0], TB_DEFLATE_RAW, &resolved, &layers.layers[1]);
-        TB_ASSERT(opened == TB_STREAM_OK);
+        if (opened != TB_STREAM_OK)
+        {
+            tb_entry_layers_close(&layers);
+            return tb_zip_from_stream(opened);
+        }
         layers.count = 2;
     }
-    tb_entry_stream_open(&layers, record->size, record->crc32, &resolved, stream);
+    if (!tb_entry_stream_open(&layers, record->size, record->crc32, &resolved, stream))
+    {
+        tb_entry_layers_close(&layers);
+        return TB_ZIP_NO_MEMORY;
+    }
     return TB_ZIP_OK;
 }

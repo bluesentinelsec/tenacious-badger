@@ -276,22 +276,36 @@ size_t tb_table_capacity(const tb_table *table)
  * Creating and destroying.
  * ------------------------------------------------------------------------- */
 
-tb_table *tb_table_create(const tb_allocator *allocator, size_t capacity_hint,
-                          tb_table_hash_function *hash, tb_table_equal_function *equal)
+tb_table *tb_table_try_create(const tb_allocator *allocator, size_t capacity_hint,
+                              tb_table_hash_function *hash, tb_table_equal_function *equal)
 {
     tb_table *table = NULL;
 
     TB_ASSERT_MSG((hash == NULL) == (equal == NULL),
                   "give a hash function and an equality function, or neither");
-    table = TB_ALLOCATOR_NEW(allocator, tb_table);
+    table =
+        (tb_table *)tb_allocator_try_calloc(allocator, 1, sizeof(*table), TB_ALIGN_OF(tb_table));
+    if (table == NULL)
+    {
+        return NULL;
+    }
     table->allocator = tb_allocator_resolve(allocator);
     table->hash = hash;
     table->equal = equal;
     if (!tb_table_try_reserve(table, capacity_hint))
     {
-        /* Nothing is left behind where the failure handler does not end the
-         * process, as in a test. */
         tb_table_destroy(table);
+        return NULL;
+    }
+    return table;
+}
+
+tb_table *tb_table_create(const tb_allocator *allocator, size_t capacity_hint,
+                          tb_table_hash_function *hash, tb_table_equal_function *equal)
+{
+    tb_table *const table = tb_table_try_create(allocator, capacity_hint, hash, equal);
+    if (table == NULL)
+    {
         tb_memory_fail(capacity_hint, sizeof(tb_table_slot), TB_ALIGN_OF(tb_table_slot));
     }
     return table;

@@ -51,6 +51,8 @@ const char *tb_zip_result_name(tb_zip_result result)
         return "input failed";
     case TB_ZIP_OUTPUT_FAILED:
         return "output failed";
+    case TB_ZIP_NO_MEMORY:
+        return "no memory";
     default:
         return "unknown result";
     }

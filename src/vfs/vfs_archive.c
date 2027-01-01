@@ -50,6 +50,8 @@ static tb_vfs_result tb_vfs_from_package(tb_package_result result)
         return TB_VFS_WRONG_KEY;
     case TB_PACKAGE_INPUT_FAILED:
         return TB_VFS_INPUT_FAILED;
+    case TB_PACKAGE_NO_MEMORY:
+        return TB_VFS_NO_MEMORY;
     case TB_PACKAGE_INVALID:
     case TB_PACKAGE_MALFORMED:
     case TB_PACKAGE_TOO_LARGE:
@@ -71,6 +73,8 @@ static tb_vfs_result tb_vfs_from_zip(tb_zip_result result)
         return TB_VFS_UNSUPPORTED;
     case TB_ZIP_INPUT_FAILED:
         return TB_VFS_INPUT_FAILED;
+    case TB_ZIP_NO_MEMORY:
+        return TB_VFS_NO_MEMORY;
     case TB_ZIP_INVALID:
     case TB_ZIP_MALFORMED:
     case TB_ZIP_TOO_LARGE:
@@ -237,6 +241,15 @@ static tb_vfs_result tb_vfs_probe(tb_vfs_mounted *archive, tb_vfs_mounted_kind *
  * The source.
  * ------------------------------------------------------------------------- */
 
+static tb_vfs_result tb_vfs_from_range(tb_stream_result result)
+{
+    if (result == TB_STREAM_NO_MEMORY)
+    {
+        return TB_VFS_NO_MEMORY;
+    }
+    return result == TB_STREAM_OK ? TB_VFS_OK : TB_VFS_MALFORMED;
+}
+
 static tb_vfs_result tb_vfs_archive_open(void *state, const char *name, size_t length,
                                          const tb_allocator *allocator, tb_stream *stream)
 {
@@ -253,17 +266,15 @@ static tb_vfs_result tb_vfs_archive_open(void *state, const char *name, size_t l
     switch (archive->kind)
     {
     case TB_VFS_ARCHIVE_PACKAGE:
-        tb_package_open_entry(archive->package, (size_t)node->locator, allocator, stream);
-        return TB_VFS_OK;
+        return tb_vfs_from_package(
+            tb_package_open_entry(archive->package, (size_t)node->locator, allocator, stream));
     case TB_VFS_ARCHIVE_ZIP:
         return tb_vfs_from_zip(
             tb_zip_open_entry(archive->zip, (size_t)node->locator, allocator, stream));
     case TB_VFS_ARCHIVE_TAR:
     default:
-        return tb_stream_open_range(&archive->stream, node->locator, node->size, allocator,
-                                    stream) == TB_STREAM_OK
-                   ? TB_VFS_OK
-                   : TB_VFS_MALFORMED;
+        return tb_vfs_from_range(
+            tb_stream_open_range(&archive->stream, node->locator, node->size, allocator, stream));
     }
 }
 

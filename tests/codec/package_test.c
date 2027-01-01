@@ -11,6 +11,7 @@
 #include "badger/stream.h"
 #include "badger/test.h"
 #include "badger/thread.h"
+#include "test_allocator.h"
 
 #include <stdbool.h>
 #include <string.h>
@@ -99,7 +100,7 @@ static tb_stream_result read_entry(tb_package *package, size_t index, unsigned c
     tb_stream stream = {0};
     tb_stream_result result = TB_STREAM_OK;
     *length = 0;
-    tb_package_open_entry(package, index, NULL, &stream);
+    TB_TEST_REQUIRE_UINT(tb_package_open_entry(package, index, NULL, &stream), ==, TB_PACKAGE_OK);
     for (;;)
     {
         size_t count = 0;
@@ -182,6 +183,50 @@ TB_TEST(codec_package, entries_read_back_plain_and_obfuscated)
         (void)tb_stream_close(&source);
         (void)tb_stream_close(&buffer);
     }
+}
+
+/* Each allocation of an entry's stream refused in turn. */
+TB_TEST(codec_package, an_entry_without_memory_is_reported)
+{
+    sample samples[8] = TB_ZERO;
+    size_t count = 0;
+    size_t length = 0;
+    size_t refused = 0;
+    tb_stream buffer = {0};
+    tb_stream source = {0};
+    tb_package *package = NULL;
+    tb_test_allocator tracker = TB_ZERO;
+    const tb_allocator allocator = tb_test_allocator_start(&tracker);
+    const unsigned char *bytes = NULL;
+    make_samples(samples, &count);
+    bytes = write_package(samples, count, NULL, &buffer, &length);
+    TB_TEST_REQUIRE_UINT(open_bytes(bytes, length, NULL, &source, &package), ==, TB_PACKAGE_OK);
+    for (size_t index = 0; index < tb_package_count(package); index++)
+    {
+        tb_package_result result = TB_PACKAGE_NO_MEMORY;
+        for (size_t successes = 0; result == TB_PACKAGE_NO_MEMORY && successes < 10; successes++)
+        {
+            tb_stream stream = {0};
+            tb_test_allocator_fail_after(&tracker, successes);
+            result = tb_package_open_entry(package, index, &allocator, &stream);
+            TB_TEST_EXPECT((result == TB_PACKAGE_OK) == (stream.functions != NULL));
+            if (result == TB_PACKAGE_OK)
+            {
+                (void)tb_stream_close(&stream);
+            }
+            else
+            {
+                refused++;
+            }
+            TB_TEST_EXPECT_UINT(tracker.live_block_count, ==, 0);
+        }
+        TB_TEST_EXPECT_UINT(result, ==, TB_PACKAGE_OK);
+    }
+    /* A stored entry takes two allocations, and a compressed one four. */
+    TB_TEST_EXPECT_UINT(refused, >, 2 * tb_package_count(package));
+    tb_package_close(package);
+    (void)tb_stream_close(&source);
+    (void)tb_stream_close(&buffer);
 }
 
 TB_TEST(codec_package, an_empty_package_has_no_entries)
@@ -746,7 +791,7 @@ static void package_contract(void *context)
         }
         else
         {
-            tb_package_open_entry(package, 0, &allocator, &data);
+            (void)tb_package_open_entry(package, 0, &allocator, &data);
         }
         break;
     }

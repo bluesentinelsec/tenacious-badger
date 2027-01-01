@@ -52,8 +52,9 @@ so, not later in the caller.
 | `tb_stream_open_range` | a window of its parent | no | yes | as thread-safe as its parent |
 
 Each one allocates its state from the allocator it is given, or the engine's
-heap, and `tb_stream_close` releases it. Allocating the state fails fast, as
-allocation does. A buffer stream's bytes are data, not state: a write that
+heap, and `tb_stream_close` releases it. Without memory for it a range is
+`TB_STREAM_NO_MEMORY`, and `tb_stream_try_open_memory` returns false; the
+others fail fast, as allocation does. A buffer stream's bytes are data, not state: a write that
 needs more memory than there is returns `TB_STREAM_NO_MEMORY` and writes
 nothing. `tb_stream_buffer_bytes` borrows them until the next write or close.
 

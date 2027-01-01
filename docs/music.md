@@ -284,9 +284,7 @@ An address (`xs:anyURI`) may be any text, as the schema's own rules have it.
 
 **Memory and threads.** The check never recurses and keeps nothing. It allocates only to hold the
 score's IDs, from the allocator it is given. It is thread-safe. Running out of memory is
-`TB_MUSICXML_NO_MEMORY`, and a read that fails leaves its arena as it was. The one exception is
-opening an `.mxl` archive, which ends the process when memory runs out
-([#1003](https://github.com/bluesentinelsec/tenacious-badger/issues/1003)).
+`TB_MUSICXML_NO_MEMORY`, for an `.mxl` archive too, and a read that fails leaves its arena as it was.
 
 ## Speed and memory
 

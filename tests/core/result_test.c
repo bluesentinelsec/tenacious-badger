@@ -134,15 +134,15 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"library", name_of_library, TB_LIBRARY_NO_MEMORY},
         {"log", name_of_log, TB_LOG_OS_ERROR},
         {"musicxml", name_of_musicxml, TB_MUSICXML_TOO_LARGE},
-        {"package", name_of_package, TB_PACKAGE_OUTPUT_FAILED},
+        {"package", name_of_package, TB_PACKAGE_NO_MEMORY},
         {"path", name_of_path, TB_PATH_TOO_LARGE},
         {"stream", name_of_stream, TB_STREAM_OS_ERROR},
         {"system", name_of_system, TB_SYSTEM_OS_ERROR},
         {"tar", name_of_tar, TB_TAR_OUTPUT_FAILED},
-        {"vfs", name_of_vfs, TB_VFS_INPUT_FAILED},
+        {"vfs", name_of_vfs, TB_VFS_NO_MEMORY},
         {"vm", name_of_vm, TB_VM_OS_ERROR},
         {"xml", name_of_xml, TB_XML_UNSUPPORTED},
-        {"zip", name_of_zip, TB_ZIP_OUTPUT_FAILED},
+        {"zip", name_of_zip, TB_ZIP_NO_MEMORY},
     };
 
     for (size_t row = 0; row < TB_TEST_COUNT_OF(rows); row++)

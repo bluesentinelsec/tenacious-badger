@@ -102,6 +102,8 @@ const char *tb_package_result_name(tb_package_result result)
         return "input failed";
     case TB_PACKAGE_OUTPUT_FAILED:
         return "output failed";
+    case TB_PACKAGE_NO_MEMORY:
+        return "no memory";
     default:
         return "unknown result";
     }

@@ -60,7 +60,8 @@ typedef enum tb_package_result
     TB_PACKAGE_DUPLICATE_NAME, /**< A writer was given a name it already has. */
     TB_PACKAGE_RANDOM_FAILED,  /**< The system gave no random bytes for a salt. */
     TB_PACKAGE_INPUT_FAILED,   /**< The source stream failed. */
-    TB_PACKAGE_OUTPUT_FAILED   /**< The sink stream refused what it was given. */
+    TB_PACKAGE_OUTPUT_FAILED,  /**< The sink stream refused what it was given. */
+    TB_PACKAGE_NO_MEMORY       /**< The allocator had no more memory for an entry's stream. */
 } tb_package_result;
 
 /** @brief Bytes of a key: the game's, as tb_add_package_key gives it. */
@@ -176,11 +177,11 @@ TB_API bool tb_package_find(const tb_package *package, const char *name, size_t 
  * @param package Required; must outlive the stream.
  * @param index Less than tb_package_count().
  * @param allocator Where the stream's state lives, or NULL for the heap.
- * @param[out] stream Required zero stream; open on return.
- * @par Errors Running out of memory ends the process.
+ * @param[out] stream Required zero stream; open on OK, zero otherwise.
+ * @return OK; or NO_MEMORY, the one way it fails.
  */
-TB_API void tb_package_open_entry(tb_package *package, size_t index, const tb_allocator *allocator,
-                                  tb_stream *stream);
+TB_API tb_package_result tb_package_open_entry(tb_package *package, size_t index,
+                                               const tb_allocator *allocator, tb_stream *stream);
 
 /* -------------------------------------------------------------------------
  * Writing.

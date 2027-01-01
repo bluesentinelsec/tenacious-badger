@@ -11,6 +11,7 @@
 #include "badger/stream.h"
 #include "badger/test.h"
 #include "badger/zip.h"
+#include "test_allocator.h"
 #include "test_data.h"
 
 #include <stdbool.h>
@@ -635,6 +636,128 @@ TB_TEST(codec_zip, the_writer_uses_zip64_fields_for_large_files)
     TB_TEST_EXPECT_BYTES(bytes + 30 + 5 + 9, "\x01\x00\x10\x00", 4);
     /* Left unfinished, with its data owed. */
     tb_zip_writer_destroy(writer);
+}
+
+#define DIRECTORY_COUNT ((size_t)600)
+
+/* Each directory's name is copied within the reader's names, which move as they
+ * grow: the allocator here moves them every time. */
+TB_TEST(codec_zip, the_names_of_many_directories_read_back)
+{
+    static unsigned char bytes[128 * 1024];
+    sink state = {0};
+    tb_stream stream = open_sink(&state, bytes, sizeof(bytes), SIZE_MAX, SIZE_MAX);
+    tb_zip_writer *const writer = tb_zip_writer_create(&stream, NULL);
+    tb_test_allocator tracker = TB_ZERO;
+    const tb_allocator allocator = tb_test_allocator_start(&tracker);
+    tb_stream source = {0};
+    tb_zip_archive *archive = NULL;
+    char name[32] = {0};
+    for (size_t index = 0; index < DIRECTORY_COUNT; index++)
+    {
+        tb_zip_entry entry = {0};
+        (void)tb_fmt_buffer(name, sizeof(name), "directory-%zu", index);
+        entry = entry_of(name, TB_ZIP_DIRECTORY, TB_ZIP_STORED, 0);
+        TB_TEST_REQUIRE_UINT(tb_zip_write_entry(writer, &entry, 0), ==, TB_ZIP_OK);
+    }
+    TB_TEST_REQUIRE_UINT(tb_zip_writer_finish(writer), ==, TB_ZIP_OK);
+    tb_zip_writer_destroy(writer);
+    tb_stream_open_memory(bytes, state.length, NULL, &source);
+    TB_TEST_REQUIRE_UINT(tb_zip_open(&source, NULL, &allocator, &archive), ==, TB_ZIP_OK);
+    TB_TEST_REQUIRE_UINT(tb_zip_count(archive), ==, DIRECTORY_COUNT);
+    for (size_t index = 0; index < DIRECTORY_COUNT; index++)
+    {
+        tb_zip_entry entry = {0};
+        size_t found = SIZE_MAX;
+        (void)tb_fmt_buffer(name, sizeof(name), "directory-%zu", index);
+        tb_zip_entry_at(archive, index, &entry);
+        TB_TEST_EXPECT_STRING(entry.name, ==, name);
+        TB_TEST_EXPECT(tb_zip_find(archive, name, tb_str_length(name), &found));
+        TB_TEST_EXPECT_UINT(found, ==, index);
+    }
+    tb_zip_close(archive);
+    TB_TEST_EXPECT_UINT(tracker.live_block_count, ==, 0);
+    TB_TEST_EXPECT_UINT(tracker.violation_count, ==, 0);
+    (void)tb_stream_close(&source);
+}
+
+/* A name longer than what the reader compares at a time, and one that differs at its end. */
+TB_TEST(codec_zip, a_long_name_is_found_and_compared_to_its_end)
+{
+    static unsigned char bytes[8192];
+    sink state = {0};
+    tb_stream stream = open_sink(&state, bytes, sizeof(bytes), SIZE_MAX, SIZE_MAX);
+    tb_zip_writer *const writer = tb_zip_writer_create(&stream, NULL);
+    tb_zip_entry entry = {0};
+    tb_stream source = {0};
+    tb_stream data = {0};
+    tb_zip_archive *archive = NULL;
+    char name[601] = {0};
+    size_t found = SIZE_MAX;
+    memset(name, 'n', sizeof(name) - 1);
+    entry = entry_of(name, TB_ZIP_FILE, TB_ZIP_STORED, 0);
+    TB_TEST_REQUIRE_UINT(tb_zip_write_entry(writer, &entry, 0), ==, TB_ZIP_OK);
+    TB_TEST_REQUIRE_UINT(tb_zip_writer_finish(writer), ==, TB_ZIP_OK);
+    tb_zip_writer_destroy(writer);
+    TB_TEST_REQUIRE_UINT(open_bytes(bytes, state.length, NULL, &source, &archive), ==, TB_ZIP_OK);
+    TB_TEST_EXPECT(tb_zip_find(archive, name, 600, &found));
+    TB_TEST_EXPECT_UINT(found, ==, 0);
+    TB_TEST_EXPECT(!tb_zip_find(archive, name, 599, &found));
+    TB_TEST_REQUIRE_UINT(tb_zip_open_entry(archive, 0, NULL, &data), ==, TB_ZIP_OK);
+    (void)tb_stream_close(&data);
+    /* The name's last byte in the local header, which 30 bytes come before. */
+    bytes[30 + 599] = 'm';
+    TB_TEST_EXPECT_UINT(tb_zip_open_entry(archive, 0, NULL, &data), ==, TB_ZIP_MALFORMED);
+    tb_zip_close(archive);
+    (void)tb_stream_close(&source);
+}
+
+/* Open an archive and a stream of each of its entries. */
+static tb_zip_result open_everything(tb_stream *source, const tb_allocator *allocator)
+{
+    tb_zip_archive *archive = NULL;
+    tb_zip_result result = tb_zip_open(source, NULL, allocator, &archive);
+    TB_TEST_EXPECT((result == TB_ZIP_OK) == (archive != NULL));
+    for (size_t index = 0; result == TB_ZIP_OK && index < tb_zip_count(archive); index++)
+    {
+        tb_stream stream = {0};
+        result = tb_zip_open_entry(archive, index, allocator, &stream);
+        TB_TEST_EXPECT((result == TB_ZIP_OK) == (stream.functions != NULL));
+        if (result == TB_ZIP_OK)
+        {
+            (void)tb_stream_close(&stream);
+        }
+    }
+    tb_zip_close(archive);
+    return result;
+}
+
+/* Each allocation refused in turn. */
+TB_TEST(codec_zip, running_out_of_memory_is_reported_with_nothing_left_behind)
+{
+    static const char *const archives[] = {"python.zip", "python-legacy.zip", "python-extra.zip"};
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(archives); index++)
+    {
+        const tb_test_file *const file = find_file(archives[index]);
+        tb_test_allocator tracker = TB_ZERO;
+        const tb_allocator allocator = tb_test_allocator_start(&tracker);
+        tb_zip_result result = TB_ZIP_NO_MEMORY;
+        size_t successes = 0;
+        tb_stream source = {0};
+        tb_stream_open_memory(file->bytes, file->length, NULL, &source);
+        for (; result == TB_ZIP_NO_MEMORY && successes < 200; successes++)
+        {
+            TB_TEST_CONTEXT("%s, %zu allocations", file->name, successes);
+            tb_test_allocator_fail_after(&tracker, successes);
+            result = open_everything(&source, &allocator);
+            TB_TEST_EXPECT_UINT(tracker.live_block_count, ==, 0);
+            TB_TEST_EXPECT_UINT(tracker.violation_count, ==, 0);
+        }
+        TB_TEST_EXPECT_UINT(result, ==, TB_ZIP_OK);
+        /* The archive, its tail, records, names, directory, index and order, and an entry's. */
+        TB_TEST_EXPECT_UINT(successes, >, 9);
+        (void)tb_stream_close(&source);
+    }
 }
 
 TB_TEST(codec_zip, entries_the_writer_cannot_write_are_refused_whole)

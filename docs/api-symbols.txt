@@ -1263,6 +1263,7 @@ tb_inflater_destroy
 tb_inflater_finished
 tb_inflater_reset
 tb_inflater_run
+tb_inflater_try_create
 tb_input_action_active
 tb_input_action_at
 tb_input_action_count
@@ -2672,6 +2673,7 @@ tb_stream_seek
 tb_stream_size
 tb_stream_standard_is_terminal
 tb_stream_tell
+tb_stream_try_open_memory
 tb_stream_write
 tb_stream_write_all
 tb_style_color
@@ -2733,6 +2735,7 @@ tb_table_shrink_to_fit
 tb_table_string_equal
 tb_table_string_hash
 tb_table_to_array
+tb_table_try_create
 tb_table_try_reserve
 tb_table_view
 tb_table_view_activate

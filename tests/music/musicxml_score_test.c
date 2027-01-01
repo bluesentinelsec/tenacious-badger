@@ -417,6 +417,36 @@ TB_TEST(musicxml_score, survives_damaged_archives)
     tb_arena_destroy(arena);
 }
 
+/* An `.mxl` file, with each allocation refused in turn. */
+TB_TEST(musicxml_score, an_archive_without_memory_is_reported)
+{
+    unsigned char archive[TEXT_CAPACITY] = {0};
+    const size_t length = pack(container, "music/song.xml", partwise, archive, sizeof(archive));
+    tb_arena *const arena = tb_arena_create(0);
+    tb_test_allocator tracker = TB_ZERO;
+    const tb_allocator allocator = tb_test_allocator_start(&tracker);
+    tb_musicxml_result result = TB_MUSICXML_NO_MEMORY;
+    size_t successes = 0;
+    for (; result == TB_MUSICXML_NO_MEMORY && successes < 200; successes++)
+    {
+        tb_musicxml_options options = TB_ZERO;
+        tb_musicxml_error error = TB_ZERO;
+        const tb_musicxml_score *score = NULL;
+        TB_TEST_CONTEXT("%zu allocations", successes);
+        options.allocator = &allocator;
+        tb_test_allocator_fail_after(&tracker, successes);
+        result = tb_musicxml_read(archive, length, &options, arena, &score, &error);
+        TB_TEST_EXPECT((result == TB_MUSICXML_OK) == (score != NULL));
+        TB_TEST_EXPECT(result != TB_MUSICXML_NO_MEMORY || error.fault == TB_MUSICXML_FAULT_MEMORY);
+        TB_TEST_EXPECT_UINT(tracker.live_block_count, ==, 0);
+        TB_TEST_EXPECT_UINT(tracker.violation_count, ==, 0);
+        tb_arena_reset(arena);
+    }
+    TB_TEST_EXPECT_UINT(result, ==, TB_MUSICXML_OK);
+    TB_TEST_EXPECT_UINT(successes, >, 10);
+    tb_arena_destroy(arena);
+}
+
 /* Arenas of every size up to the first that is enough, and an allocator that gives nothing. */
 TB_TEST(musicxml_score, reports_running_out_of_memory)
 {

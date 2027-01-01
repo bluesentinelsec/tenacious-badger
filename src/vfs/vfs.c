@@ -448,6 +448,8 @@ const char *tb_vfs_result_name(tb_vfs_result result)
         return "wrong key";
     case TB_VFS_INPUT_FAILED:
         return "input failed";
+    case TB_VFS_NO_MEMORY:
+        return "no memory";
     default:
         return "unknown result";
     }

@@ -174,6 +174,9 @@ Before any entry is read, `tb_zip_open` checks the whole central directory:
   `TB_ZIP_ALLOW_DUPLICATE_NAMES` is set, in which case `tb_zip_find` finds the
   last.
 
+Running out of memory while an archive or an entry is opened is
+`TB_ZIP_NO_MEMORY`, with nothing left behind.
+
 Opening an entry checks its local header:
 
 - its signature;

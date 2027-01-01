@@ -1,5 +1,6 @@
 #include "badger/assert.h"
 #include "badger/size.h"
+#include "memory_internal.h"
 #include "stream_internal.h"
 
 #include <string.h>
@@ -72,8 +73,8 @@ static const tb_stream_functions tb_stream_memory_functions = {
     .release = tb_stream_memory_close,
 };
 
-void tb_stream_open_memory(const void *bytes, size_t length, const tb_allocator *allocator,
-                           tb_stream *stream)
+bool tb_stream_try_open_memory(const void *bytes, size_t length, const tb_allocator *allocator,
+                               tb_stream *stream)
 {
     tb_allocator resolved = {0};
     tb_stream_memory *memory = NULL;
@@ -81,13 +82,27 @@ void tb_stream_open_memory(const void *bytes, size_t length, const tb_allocator 
     TB_ASSERT(stream != NULL);
     TB_ASSERT_MSG(stream->functions == NULL, "the output stream is already open");
     resolved = tb_allocator_resolve(allocator);
-    memory = TB_ALLOCATOR_NEW(&resolved, tb_stream_memory);
-    *memory = TB_LITERAL(tb_stream_memory){0};
+    memory = (tb_stream_memory *)tb_allocator_try_calloc(&resolved, 1, sizeof(*memory),
+                                                         TB_ALIGN_OF(tb_stream_memory));
+    if (memory == NULL)
+    {
+        return false;
+    }
     memory->bytes = (const unsigned char *)bytes;
     memory->length = length;
     memory->allocator = resolved;
     stream->functions = &tb_stream_memory_functions;
     stream->state = memory;
+    return true;
+}
+
+void tb_stream_open_memory(const void *bytes, size_t length, const tb_allocator *allocator,
+                           tb_stream *stream)
+{
+    if (!tb_stream_try_open_memory(bytes, length, allocator, stream))
+    {
+        tb_memory_fail(1, sizeof(tb_stream_memory), TB_ALIGN_OF(tb_stream_memory));
+    }
 }
 
 /* -------------------------------------------------------------------------

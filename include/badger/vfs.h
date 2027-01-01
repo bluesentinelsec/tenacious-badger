@@ -57,8 +57,9 @@ typedef enum tb_vfs_result
     TB_VFS_UNSUPPORTED, /**< Valid, but not something the VFS mounts or reads, such as a .tar.gz. */
     TB_VFS_KEY_REQUIRED, /**< A package is obfuscated, and no key was given. */
     TB_VFS_WRONG_KEY,    /**< The key given is not the package's. */
-    TB_VFS_INPUT_FAILED  /**< The system refused to read: a file is missing, locked, or unreadable.
+    TB_VFS_INPUT_FAILED, /**< The system refused to read: a file is missing, locked, or unreadable.
                           */
+    TB_VFS_NO_MEMORY     /**< The allocator had no more memory for an archive or a file of one. */
 } tb_vfs_result;
 
 /** @brief What a name is. */
