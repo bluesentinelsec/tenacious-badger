@@ -133,6 +133,7 @@ set(TB_TEST_CASE_SOURCES
     core/engine_version_test.c
     core/semver_test.c
     core/decimal_test.c
+    core/fraction_test.c
     core/environment_test.c
     core/exclusive_test.c
     core/fatal_test.c

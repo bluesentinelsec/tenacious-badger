@@ -921,6 +921,14 @@ tb_font_spec_italic
 tb_font_spec_of_role
 tb_font_spec_sized
 tb_forge_github
+tb_fraction_add
+tb_fraction_compare
+tb_fraction_divide
+tb_fraction_from_text
+tb_fraction_make
+tb_fraction_multiply
+tb_fraction_subtract
+tb_fraction_to_double
 tb_frame
 tb_frame_class
 tb_frame_generator_dlss
