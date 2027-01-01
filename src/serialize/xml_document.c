@@ -40,7 +40,7 @@ struct tb_xml_document
 {
     char *text;
     size_t length;
-    uint32_t *lines; /* Where each line begins. */
+    uint32_t **lines; /* Where each line begins. */
     size_t line_count;
     tb_xml_item **items;
     size_t item_count;
@@ -107,46 +107,68 @@ static tb_xml_range tb_xml_settle(tb_xml_document *document, tb_text part, tb_xm
     return range;
 }
 
-/* Count what bounds a document's size, and find where its lines begin. */
+/* A table of blocks that has room for `most` of what they hold; no block is made yet. */
+static void *tb_xml_new_table(tb_arena *arena, size_t most)
+{
+    return tb_arena_try_calloc(arena, (most >> TB_XML_BLOCK_SHIFT) + 1, sizeof(void *),
+                               TB_ALIGN_OF(void *));
+}
+
+static bool tb_xml_add_line(tb_xml_builder *builder, size_t start)
+{
+    tb_xml_document *const document = builder->document;
+    const size_t block = document->line_count >> TB_XML_BLOCK_SHIFT;
+    if (document->lines[block] == NULL)
+    {
+        document->lines[block] = (uint32_t *)tb_arena_try_alloc(
+            builder->arena, TB_XML_BLOCK_COUNT * sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
+        if (document->lines[block] == NULL)
+        {
+            return false;
+        }
+    }
+    document->lines[block][document->line_count & TB_XML_BLOCK_MASK] = (uint32_t)start;
+    document->line_count++;
+    return true;
+}
+
+/* Make the tables, and find where the lines begin before decoding moves anything. */
 static tb_xml_result tb_xml_survey(tb_xml_builder *builder)
 {
     tb_xml_document *const document = builder->document;
-    size_t tags = 0;
-    size_t equals = 0;
-    size_t ends = 0;
-    size_t line = 1;
-    for (size_t index = 0; index < document->length; index++)
-    {
-        const char byte = document->text[index];
-        tags += byte == '<' ? 1u : 0u;
-        equals += byte == '=' ? 1u : 0u;
-        ends += byte == '\n' || byte == '\r' ? 1u : 0u;
-    }
-    /* A tag makes at most one node, and a text at most one before it. */
-    document->items =
-        (tb_xml_item **)tb_arena_try_calloc(builder->arena, (tags * 2 >> TB_XML_BLOCK_SHIFT) + 1,
-                                            sizeof(*document->items), TB_ALIGN_OF(tb_xml_item *));
-    document->pairs =
-        (tb_xml_pair **)tb_arena_try_calloc(builder->arena, (equals >> TB_XML_BLOCK_SHIFT) + 1,
-                                            sizeof(*document->pairs), TB_ALIGN_OF(tb_xml_pair *));
-    document->lines = (uint32_t *)tb_arena_try_alloc(
-        builder->arena, (ends + 1) * sizeof(*document->lines), TB_ALIGN_OF(uint32_t));
-    if (document->items == NULL || document->pairs == NULL || document->lines == NULL)
+    /* The shortest element is four bytes, and may have one byte of text before
+     * it. The shortest attribute is five. A line may be one byte. */
+    document->items = (tb_xml_item **)tb_xml_new_table(builder->arena, document->length / 2);
+    document->pairs = (tb_xml_pair **)tb_xml_new_table(builder->arena, document->length / 5);
+    document->lines = (uint32_t **)tb_xml_new_table(builder->arena, document->length + 1);
+    if (document->items == NULL || document->pairs == NULL || document->lines == NULL ||
+        !tb_xml_add_line(builder, 0))
     {
         return TB_XML_NO_MEMORY;
     }
-    document->lines[0] = 0;
     for (size_t index = 0; index < document->length; index++)
     {
         const char byte = document->text[index];
-        if (byte == '\n' ||
-            (byte == '\r' && !(index + 1 < document->length && document->text[index + 1] == '\n')))
+        if (byte != '\n' && byte != '\r')
         {
-            document->lines[line++] = (uint32_t)(index + 1);
+            continue;
+        }
+        /* A carriage return before a line feed is one line end with it. */
+        if (byte == '\r' && index + 1 < document->length && document->text[index + 1] == '\n')
+        {
+            continue;
+        }
+        if (!tb_xml_add_line(builder, index + 1))
+        {
+            return TB_XML_NO_MEMORY;
         }
     }
-    document->line_count = line;
     return TB_XML_OK;
+}
+
+static size_t tb_xml_line_start(const tb_xml_document *document, size_t line)
+{
+    return document->lines[line >> TB_XML_BLOCK_SHIFT][line & TB_XML_BLOCK_MASK];
 }
 
 static void tb_xml_find_line(const tb_xml_document *document, size_t offset, size_t *line,
@@ -157,7 +179,7 @@ static void tb_xml_find_line(const tb_xml_document *document, size_t offset, siz
     while (high - low > 1)
     {
         const size_t middle = low + (high - low) / 2;
-        if (document->lines[middle] <= offset)
+        if (tb_xml_line_start(document, middle) <= offset)
         {
             low = middle;
         }
@@ -167,7 +189,7 @@ static void tb_xml_find_line(const tb_xml_document *document, size_t offset, siz
         }
     }
     *line = low + 1;
-    *column = offset - document->lines[low] + 1;
+    *column = offset - tb_xml_line_start(document, low) + 1;
 }
 
 /* The link that holds the last node of the element open, or of the document. */

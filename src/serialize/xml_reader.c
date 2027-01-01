@@ -121,6 +121,36 @@ static tb_text tb_xml_nothing(void)
  * Characters.
  * ------------------------------------------------------------------------- */
 
+/* A set of ASCII characters: a bit for each. Nearly every byte of a file is
+ * one of these three, and is passed by looking at its bit alone. */
+typedef struct tb_xml_ascii_set
+{
+    uint64_t bits[2];
+} tb_xml_ascii_set;
+
+/* Letters, digits and `_:-.`: what goes on with a name. */
+static const tb_xml_ascii_set tb_xml_name_bytes = {{0x07FF600000000000ull, 0x07FFFFFE87FFFFFEull}};
+/* What text may hold and nothing need be done for: not `<`, `&`, `]` or a carriage return. */
+static const tb_xml_ascii_set tb_xml_text_bytes = {{0xEFFFFFBF00000600ull, 0xFFFFFFFFDFFFFFFFull}};
+/* The same for a value: not `<`, `&`, a quote of either kind, or a tab or line end. */
+static const tb_xml_ascii_set tb_xml_value_bytes = {{0xEFFFFF3B00000000ull, 0xFFFFFFFFFFFFFFFFull}};
+
+static bool tb_xml_has(const tb_xml_ascii_set *set, char byte)
+{
+    const unsigned char code = (unsigned char)byte;
+    return code < 0x80 && ((set->bits[code >> 6] >> (code & 63)) & 1) != 0;
+}
+
+/* Move past the characters of a set. */
+static size_t tb_xml_pass(const tb_xml_ascii_set *set, tb_text text, size_t at)
+{
+    while (at < text.length && tb_xml_has(set, text.bytes[at]))
+    {
+        at++;
+    }
+    return at;
+}
+
 static bool tb_xml_is_space(char byte)
 {
     return byte == ' ' || byte == '\t' || byte == '\n' || byte == '\r';
@@ -211,7 +241,7 @@ static tb_text tb_xml_scan_name(const tb_xml_reader *reader, size_t at)
         {
             break;
         }
-        end = next;
+        end = tb_xml_pass(&tb_xml_name_bytes, reader->text, next);
     }
     return tb_text_sub(reader->text, at, end);
 }
@@ -469,9 +499,15 @@ static tb_xml_result tb_xml_scan_value(tb_xml_reader *reader, size_t *at, tb_tex
     }
     quote = text.bytes[start];
     *escaped = false;
-    while (end < text.length && text.bytes[end] != quote)
+    for (;;)
     {
-        const char byte = text.bytes[end];
+        char byte = '\0';
+        end = tb_xml_pass(&tb_xml_value_bytes, text, end);
+        if (end >= text.length || text.bytes[end] == quote)
+        {
+            break;
+        }
+        byte = text.bytes[end];
         if (byte == '<')
         {
             return tb_xml_fail(reader, TB_XML_MALFORMED, end, "< in a value; write &lt;", name);
@@ -944,9 +980,15 @@ static tb_xml_result tb_xml_read_text(tb_xml_reader *reader, tb_xml_token *token
     const tb_text text = reader->text;
     const size_t start = reader->position;
     size_t at = start;
-    while (at < text.length && text.bytes[at] != '<')
+    for (;;)
     {
-        const char byte = text.bytes[at];
+        char byte = '\0';
+        at = tb_xml_pass(&tb_xml_text_bytes, text, at);
+        if (at >= text.length || text.bytes[at] == '<')
+        {
+            break;
+        }
+        byte = text.bytes[at];
         if (byte == '&')
         {
             const tb_xml_result result = tb_xml_check_reference(reader, &at);
