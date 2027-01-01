@@ -797,6 +797,8 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         platform/linux/window_clipboard_test.c
         platform/linux/gamepad_linux_test.c)
     if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/linux/math_versions_test.c
+            "${TB_MATH_VERSIONS_SOURCE}")
         list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/wait_test.c rhi/gl_context_test.c rhi/gl_timing_test.c rhi/rhi_opengl_test.c rhi/gl_linux_test.c
             render/recovery_vulkan_test.c)
     endif()
@@ -994,6 +996,18 @@ add_test(NAME ffi.api_symbols_self_test
 add_test(NAME source_checks.static_contents_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_static_contents.py"
         --self-test)
+# GNU's dialect of C++, which TB_BUILD_AS_CPP compiles the engine as, takes strtoul and
+# sscanf at glibc 2.38's versions, and so does what GCC adds to count coverage. What ships
+# is C, and has neither.
+if(TB_MATH_VERSIONS_SOURCE AND NOT TB_BUILD_AS_CPP AND NOT TB_ENABLE_COVERAGE)
+    set(tb_linux_programs "$<TARGET_FILE:badger>")
+    if(TARGET badger_studio)
+        list(APPEND tb_linux_programs "$<TARGET_FILE:badger_studio>")
+    endif()
+    add_test(NAME platform.programs_start_on_the_oldest_glibc
+        COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_glibc.py"
+            ${tb_linux_programs})
+endif()
 add_test(NAME source_checks.text
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_text.py")
 add_test(NAME source_checks.text_self_test

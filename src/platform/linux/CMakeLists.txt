@@ -1,3 +1,10 @@
+# A program that links the shared library compiles this too, for its own calls.
+set(TB_MATH_VERSIONS_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/math_versions.c"
+    CACHE INTERNAL "The math functions, bound to versions that every glibc has")
+set_source_files_properties("${TB_MATH_VERSIONS_SOURCE}" TARGET_DIRECTORY badger badger_static
+    PROPERTIES COMPILE_OPTIONS "-fno-lto;-fno-builtin")
+target_sources(badger PRIVATE "${TB_MATH_VERSIONS_SOURCE}")
+target_sources(badger_static PRIVATE "${TB_MATH_VERSIONS_SOURCE}")
 set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/virtual_memory.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../posix/virtual_memory.c"

@@ -269,7 +269,7 @@ const size_t plugin_registry_count = @plugin_count@;
 # badger_studio, since the engine's library is the target `badger`; the
 # executable is named badger.
 add_executable(badger_studio "${CMAKE_CURRENT_SOURCE_DIR}/badger_main.c" ${demo_sources}
-    "${demo_registry_source}")
+    "${demo_registry_source}" ${TB_MATH_VERSIONS_SOURCE})
 set_target_properties(badger_studio PROPERTIES OUTPUT_NAME badger
     # Its symbols and import library beside the engine library's badger.pdb
     # and badger.lib, not over them.

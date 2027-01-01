@@ -4,6 +4,7 @@
  * in it; the archive's SHA-256, as sha256sum writes it; and the dist
  * manifest, which `badger get` reads to install a release (#499). */
 #include "build_internal.h"
+#include "build_links.h"
 
 #include "badger/deflate.h"
 #include "badger/file.h"
@@ -253,6 +254,28 @@ static bool tb_build_dist_engine_notices(const tb_build_session *session)
     return good;
 }
 
+/* What README.txt says of the systems a Linux program starts on, or nothing of another
+ * system's. The caller frees. */
+static char *tb_build_dist_glibc(const tb_build_session *session)
+{
+    char *const path = tb_build_join(session->dist_folder, session->program);
+    size_t size = 0;
+    uint8_t *const bytes = tb_build_read_file(path, &size);
+    uint32_t minor = 0;
+
+    if (bytes != NULL)
+    {
+        (void)tb_build_read_glibc(bytes, size, &minor);
+    }
+    tb_free(bytes);
+    tb_str_free(NULL, path);
+    return minor == 0 ? tb_str_dup(NULL, "")
+                      : tb_fmt_string(NULL,
+                                      "It needs a Linux whose C library is glibc 2.%u or newer: "
+                                      "ldd --version says which one has.\n\n",
+                                      minor);
+}
+
 /* README.txt of a project in C, for who downloads its program; the project's own
  * README is for who builds it. */
 static bool tb_build_dist_readme_txt(const tb_build_session *session)
@@ -296,14 +319,16 @@ static bool tb_build_dist_readme_txt(const tb_build_session *session)
             ? "macOS asks before it first runs: allow it in System Settings, under Privacy & "
               "Security.\n\n"
             : "";
-    char *const text =
-        tb_fmt_string(NULL,
-                      "%s %s\n\n%s\n\n%s\n\n%s"
-                      "Its license is in LICENSE, and what it carries of others is in NOTICES.\n",
-                      name, project->version,
-                      project->description != NULL ? project->description : "", start, signing);
+    char *const glibc = tb_build_dist_glibc(session);
+    char *const text = tb_fmt_string(
+        NULL,
+        "%s %s\n\n%s\n\n%s\n\n%s%s"
+        "Its license is in LICENSE, and what it carries of others is in NOTICES.\n",
+        name, project->version, project->description != NULL ? project->description : "", start,
+        signing, glibc);
     const bool written = tb_build_dist_write(session, "README.txt", text, tb_str_length(text));
     tb_str_free(NULL, text);
+    tb_str_free(NULL, glibc);
     tb_str_free(NULL, start);
     return written;
 }
