@@ -1,11 +1,14 @@
-Tenacious Badger 0.14.0 makes games, tools and shared libraries from one command, and draws
-with a complete graphics stack. It is a development release: any interface may still change
-before 1.0.0, and what has changed since 0.13.0 is said below with what to write instead.
+Tenacious Badger 0.14.0 makes desktop applications, games, tools and shared libraries from one
+command, and draws with a complete graphics stack. It is a development release: any interface may
+still change before 1.0.0, and what has changed since 0.13.0 is said below with what to write
+instead.
 
 **Projects**
 
-- `badger new` makes a game, a command-line tool or a shared library, in C or C++, or a tool in
-  Ruby, with a repository and its first tests. It puts it on GitHub if you ask.
+- `badger new` makes a desktop application, a game, a command-line tool or a shared library, in C
+  or C++, or a tool in Ruby, with a repository and its first tests. With `--github --ci github` it
+  puts it on GitHub, where each push is built, tested and packaged on Windows, macOS and Linux.
+- `badger release` tags a version, from which GitHub publishes those packages.
 - `badger build`, `run`, `test` and `package` serve each alike, to debug or for release. A
   package is one archive, with its licenses, checked by running or loading what is in it.
 - A project in C or C++ needs a compiler and CMake. It fetches this library's source, `latest` unless it
