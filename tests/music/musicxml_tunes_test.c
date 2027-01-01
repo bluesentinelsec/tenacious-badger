@@ -4,11 +4,10 @@
 #include "badger/arena.h"
 #include "badger/fmt.h"
 #include "badger/musicxml.h"
+#include "badger/str.h"
 #include "badger/test.h"
 
 #include "test_data.h"
-
-#include <string.h>
 
 #define REPORT_CAPACITY ((size_t)4096)
 #define NAME_CAPACITY ((size_t)128)
@@ -113,10 +112,10 @@ static const tb_test_file *find_events(const char *music)
 {
     char name[NAME_CAPACITY] = {0};
     (void)tb_fmt_buffer(name, sizeof(name), "%.*s" EVENTS,
-                        (int)(strlen(music) - (sizeof(MUSIC) - 1)), music);
+                        (int)(tb_str_length(music) - (sizeof(MUSIC) - 1)), music);
     for (size_t index = 0; index < tb_musicxml_files_count; index++)
     {
-        if (strcmp(tb_musicxml_files[index].name, name) == 0)
+        if (tb_str_equal(tb_musicxml_files[index].name, name))
         {
             return &tb_musicxml_files[index];
         }
@@ -148,7 +147,7 @@ TB_TEST(musicxml_tunes, are_read_and_played_as_worked_out_by_hand)
     for (size_t index = 0; index < tb_musicxml_files_count; index++)
     {
         const char *const name = tb_musicxml_files[index].name;
-        if (strstr(name, MUSIC) != NULL)
+        if (tb_str_ends_with(name, MUSIC))
         {
             tb_arena *const arena = tb_arena_create(0);
             expect_tune(&tb_musicxml_files[index], arena);
