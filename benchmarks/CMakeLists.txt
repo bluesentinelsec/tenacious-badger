@@ -75,6 +75,7 @@ add_executable(tb_bench
     scale/stream_scale.c
     scale/vfs_scale.c
     serialize/json_bench.c
+    serialize/xml_bench.c
     vfs/vfs_bench.c
     platform/atomic_bench.c
     platform/native_bench.c

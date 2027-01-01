@@ -237,6 +237,8 @@ set(TB_TEST_CASE_SOURCES
     serialize/json_suite_test.c
     ${TB_JSON_SUITE_SOURCE}
     serialize/json_writer_test.c
+    serialize/xml_document_test.c
+    serialize/xml_reader_test.c
     demo/level_world_test.c
     demo/level_edit_test.c
     demo/level_tools_test.c

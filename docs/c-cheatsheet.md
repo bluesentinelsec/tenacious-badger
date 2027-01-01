@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3285 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3310 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -19,7 +19,7 @@ it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ru
 - [Drawing](#drawing): frames in 2D and 3D, from the canvas down to the render hardware interface
 - [GUI](#gui): widgets in a grid, retained or immediate
 - [Sound](#sound): a file played in a call, and the mixer, sounds and devices beneath
-- [Files and data](#files-and-data): files, paths, streams, archives, JSON and the data model
+- [Files and data](#files-and-data): files, paths, streams, archives, JSON, XML and the data model
 - [Saved games](#saved-games): slots that survive a crash, and saves as documents
 - [Background work](#background-work): jobs, threads, and being told to stop
 - [A game's rules](#a-games-rules): mathematics, shapes, collisions and random numbers
@@ -2201,7 +2201,7 @@ Audio output devices: the speakers and headphones a game plays through, listed, 
 
 ## Files and data
 
-Files, paths, streams, archives, JSON and the data model.
+Files, paths, streams, archives, JSON, XML and the data model.
 
 ### `badger/vfs.h`
 
@@ -2371,6 +2371,36 @@ JSON (RFC 8259): a reader that reports values as it parses, a document tree buil
 - `tb_json_result tb_json_write_value(tb_json_writer *writer, const tb_json_value *value)`: Write a value of a document
 - `tb_json_result tb_json_writer_finish(tb_json_writer *writer)`: Finish the document and pass the rest of it to the sink
 - `const char *tb_json_result_name(tb_json_result result)`: Name a result
+
+### `badger/xml.h`
+
+XML 1.0 (fifth edition): a reader that reports markup as it parses, and a document built from it in an arena.
+
+- `void tb_xml_locate_in(tb_text text, size_t offset, size_t *line, size_t *column)`: The line and the column of a place in a text
+- `tb_xml_result tb_xml_decode(bytes, length, max_length, arena, text, encoding, error)`: Make UTF-8 of a file's bytes
+- `tb_xml_result tb_xml_reader_create(text, options, allocator, reader)`: Create a reader of a UTF-8 text
+- `void tb_xml_reader_destroy(tb_xml_reader *reader)`: Release a reader
+- `tb_xml_result tb_xml_reader_next(tb_xml_reader *reader, tb_xml_token *token)`: Read the next event
+- `void tb_xml_reader_error(const tb_xml_reader *reader, tb_xml_error *error)`: Where and why the reader failed
+- `size_t tb_xml_unescape(tb_text text, tb_xml_text_kind kind, char *output)`: Decode a text from the reader
+- `tb_xml_result tb_xml_parse(bytes, length, options, arena, document, error)`: Parse a whole file into a document
+- `tb_xml_node tb_xml_root(const tb_xml_document *document)`: The root element
+- `size_t tb_xml_node_count(const tb_xml_document *document)`: How many nodes a document has
+- `tb_xml_encoding tb_xml_encoding_of(const tb_xml_document *document)`: What encoding the file was in
+- `bool tb_xml_doctype_of(const tb_xml_document *document, tb_xml_doctype *doctype)`: The document's DOCTYPE
+- `tb_xml_kind tb_xml_kind_of(const tb_xml_document *document, tb_xml_node node)`: What a node is
+- `tb_text tb_xml_name(const tb_xml_document *document, tb_xml_node node)`: The name of an element
+- `tb_text tb_xml_text(const tb_xml_document *document, tb_xml_node node)`: The text of a node, decoded
+- `tb_xml_node tb_xml_parent(const tb_xml_document *document, tb_xml_node node)`: The node that holds a node
+- `tb_xml_node tb_xml_first(const tb_xml_document *document, tb_xml_node node)`: The first node in a node
+- `tb_xml_node tb_xml_next(const tb_xml_document *document, tb_xml_node node)`: The node after a node, in the same element
+- `tb_xml_node tb_xml_child(const tb_xml_document *document, tb_xml_node node, tb_text name)`: The first element of a name in a node
+- `tb_xml_node tb_xml_next_named(const tb_xml_document *document, tb_xml_node node, tb_text name)`: The next element of a name after a node, in the same element
+- `size_t tb_xml_attribute_count(const tb_xml_document *document, tb_xml_node node)`: How many attributes a node has
+- `void tb_xml_attribute_at(document, node, index, name, value)`: An attribute by position, in the order written
+- `bool tb_xml_find_attribute(document, node, name, value)`: Find an attribute by name
+- `size_t tb_xml_locate(document, node, line, column)`: Where a node begins in the text
+- `const char *tb_xml_result_name(tb_xml_result result)`: Name a result
 
 ### `badger/data.h`
 

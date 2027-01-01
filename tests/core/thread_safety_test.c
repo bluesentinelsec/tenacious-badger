@@ -32,6 +32,7 @@
 #include "badger/text_builder.h"
 #include "badger/thread.h"
 #include "badger/utf8.h"
+#include "badger/xml.h"
 #include "badger/xp.h"
 #include "test_data.h"
 
@@ -630,6 +631,66 @@ TB_TEST(core_thread_safety, every_thread_can_read_one_json_document)
     run_on_every_thread(read_the_one_document, workers, NULL);
     expect_no_wrong_answer(workers);
     shared_document = NULL;
+    tb_free(text);
+    tb_arena_destroy(arena);
+}
+
+/* --- an XML document, read by every thread at once, and parsed by each ------------ */
+
+typedef struct shared_xml
+{
+    const char *text;
+    size_t length;
+    const tb_xml_document *document;
+} shared_xml;
+
+static shared_xml xml_for_all;
+
+/* Every thread walks one document, and parses the same text into its own. */
+static void read_the_one_xml_document(void *argument)
+{
+    worker *const self = (worker *)argument;
+    for (size_t round = 0; round < 20; round++)
+    {
+        tb_arena *const arena = tb_arena_create(0);
+        const tb_xml_document *own = NULL;
+        const tb_xml_node root = tb_xml_root(xml_for_all.document);
+        size_t key = 0;
+        count_unless(self, tb_xml_parse(xml_for_all.text, xml_for_all.length, NULL, arena, &own,
+                                        NULL) == TB_XML_OK &&
+                               tb_xml_node_count(own) == tb_xml_node_count(xml_for_all.document));
+        for (tb_xml_node node = tb_xml_first(xml_for_all.document, root); node != TB_XML_NO_NODE;
+             node = tb_xml_next(xml_for_all.document, node))
+        {
+            char expected[24] = {0};
+            const size_t length = tb_fmt_buffer(expected, sizeof(expected), "%zu&", key++);
+            count_unless(self, tb_text_equal(tb_xml_text(xml_for_all.document, node),
+                                             tb_text_make(expected, length)));
+        }
+        count_unless(self, key == DOCUMENT_KEYS);
+        tb_arena_destroy(arena);
+    }
+}
+
+TB_TEST(core_thread_safety, every_thread_can_read_one_xml_document)
+{
+    worker workers[THREAD_COUNT] = TB_ZERO;
+    tb_arena *const arena = tb_arena_create(0);
+    const size_t capacity = DOCUMENT_KEYS * 32;
+    char *const text = (char *)tb_malloc(capacity);
+    size_t length = tb_fmt_buffer(text, capacity, "<all>");
+    for (size_t key = 0; key < DOCUMENT_KEYS; key++)
+    {
+        length += tb_fmt_buffer(text + length, capacity - length, "<n>%zu&amp;</n>", key);
+    }
+    length += tb_fmt_buffer(text + length, capacity - length, "</all>");
+    xml_for_all.text = text;
+    xml_for_all.length = length;
+    TB_TEST_REQUIRE_UINT(tb_xml_parse(text, length, NULL, arena, &xml_for_all.document, NULL), ==,
+                         TB_XML_OK);
+    run_on_every_thread(read_the_one_xml_document, workers, NULL);
+    expect_no_wrong_answer(workers);
+    memset(&xml_for_all, 0, sizeof(xml_for_all));
     tb_free(text);
     tb_arena_destroy(arena);
 }
