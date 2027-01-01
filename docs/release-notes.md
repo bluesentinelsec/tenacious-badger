@@ -18,8 +18,9 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **XML is read.** `badger/xml.h` has a reader that reports markup as it parses, and a document in
   an arena, in UTF-8 or UTF-16, strict and safe with files nobody vouches for
   ([serialization](serialization.md#xml)).
-- **MusicXML is checked.** `badger/musicxml.h` holds a score to the schema of MusicXML 4.0 and says
-  what is wrong, where, and what was expected ([music](music.md)). Reading its notes comes next.
+- **MusicXML is read, strictly.** `badger/musicxml.h` reads the parts, the measures and the metadata
+  of a `.musicxml` or `.mxl` file. It holds the score to the schema of MusicXML 4.0 and says what is
+  wrong, where, and what was expected ([music](music.md)). Reading its notes comes next.
 
 What was new in 0.14.0 is in
 [its own notes](https://github.com/bluesentinelsec/tenacious-badger/releases/tag/v0.14.0).

@@ -39,6 +39,15 @@ static void run_validate(void *context)
         state->document == NULL ? 0 : (uint64_t)tb_musicxml_validate(state->document, NULL, NULL));
 }
 
+static void run_read(void *context)
+{
+    musicxml_state *const state = (musicxml_state *)context;
+    const tb_musicxml_score *score = NULL;
+    tb_arena_reset(state->arena);
+    (void)tb_musicxml_read(state->text, state->length, NULL, state->arena, &score, NULL);
+    tb_bench_keep(score == NULL ? 0 : tb_musicxml_measure_count(score));
+}
+
 static size_t write_measure(char *output, size_t capacity, size_t number)
 {
     size_t length = tb_fmt_buffer(output, capacity,
@@ -66,9 +75,10 @@ void tb_bench_musicxml(tb_bench *bench)
     musicxml_state state = {0};
     size_t measures = 0;
     size_t capacity = 0;
-    tb_bench_case cases[2] = {
+    tb_bench_case cases[3] = {
         {.name = "check a score", .variant = "tb_xml_parse alone", .run = run_parse},
         {.name = "check a score", .variant = "tb_musicxml_validate too", .run = run_validate},
+        {.name = "check a score", .variant = "tb_musicxml_read", .run = run_read},
     };
     if (!tb_bench_wants(bench, "musicxml"))
     {
@@ -96,12 +106,12 @@ void tb_bench_musicxml(tb_bench *bench)
     {
         tb_fatal("the benchmark's score is not valid");
     }
-    for (size_t index = 0; index < 2; index++)
+    for (size_t index = 0; index < 3; index++)
     {
         cases[index].context = &state;
         cases[index].operations = (double)measures;
     }
-    tb_bench_measure(bench, "musicxml", cases, 2);
+    tb_bench_measure(bench, "musicxml", cases, 3);
     tb_arena_destroy(state.arena);
     tb_free(state.text);
 }

@@ -1690,7 +1690,15 @@ tb_module_result_name
 tb_module_runtime
 tb_mouse_button_name
 tb_move_and_slide2d
+tb_musicxml_document
 tb_musicxml_fault_name
+tb_musicxml_find_part
+tb_musicxml_info_of
+tb_musicxml_measure_at
+tb_musicxml_measure_count
+tb_musicxml_part_at
+tb_musicxml_part_count
+tb_musicxml_read
 tb_musicxml_result_name
 tb_musicxml_validate
 tb_mutex_lock
