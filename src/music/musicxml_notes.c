@@ -93,19 +93,21 @@ typedef enum tb_mx_field
     TB_MX_FIELD_UNPITCHED,
     TB_MX_FIELD_REST,
     TB_MX_FIELD_DURATION,
+    TB_MX_FIELD_TIE,
     TB_MX_FIELD_VOICE,
     TB_MX_FIELD_TYPE,
     TB_MX_FIELD_DOT,
     TB_MX_FIELD_ACCIDENTAL,
     TB_MX_FIELD_TIME_MODIFICATION,
     TB_MX_FIELD_STAFF,
+    TB_MX_FIELD_NOTATIONS,
     TB_MX_FIELD_COUNT
 } tb_mx_field;
 
 /* In the order the schema holds them to, by which each is sought only after the last. */
 static const char *const tb_mx_field_names[TB_MX_FIELD_COUNT] = {
-    "grace", "cue",  "chord", "pitch",      "unpitched",         "rest", "duration",
-    "voice", "type", "dot",   "accidental", "time-modification", "staff"};
+    "grace", "cue",  "chord", "pitch",      "unpitched",         "rest",  "duration", "tie",
+    "voice", "type", "dot",   "accidental", "time-modification", "staff", "notations"};
 
 static const char *const tb_mx_type_names[] = {"1024th", "512th", "256th",  "128th",   "64th",
                                                "32nd",   "16th",  "eighth", "quarter", "half",
@@ -198,8 +200,9 @@ static tb_musicxml_result tb_mx_read_staff(const tb_mx_cursor *cursor, tb_xml_no
     return result;
 }
 
-static tb_musicxml_result tb_mx_read_field(const tb_mx_cursor *cursor, tb_mx_field field,
-                                           tb_xml_node node, tb_musicxml_note *note)
+static tb_musicxml_result tb_mx_read_field(const tb_mx_cursor *cursor, tb_mx_part *part,
+                                           tb_mx_field field, tb_xml_node node,
+                                           tb_musicxml_note *note)
 {
     const tb_xml_document *const document = cursor->document;
     switch (field)
@@ -225,6 +228,9 @@ static tb_musicxml_result tb_mx_read_field(const tb_mx_cursor *cursor, tb_mx_fie
         return tb_mx_read_pitch(cursor, node, note);
     case TB_MX_FIELD_DURATION:
         return tb_mx_read_duration(cursor, node, &note->duration);
+    case TB_MX_FIELD_TIE:
+        tb_mx_read_tie(document, node, note);
+        break;
     case TB_MX_FIELD_VOICE:
         note->voice = tb_mx_trim(tb_xml_text(document, node));
         break;
@@ -241,6 +247,9 @@ static tb_musicxml_result tb_mx_read_field(const tb_mx_cursor *cursor, tb_mx_fie
         return tb_mx_read_ratio(cursor, node, note);
     case TB_MX_FIELD_STAFF:
         return tb_mx_read_staff(cursor, node, &note->staff);
+    case TB_MX_FIELD_NOTATIONS:
+        tb_mx_read_notations(document, part, node, note);
+        break;
     case TB_MX_FIELD_COUNT:
         break;
     }
@@ -279,7 +288,7 @@ static tb_musicxml_result tb_mx_place_note(tb_mx_cursor *cursor, tb_musicxml_not
     return TB_MUSICXML_OK;
 }
 
-static tb_musicxml_result tb_mx_read_note(tb_mx_cursor *cursor, tb_xml_node node,
+static tb_musicxml_result tb_mx_read_note(tb_mx_cursor *cursor, tb_mx_part *part, tb_xml_node node,
                                           tb_musicxml_note *note)
 {
     const tb_fraction zero = TB_FRACTION_ZERO;
@@ -293,12 +302,14 @@ static tb_musicxml_result tb_mx_read_note(tb_mx_cursor *cursor, tb_xml_node node
     note->voice = TB_TEXT("1");
     note->staff = 1;
     note->actual_notes = 1;
+    note->tied_to = TB_MUSICXML_NO_NOTE;
+    note->tied_from = TB_MUSICXML_NO_NOTE;
     note->normal_notes = 1;
     for (tb_xml_node child = tb_xml_child(cursor->document, node, TB_TEXT(""));
          child != TB_XML_NO_NODE; child = tb_xml_next_named(cursor->document, child, TB_TEXT("")))
     {
         const tb_mx_field field = tb_mx_field_of(tb_xml_name(cursor->document, child), from);
-        const tb_musicxml_result result = tb_mx_read_field(cursor, field, child, note);
+        const tb_musicxml_result result = tb_mx_read_field(cursor, part, field, child, note);
         if (result != TB_MUSICXML_OK)
         {
             return result;
@@ -373,7 +384,7 @@ static tb_musicxml_result tb_mx_read_measure(tb_mx_cursor *cursor, tb_mx_part *p
         if (tb_text_equal(name, TB_TEXT("note")))
         {
             tb_musicxml_note *const note = &notes[read];
-            result = tb_mx_read_note(cursor, node, note);
+            result = tb_mx_read_note(cursor, part, node, note);
             note->measure = index;
             is_sorted = is_sorted && (read == 0 || tb_fraction_compare(notes[read - 1].offset,
                                                                        note->offset) <= 0);
@@ -534,6 +545,10 @@ tb_musicxml_result tb_mx_read_notes(tb_musicxml_score *score, tb_arena *arena,
         if (result != TB_MUSICXML_OK)
         {
             return result;
+        }
+        if (!tb_mx_join_notes(score, &score->parts[part], arena))
+        {
+            return tb_mx_fail_memory_of(error);
         }
     }
     return TB_MUSICXML_OK;

@@ -1716,10 +1716,13 @@ tb_musicxml_part_at
 tb_musicxml_part_count
 tb_musicxml_read
 tb_musicxml_result_name
+tb_musicxml_slurs
+tb_musicxml_tied_length
 tb_musicxml_time_at
 tb_musicxml_times
 tb_musicxml_transposition_at
 tb_musicxml_transpositions
+tb_musicxml_tuplets
 tb_musicxml_validate
 tb_musicxml_written_length
 tb_mutex_lock

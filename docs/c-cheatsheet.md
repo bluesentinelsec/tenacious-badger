@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3344 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3347 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2221,6 +2221,9 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `size_t tb_musicxml_find_note(const tb_musicxml_score *score, size_t part, tb_fraction time)`: Find the first note of a part that begins at a time or after it, by binary search
 - `bool tb_musicxml_find_measure(const tb_musicxml_score *score, tb_fraction time, size_t *index)`: Find the measure a time is in, by binary search
 - `bool tb_musicxml_written_length(tb_musicxml_note_type type, uint32_t dots, tb_fraction *length)`: How long a written note is, before a tuplet changes it
+- `bool tb_musicxml_tied_length(score, part, note, length)`: How long a note sounds with all the notes it is tied to after it
+- `const tb_musicxml_span *tb_musicxml_slurs(score, part, count)`: The slurs of a part, in the order they begin
+- `const tb_musicxml_span *tb_musicxml_tuplets(score, part, count)`: The tuplets drawn in a part, in the order they begin
 - `const tb_musicxml_key *tb_musicxml_keys(score, part, count)`: The key signatures of a part, in the order of time
 - `const tb_musicxml_time *tb_musicxml_times(score, part, count)`: The time signatures of a part, in the order of time
 - `const tb_musicxml_clef *tb_musicxml_clefs(score, part, count)`: The clefs of a part, in the order of time, without those drawn in addition to another
