@@ -83,6 +83,7 @@ static const tb_bench_module tb_bench_modules[] = {
     {"memory", tb_bench_memory, false},
     {"memory_debug", tb_bench_memory_debug, false},
     {"dsp", tb_bench_dsp, false},
+    {"instrument", tb_bench_instrument, false},
     {"musicxml", tb_bench_musicxml, false},
     {"path", tb_bench_path, false},
     {"pool", tb_bench_pool, false},

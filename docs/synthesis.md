@@ -53,3 +53,90 @@ What holds for all of them:
 | Fast | 16 | less than 0.4% | many voices at once |
 | Good | 32 | less than 0.03% | music and instruments |
 | Best | 64 | less than 0.01% | files |
+
+## Instruments
+
+[`badger/instrument.h`](../include/badger/instrument.h) plays notes. Three things are kept apart:
+
+| | What it is | Who makes it |
+| --- | --- | --- |
+| Type | A way of making a note's sound: a table of functions and one of parameters | The engine, or a program in C: one file and one registration |
+| Preset | An instrument as data: layers, each of a type with its parameters set | Anyone, in JSON or in code |
+| Instrument | A preset being played: voices, bends, glides, vibrato, the pedal, gains | `tb_instrument_create` |
+
+[`badger/music_event.h`](../include/badger/music_event.h) is what an instrument is told: notes,
+bends, pressure, the wheel, the pedal and parameters that move, each at a frame. Whatever writes
+them, a sequencer, a keyboard or a game, no instrument knows.
+
+### The engine's types
+
+| Type | What it is |
+| --- | --- |
+| `subtractive` | Two oscillators, one of them up to seven out of tune with each other, a square an octave below, noise, drive, a filter with an envelope and a slow oscillator |
+
+A program lists them, with the name, unit, range and normal value of every parameter, through
+`tb_instrument_types_at`.
+
+### A preset
+
+```json
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Warm lead",
+  "parameters": {"volume": -8, "mode": "legato", "glide": 0.06},
+  "layers": [
+    {
+      "type": "subtractive",
+      "type_version": 1,
+      "parameters": {"wave_1": "sawtooth", "unison": 3, "cutoff": 1400, "attack": 0.03}
+    }
+  ]
+}
+```
+
+- **What is left out is as it is unless set.** What is misspelled, out of range or of another kind is
+  refused, with its line, its place (`layers[0].parameters.cutoff`) and what was expected.
+- **A layer has notes, velocities and a name of its own**, so a drum kit is one preset:
+  `"notes": [42, 42]`, `"fixed_note": 90`, and `"choke": 1` for a hi-hat that closes another. Its
+  parameters are then found by `closed.decay`.
+- **A layer may carry small samples** (`"samples"`, 16 bits in Base64), for a type that plays them.
+  None of them needs any.
+- **An older file is brought up to date** by its type's `migrate`, a version at a time. A newer one
+  is refused.
+- **Cooked, it is a few hundred bytes.** `tb_instrument_preset_cook` writes the compact form, which
+  `tb_instrument_preset_load` reads as it does JSON, and which sounds the same to the bit.
+  A compact file is for the version of the type it was cooked with: it is cooked again from its JSON.
+
+### What an instrument promises
+
+- **Blocks change nothing.** An event takes effect at its frame, and the same events give the same
+  samples in blocks of any sizes.
+- **It renders in real time.** Rendering allocates nothing, takes no lock and reads no file. Another
+  thread sends it events and moves its parameters, through a queue of 256.
+- **A full instrument is predictable.** When every voice sounds, the quietest note that was let go is
+  cut short, and if none was, the oldest. What is cut short fades in 5 ms.
+- **One note at a time, if it is asked for.** `mono` strikes each note, and the key still held under
+  one that is let go. `legato` moves the note that sounds. A note may ask for either by itself, with
+  its articulation.
+- **A preset is replaced while it plays.** With the same layers and voices, the notes that sound go
+  on and take the new parameters. Otherwise they ring out as they were, and new notes are the new
+  preset's.
+- **A fault stays in its voice.** What a type writes that is no number, or is far too loud, is ended
+  and counted in the status.
+
+### A type of a program's own
+
+```c
+static const tb_instrument_type organ = {
+    .name = "organ", .label = "Organ", .version = 1,
+    .parameters = drawbars, .parameter_count = 9,
+    .voice_size = sizeof(organ_voice),
+    .start = organ_start, .release = organ_release, .render = organ_render,
+};
+tb_instrument_types_add(types, &organ);
+```
+
+`render` is told the pitch of every frame, with bends, glide and vibrato in it, and writes at most 32
+frames. What it works out less often than every frame it works out when `since_tick` is 0, so that
+blocks still change nothing.

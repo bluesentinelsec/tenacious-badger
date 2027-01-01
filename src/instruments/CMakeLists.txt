@@ -1,0 +1,12 @@
+# Instruments: musical events, presets, what plays them, and the engine's kinds of synthesis.
+set(TB_INSTRUMENT_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/instrument.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/instrument_cooked.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/instrument_file.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/instrument_preset.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/instrument_types.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/music_event.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/type_subtractive.c"
+    CACHE INTERNAL "Instruments")
+target_sources(badger PRIVATE ${TB_INSTRUMENT_SOURCES})
+target_sources(badger_static PRIVATE ${TB_INSTRUMENT_SOURCES})
