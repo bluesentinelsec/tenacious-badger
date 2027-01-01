@@ -177,6 +177,8 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
                manifest)
         expect(manifest['engine'] == 'latest', name, manifest)
         listed = manifest['platforms']['linux']['categories']
+        expect(manifest['platforms']['linux']['project_license'] == manifest['license'] == 'MIT',
+               name, manifest)
         expect(listed == (['Utility'] if kind == 'app' else ['Game']), name, manifest)
     for options in [['--type', 'library', '--language', 'ruby'], ['--type', 'plugin'],
                     ['--type', 'app', '--language', 'ruby'],

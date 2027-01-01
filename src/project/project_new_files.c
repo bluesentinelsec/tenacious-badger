@@ -952,6 +952,8 @@ static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *leng
     tb_project_set_string(root, "publisher", tb_project_plan_get(plan, TB_PROJECT_FIELD_PUBLISHER));
     tb_project_set_string(root, "copyright", tb_project_plan_get(plan, TB_PROJECT_FIELD_COPYRIGHT));
     tb_project_set_string(root, "license", tb_project_plan_get(plan, TB_PROJECT_FIELD_LICENSE));
+    tb_project_set_string(root, "platforms.linux.project_license",
+                          tb_project_plan_get(plan, TB_PROJECT_FIELD_LICENSE));
     tb_project_set_string(root, "id", tb_project_plan_get(plan, TB_PROJECT_FIELD_ID));
     tb_project_set_string(root, "module", tb_project_plan_get(plan, TB_PROJECT_FIELD_MODULE));
     tb_project_set_string(root, "engine", tb_project_plan_get(plan, TB_PROJECT_FIELD_ENGINE));
