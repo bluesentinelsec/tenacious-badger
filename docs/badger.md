@@ -14,7 +14,7 @@ badger plugins                  # every native plugin, with what it reads and wr
 badger studio --plugin repl     # one plugin by itself, with no home screen
 badger help                     # every command
 badger help studio              # one command's options, as `badger studio --help`
-badger version                  # the release and its commit: `badger 0.14.0+0cdd6bbbb405`
+badger version                  # the release and its commit: `badger 0.14.1+0cdd6bbbb405`
 badger --log-file out.log demos # any command's output in a file
 badger new                      # a new project in C, asking for what it needs
 badger new --name "Weather Report" --yes   # the same, asking nothing

@@ -197,7 +197,7 @@ for the build, and removed when the build ends.
   "module": "github.com/bluesentinelsec/weather-report",
   "target": "linux-x64",
   "configuration": "release",
-  "badger_version": "0.14.0",
+  "badger_version": "0.14.1",
   "entry": "Weather-Report",
   "data": "embed",
   "obfuscated": false,

@@ -10,7 +10,7 @@ a file.
 
 ```text
 $ badger repl
-Tenacious Badger 0.14.0, Ruby by mruby. .help for help; exit or Ctrl+D to leave.
+Tenacious Badger 0.14.1, Ruby by mruby. .help for help; exit or Ctrl+D to leave.
 >> speeds = [3, 1, 2]
 => [3, 1, 2]
 >> speeds.sort
