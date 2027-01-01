@@ -695,7 +695,10 @@ const char *tb_musicxml_fault_name(tb_musicxml_fault fault)
                                         "container",
                                         "part-reference",
                                         "duplicate-part",
-                                        "part-length"};
+                                        "part-length",
+                                        "chord",
+                                        "position",
+                                        "range"};
     const size_t index = (size_t)fault;
     return index < sizeof(names) / sizeof(names[0]) ? names[index] : "unknown fault";
 }

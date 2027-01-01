@@ -240,6 +240,7 @@ set(TB_TEST_CASE_SOURCES
     serialize/json_writer_test.c
     serialize/xml_document_test.c
     serialize/xml_reader_test.c
+    music/musicxml_notes_test.c
     music/musicxml_schema_test.c
     music/musicxml_score_test.c
     demo/level_world_test.c

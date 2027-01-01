@@ -5,8 +5,9 @@
  * MusicXML is how notation programs exchange scores. Two ways in:
  *
  * - **A score** (tb_musicxml_read()) takes the bytes of a `.musicxml`, `.xml`
- *   or `.mxl` file, and gives its parts, its measures and what it says of
- *   itself. Nothing is lost: each has its element in the XML document beneath.
+ *   or `.mxl` file, and gives its parts, its measures, its notes in exact
+ *   time, and what it says of itself. Nothing is lost: each has its element in the XML document
+ * beneath.
  * - **A check** (tb_musicxml_validate(), the primitive the other stands on)
  *   holds a document that badger/xml.h parsed to the W3C's schema of version
  *   4.0: every element, its place and how often it comes, every attribute, and
@@ -42,11 +43,13 @@
 #include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/arena.h"
+#include "badger/fraction.h"
 #include "badger/text.h"
 #include "badger/xml.h"
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /** @brief Whether a score can be used. */
 typedef enum tb_musicxml_result
@@ -85,7 +88,10 @@ typedef enum tb_musicxml_fault
     TB_MUSICXML_FAULT_CONTAINER,      /**< The `.mxl` file does not say which file is its score. */
     TB_MUSICXML_FAULT_PART_REFERENCE, /**< A part refers to what is no part of the part list. */
     TB_MUSICXML_FAULT_DUPLICATE_PART, /**< A part comes twice where it may come once. */
-    TB_MUSICXML_FAULT_PART_LENGTH     /**< Parts do not have the same measures. */
+    TB_MUSICXML_FAULT_PART_LENGTH,    /**< Parts do not have the same measures. */
+    TB_MUSICXML_FAULT_CHORD,          /**< A note joins a chord where there is none to join. */
+    TB_MUSICXML_FAULT_POSITION,       /**< Time goes back to before the measure began. */
+    TB_MUSICXML_FAULT_RANGE           /**< A number is beyond what can be held. */
 } tb_musicxml_fault;
 
 /** @brief Room for a name or a value in an error, with its terminator. */
@@ -181,11 +187,81 @@ typedef struct tb_musicxml_part
 /** @brief A measure of a part. */
 typedef struct tb_musicxml_measure
 {
-    tb_text number;   /**< As printed, which need be no number: `12`, `X1`. The score's. */
-    bool is_implicit; /**< Its number is not counted nor shown, as a pickup's is not. */
-    tb_xml_node node; /**< The element that holds its music: `measure`, or `part` in a timewise
-                           score. */
+    tb_text number;     /**< As printed, which need be no number: `12`, `X1`. The score's. */
+    bool is_implicit;   /**< Its number is not counted nor shown, as a pickup's is not. */
+    tb_xml_node node;   /**< The element that holds its music: `measure`, or `part` in a timewise
+                             score. */
+    tb_fraction start;  /**< When it begins, in quarter notes from the start of the score. */
+    tb_fraction length; /**< How long it lasts: as far as the music of any part in it goes,
+                             whatever the time signature says; 0 when no part has music. */
+    size_t first_note;  /**< Its first note among tb_musicxml_notes(). */
+    size_t note_count;  /**< How many of them are its. */
 } tb_musicxml_measure;
+
+/** @brief What a note is. */
+typedef enum tb_musicxml_note_kind
+{
+    TB_MUSICXML_PITCHED,   /**< A note of a pitch. */
+    TB_MUSICXML_UNPITCHED, /**< A note without one, as a drum's. */
+    TB_MUSICXML_REST       /**< A silence. */
+} tb_musicxml_note_kind;
+
+/** @brief What a note is written as, each twice as long as the one before. */
+typedef enum tb_musicxml_note_type
+{
+    TB_MUSICXML_TYPE_NONE,    /**< The file does not say. */
+    TB_MUSICXML_TYPE_1024TH,  /**< A 1024th. */
+    TB_MUSICXML_TYPE_512TH,   /**< A 512th. */
+    TB_MUSICXML_TYPE_256TH,   /**< A 256th. */
+    TB_MUSICXML_TYPE_128TH,   /**< A 128th. */
+    TB_MUSICXML_TYPE_64TH,    /**< A 64th. */
+    TB_MUSICXML_TYPE_32ND,    /**< A 32nd. */
+    TB_MUSICXML_TYPE_16TH,    /**< A 16th. */
+    TB_MUSICXML_TYPE_EIGHTH,  /**< An eighth. */
+    TB_MUSICXML_TYPE_QUARTER, /**< A quarter note: the unit of time here. */
+    TB_MUSICXML_TYPE_HALF,    /**< A half note. */
+    TB_MUSICXML_TYPE_WHOLE,   /**< A whole note. */
+    TB_MUSICXML_TYPE_BREVE,   /**< Two whole notes. */
+    TB_MUSICXML_TYPE_LONG,    /**< Four. */
+    TB_MUSICXML_TYPE_MAXIMA   /**< Eight. */
+} tb_musicxml_note_type;
+
+/**
+ * @brief A note, or a rest.
+ *
+ * How long a note **lasts** and what it is **written as** are two things, and
+ * a file says both: a swung eighth may last a third of a beat. `duration` is
+ * what counts in time; `type`, `dots` and the tuplet's ratio are what is drawn.
+ *
+ * What a note's pitch **is** and which accidental is **printed** are two
+ * things too: in G major an F sharp has an `alter` of 1 and no accidental.
+ *
+ * Time is in quarter notes, exactly. Texts are the score's.
+ */
+typedef struct tb_musicxml_note
+{
+    tb_xml_node node;           /**< Its element, which holds all else the file says of it. */
+    tb_musicxml_note_kind kind; /**< What it is. */
+    bool is_chord;              /**< It sounds with the note before it in the file, as one chord. */
+    bool is_grace;              /**< A grace note: it has no time of its own, and lasts 0. */
+    bool is_cue;                /**< A cue: to be read and not played. */
+    bool is_measure_rest;       /**< A rest said to fill its measure. */
+    char step;          /**< The pitch's letter as written, `A` to `G`. Of a rest or a note without
+                             pitch, where it is drawn, or 0 when the file does not say. */
+    int octave;         /**< The octave as written, 0 to 9: 4 begins at middle C. */
+    tb_fraction alter;  /**< Semitones the letter is altered by: -1 flat, 1/2 a quarter tone up. */
+    tb_fraction onset;  /**< When it begins, from the start of the score. */
+    tb_fraction offset; /**< When it begins, from the start of its measure. */
+    tb_fraction duration;       /**< How long it lasts. */
+    size_t measure;             /**< The position of its measure. */
+    tb_text voice;              /**< Its voice: `1` when the file does not say. */
+    uint32_t staff;             /**< Its staff in the part, from 1, the uppermost. */
+    tb_musicxml_note_type type; /**< What it is written as. */
+    uint32_t dots;              /**< How many dots it is written with. */
+    uint32_t actual_notes;      /**< In a tuplet, how many notes come in the time of */
+    uint32_t normal_notes;      /**< this many: 3 and 2 in a triplet; 1 and 1 outside. */
+    tb_text accidental;         /**< The accidental printed, as `sharp`; empty when none is. */
+} tb_musicxml_note;
 
 /**
  * @brief Read a score from a file's bytes.
@@ -251,6 +327,53 @@ TB_API size_t tb_musicxml_measure_count(const tb_musicxml_score *score);
  */
 TB_API void tb_musicxml_measure_at(const tb_musicxml_score *score, size_t part, size_t index,
                                    tb_musicxml_measure *measure);
+
+/**
+ * @brief All the notes and rests of a part, in the order of time.
+ *
+ * Those of one measure are together (tb_musicxml_measure::first_note). Notes
+ * that begin together are in the file's order, so that grace notes come before
+ * the note they lead to, and a chord's notes after its first unless another
+ * voice's are between. Walking the array allocates nothing and takes no lock.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The notes, the score's, valid until its arena is reset or destroyed; NULL when there
+ * are none.
+ */
+TB_API const tb_musicxml_note *tb_musicxml_notes(const tb_musicxml_score *score, size_t part,
+                                                 size_t *count);
+
+/**
+ * @brief Find the first note of a part that begins at a time or after it, by binary search.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param time Quarter notes from the start of the score.
+ * @return Its position among tb_musicxml_notes(), or their count when every note begins before.
+ */
+TB_API size_t tb_musicxml_find_note(const tb_musicxml_score *score, size_t part, tb_fraction time);
+
+/**
+ * @brief Find the measure a time is in, by binary search.
+ * @param score Required.
+ * @param time Quarter notes from the start of the score. Where one measure ends and the next
+ * begins, it is in the next.
+ * @param[out] index Required; the measure's position, unchanged when there is none.
+ * @return false when the time is before the score or at its end or after.
+ */
+TB_API bool tb_musicxml_find_measure(const tb_musicxml_score *score, tb_fraction time,
+                                     size_t *index);
+
+/**
+ * @brief How long a written note is, before a tuplet changes it: a dotted half is 3.
+ * @param type What it is written as.
+ * @param dots How many dots it has.
+ * @param[out] length Required; quarter notes, unchanged on failure.
+ * @return false when the type is NONE, and when there are more dots than can be held, which
+ * takes more than 53.
+ */
+TB_API bool tb_musicxml_written_length(tb_musicxml_note_type type, uint32_t dots,
+                                       tb_fraction *length);
 
 /**
  * @brief Name a result, for a log or a message: "invalid score", "unsupported".

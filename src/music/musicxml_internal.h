@@ -43,4 +43,45 @@ tb_musicxml_result tb_mx_unpack(const void *archive, size_t archive_length, size
                                 const tb_allocator *allocator, unsigned char **bytes,
                                 size_t *length, tb_musicxml_error *error);
 
+/* Where a measure is in time, in quarter notes: the same in every part. */
+typedef struct tb_mx_measure_time
+{
+    tb_fraction start;
+    tb_fraction length;
+} tb_mx_measure_time;
+
+/* The music of one part. */
+typedef struct tb_mx_part
+{
+    tb_musicxml_part shown;
+    tb_xml_node *measures; /* For each measure, the element with the part's music. */
+    tb_musicxml_note *notes;
+    size_t note_count;
+    size_t *first_notes; /* For each measure, its first note; and then the count of notes. */
+} tb_mx_part;
+
+struct tb_musicxml_score
+{
+    const tb_xml_document *document;
+    tb_musicxml_info info;
+    tb_mx_part *parts;
+    size_t *by_id; /* The parts' positions, in the order of their IDs. */
+    size_t part_count;
+    size_t measure_count;
+    tb_mx_measure_time *times; /* Of each measure. */
+};
+
+/* An attribute's value without the white space around it; empty when there is none. */
+tb_text tb_mx_attribute_of(const tb_xml_document *document, tb_xml_node node, tb_text name);
+
+/* The text of the first element of a name in a node, without the white space around it. */
+tb_text tb_mx_child_text(const tb_xml_document *document, tb_xml_node node, tb_text name);
+
+/* Say that there is no more memory. */
+tb_musicxml_result tb_mx_fail_memory_of(tb_musicxml_error *error);
+
+/* Read the notes of every part, whose measures are found, and when each measure begins. */
+tb_musicxml_result tb_mx_read_notes(tb_musicxml_score *score, tb_arena *arena,
+                                    tb_musicxml_error *error);
+
 #endif
