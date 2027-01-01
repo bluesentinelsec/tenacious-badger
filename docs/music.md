@@ -329,6 +329,12 @@ time is a search by halves. None of them allocates.
 Damaged files are part of the tests: bytes and whole lines of scores are changed at random, and each
 is read or refused with a reason. Any number of threads may read scores, and one score, at once.
 
+## What of the format is given
+
+[The elements of MusicXML](musicxml-elements.md) lists all 442 of MusicXML 4.0: which function gives
+each, or that it is left in the document, and why. Nothing is refused for being unusual. What is left
+in the document is mostly how a page looks, and what a synthesizer or a listening program is told.
+
 ## The schema's tables
 
 The schema is not in the repository. `tools/generate_musicxml_tables.py` reads it and writes

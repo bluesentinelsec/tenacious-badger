@@ -294,6 +294,68 @@ TB_TEST(musicxml_marks, reads_dynamics_and_lines)
     tb_arena_destroy(arena);
 }
 
+/* What has no kind of its own is given by its name, and what it has inside by its node. */
+TB_TEST(musicxml_marks, tells_each_thing_that_is_drawn)
+{
+    static const struct
+    {
+        const char *name;
+        const char *element;
+        const char *text;
+    } rows[] = {
+        {"symbol", "<symbol>noteheadBlack</symbol>", "noteheadBlack"},
+        {"harp-pedals",
+         "<harp-pedals><pedal-tuning><pedal-step>D</pedal-step><pedal-alter>-1</pedal-alter></"
+         "pedal-tuning></harp-pedals>",
+         ""},
+        {"damp", "<damp/>", ""},
+        {"damp-all", "<damp-all/>", ""},
+        {"eyeglasses", "<eyeglasses/>", ""},
+        {"string-mute", "<string-mute type=\"on\"/>", ""},
+        {"scordatura",
+         "<scordatura><accord "
+         "string=\"4\"><tuning-step>D</tuning-step><tuning-octave>3</tuning-octave></accord></"
+         "scordatura>",
+         ""},
+        {"image", "<image source=\"a.png\" type=\"image/png\"/>", ""},
+        {"principal-voice",
+         "<principal-voice type=\"start\" symbol=\"none\">Theme</principal-voice>", "Theme"},
+        {"percussion", "<percussion><timpani/></percussion>", ""},
+        {"accordion-registration",
+         "<accordion-registration><accordion-high/></accordion-registration>", ""},
+        {"staff-divide", "<staff-divide type=\"down\"/>", ""},
+        {"other-direction", "<other-direction>Solo</other-direction>", "Solo"},
+    };
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
+    {
+        char music[1024] = {0};
+        tb_arena *const arena = tb_arena_create(0);
+        const tb_musicxml_mark *marks = NULL;
+        (void)tb_fmt_buffer(music, sizeof(music), DIRECTION("%s"), rows[index].element);
+        TB_TEST_CONTEXT("%s", rows[index].name);
+        marks = read_marks(music, 1, arena);
+        expect_mark(&marks[0], TB_MUSICXML_MARK_OTHER, 0);
+        expect_text(marks[0].name, rows[index].name);
+        expect_text(marks[0].text, rows[index].text);
+        tb_arena_destroy(arena);
+    }
+}
+
+/* A beat of two notes tied has no number that one note could carry, and is given as printed. */
+TB_TEST(musicxml_marks, tells_no_tempo_of_a_beat_of_tied_notes)
+{
+    tb_arena *const arena = tb_arena_create(0);
+    const tb_musicxml_mark *const marks =
+        read_marks(DIRECTION("<metronome><beat-unit>quarter</beat-unit><beat-unit-tied><beat-unit>"
+                             "eighth</beat-unit></beat-unit-tied><per-minute>80</per-minute>"
+                             "</metronome>"),
+                   1, arena);
+    expect_mark(&marks[0], TB_MUSICXML_MARK_METRONOME, 0);
+    expect_text(marks[0].text, "80");
+    expect_fraction(marks[0].tempo, 0, 1);
+    tb_arena_destroy(arena);
+}
+
 /* What the schema allows and no number here can hold is an error, and names the attribute. */
 TB_TEST(musicxml_marks, refuses_numbers_beyond_measure)
 {

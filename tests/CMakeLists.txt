@@ -979,6 +979,11 @@ add_test(NAME source_checks.tables
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_tables.py")
 add_test(NAME source_checks.tables_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_tables.py" --self-test)
+add_test(NAME source_checks.musicxml_elements
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_musicxml_elements.py")
+add_test(NAME source_checks.musicxml_elements_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_musicxml_elements.py"
+        --self-test)
 add_test(NAME source_checks.type_names
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_type_names.py")
 add_test(NAME source_checks.type_names_self_test
