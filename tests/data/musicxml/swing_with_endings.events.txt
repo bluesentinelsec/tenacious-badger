@@ -1,0 +1,27 @@
+chord 1 2 D minor-seventh 0 3 7 10
+chord 3 2 G dominant 0 4 7 10 13
+chord 5 2 C major-seventh 0 4 7 11
+chord 7 2 A dominant 0 4 8 10
+chord 9 4 C major-sixth /E 0 4 7 9 14
+passage 0 9 time 1
+passage 1 5 time 2
+passage 9 13 time 1
+tempo 0 120
+note 0 2/3 67
+note 2/3 1/3 69
+note 1 1 74
+note 2 2/3 77
+note 8/3 1 72
+note 11/3 1/3 71
+note 4 1 68
+note 5 1/3 67
+note 16/3 1/3 72
+note 17/3 1/3 76
+note 8 1 74
+note 9 1 74
+note 10 2/3 77
+note 32/3 1 72
+note 35/3 1/3 71
+note 12 1 68
+note 13 4 72
+milliseconds 8500

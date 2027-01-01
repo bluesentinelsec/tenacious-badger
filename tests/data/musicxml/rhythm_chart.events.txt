@@ -1,0 +1,20 @@
+chord 0 8 none
+chord 8 2 C dominant 0 4 7 10
+chord 10 6 B-1 major /C 0 4 7
+chord 16 4 F dominant 0 4 7 10 15
+chord 20 4 D-1 dominant 0 4 7 10 18
+passage 0 24 time 1
+passage 0 20 time 2
+tempo 0 132
+note 8 1 71
+note 9 1 71
+note 10 2 71
+note 16 1 76
+note 17 1 79
+note 20 4 72
+note 32 1 71
+note 33 1 71
+note 34 2 71
+note 40 1 76
+note 41 1 79
+milliseconds 20000

@@ -45,6 +45,9 @@ tb_embed_test_data(TB_PNG_DATA_SOURCE tb_png_files png "*.png")
 # JPEG files that libjpeg wrote (tools/make_jpeg_test_data.py).
 tb_embed_test_data(TB_JPEG_DATA_SOURCE tb_jpeg_files jpeg "*.jpg")
 
+# Lead sheets and what is played of them (see data/musicxml/README.md).
+tb_embed_test_data(TB_MUSICXML_DATA_SOURCE tb_musicxml_files musicxml "*.*")
+
 # A model of Kenney's Platformer Kit, CC0, and its texture (see data/gltf/README.md).
 tb_embed_test_data(TB_GLTF_DATA_SOURCE tb_gltf_files gltf "**/*.[gp][ln][bg]")
 
@@ -246,6 +249,8 @@ set(TB_TEST_CASE_SOURCES
     music/musicxml_notes_test.c
     music/musicxml_order_test.c
     music/musicxml_playback_test.c
+    music/musicxml_tunes_test.c
+    ${TB_MUSICXML_DATA_SOURCE}
     music/musicxml_schema_test.c
     music/musicxml_score_test.c
     music/musicxml_spans_test.c
