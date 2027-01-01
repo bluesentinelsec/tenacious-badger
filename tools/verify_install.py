@@ -316,8 +316,10 @@ def check_projects(executable, config, engine):
     scratch = Path.home() / '.cache/tenacious-badger/install-checks' if system == 'Windows' else None
     drawn = ['--renderer=null', '--frames=3', '--display.window_mode=windowed']
     kinds = {
-        'Made-Game': (['--type', 'app'], drawn, ''),
-        'Bare-Game': (['--type', 'app', '--no-scaffold'], drawn, ''),
+        'Made-App': (['--type', 'app'], drawn, ''),
+        'Bare-App': (['--type', 'app', '--no-scaffold'], drawn, ''),
+        'Made-Game': (['--type', 'game'], drawn, ''),
+        'Bare-Game': (['--type', 'game', '--no-scaffold'], drawn, ''),
         'Made-Tool': (['--type', 'tool'], ['Seattle'], 'Hello, Seattle!'),
         'Bare-Tool': (['--type', 'tool', '--no-scaffold'], ['Seattle'], 'Hello, Seattle!'),
     }

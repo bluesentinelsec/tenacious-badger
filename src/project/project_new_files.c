@@ -326,8 +326,34 @@ static const tb_project_file tb_project_ruby_tool_files[] = {
          .ci = true,                                                                               \
          .template_path = "ci/badger.yml.in"}
 
-/* The files of an app and of a tool in C, in the layout of decision 0056. */
-static const tb_project_file tb_project_c_app_files[] = {
+/* The files of a desktop application, a game and a tool in C, in the layout of decision 0056. */
+static const tb_project_file tb_project_c_desktop_files[] = {
+    {.name = TB_PROJECT_FILE_NAME},
+    {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    TB_PROJECT_FETCH_FILE,
+    {.name = "README.md", .template_path = "desktop/README.md.in"},
+    TB_PROJECT_LICENSE_FILE,
+    {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
+    {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
+    {.name = "src/main.c", .template_path = "desktop/src/main.c"},
+    {.name = "src/window.h",
+     .template_path = "desktop/src/window.h",
+     .bare_path = "desktop/bare/window.h"},
+    {.name = "src/window.c",
+     .template_path = "desktop/src/window.c",
+     .bare_path = "desktop/bare/window.c"},
+    {.name = "src/window_test.c",
+     .template_path = "desktop/src/window_test.c",
+     .bare_path = "desktop/bare/window_test.c"},
+    {.name = "src/words/words.h", .example = true, .template_path = "desktop/src/words/words.h"},
+    {.name = "src/words/words.c", .example = true, .template_path = "desktop/src/words/words.c"},
+    {.name = "src/words/words_test.c",
+     .example = true,
+     .template_path = "desktop/src/words/words_test.c"},
+    TB_PROJECT_WORKFLOWS,
+};
+
+static const tb_project_file tb_project_c_game_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
     TB_PROJECT_FETCH_FILE,
@@ -370,8 +396,38 @@ static const tb_project_file tb_project_c_tool_files[] = {
     TB_PROJECT_WORKFLOWS,
 };
 
-/* The same two in C++. */
-static const tb_project_file tb_project_cpp_app_files[] = {
+/* The same three in C++. */
+static const tb_project_file tb_project_cpp_desktop_files[] = {
+    {.name = TB_PROJECT_FILE_NAME},
+    {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    TB_PROJECT_FETCH_FILE,
+    {.name = "README.md", .template_path = "desktop/README.md.in"},
+    TB_PROJECT_LICENSE_FILE,
+    {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
+    {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
+    {.name = "src/main.cpp", .template_path = "cpp/desktop/src/main.cpp"},
+    {.name = "src/window.h",
+     .template_path = "cpp/desktop/src/window.h",
+     .bare_path = "cpp/desktop/bare/window.h"},
+    {.name = "src/window.cpp",
+     .template_path = "cpp/desktop/src/window.cpp",
+     .bare_path = "cpp/desktop/bare/window.cpp"},
+    {.name = "src/window_test.cpp",
+     .template_path = "cpp/desktop/src/window_test.cpp",
+     .bare_path = "cpp/desktop/bare/window_test.cpp"},
+    {.name = "src/words/words.h",
+     .example = true,
+     .template_path = "cpp/desktop/src/words/words.h"},
+    {.name = "src/words/words.cpp",
+     .example = true,
+     .template_path = "cpp/desktop/src/words/words.cpp"},
+    {.name = "src/words/words_test.cpp",
+     .example = true,
+     .template_path = "cpp/desktop/src/words/words_test.cpp"},
+    TB_PROJECT_WORKFLOWS,
+};
+
+static const tb_project_file tb_project_cpp_game_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
     TB_PROJECT_FETCH_FILE,
@@ -479,10 +535,19 @@ static const tb_project_file tb_project_cpp_library_files[] = {
 const tb_project_kind tb_project_kinds[] = {
     {.type = "app",
      .language = "c",
+     .name = "My App",
+     .description = "An application made with badger.",
+     .macos_category = "public.app-category.utilities",
+     .linux_category = "Utility",
+     .files = tb_project_c_desktop_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_c_desktop_files)},
+    {.type = "game",
+     .manifest_type = "app",
+     .language = "c",
      .name = "My Game",
      .description = "A game made with badger.",
-     .files = tb_project_c_app_files,
-     .file_count = TB_PROJECT_COUNT_OF(tb_project_c_app_files)},
+     .files = tb_project_c_game_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_c_game_files)},
     {.type = "tool",
      .language = "c",
      .name = "My Tool",
@@ -498,10 +563,19 @@ const tb_project_kind tb_project_kinds[] = {
      .file_count = TB_PROJECT_COUNT_OF(tb_project_c_library_files)},
     {.type = "app",
      .language = "cpp",
+     .name = "My App",
+     .description = "An application made with badger.",
+     .macos_category = "public.app-category.utilities",
+     .linux_category = "Utility",
+     .files = tb_project_cpp_desktop_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_cpp_desktop_files)},
+    {.type = "game",
+     .manifest_type = "app",
+     .language = "cpp",
      .name = "My Game",
      .description = "A game made with badger.",
-     .files = tb_project_cpp_app_files,
-     .file_count = TB_PROJECT_COUNT_OF(tb_project_cpp_app_files)},
+     .files = tb_project_cpp_game_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_cpp_game_files)},
     {.type = "tool",
      .language = "cpp",
      .name = "My Tool",
@@ -537,6 +611,11 @@ const tb_project_kind *tb_project_kind_find(const char *type, const char *langua
         }
     }
     return NULL;
+}
+
+const char *tb_project_kind_manifest_type(const tb_project_kind *kind)
+{
+    return kind->manifest_type != NULL ? kind->manifest_type : kind->type;
 }
 
 /* -------------------------------------------------------------------------
@@ -862,7 +941,7 @@ static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *leng
         /* coverage-on */
     }
     root = tb_data_root(document);
-    tb_project_set_string(root, "type", kind->type);
+    tb_project_set_string(root, "type", tb_project_kind_manifest_type(kind));
     tb_project_set_string(root, "language", kind->language);
     tb_project_set_string(root, "name", tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME));
     tb_project_set_string(root, "binary", tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY));
@@ -882,6 +961,18 @@ static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *leng
     if (kind->feature != NULL)
     {
         tb_data_set_string(tb_data_append(features), kind->feature, tb_str_length(kind->feature));
+    }
+    if (kind->macos_category != NULL)
+    {
+        tb_project_set_string(root, "platforms.macos.category", kind->macos_category);
+    }
+    if (kind->linux_category != NULL)
+    {
+        tb_data_node *const categories = tb_data_find(root, "platforms.linux.categories");
+        TB_ASSERT(categories != NULL);
+        tb_data_set_array(categories);
+        tb_data_set_string(tb_data_append(categories), kind->linux_category,
+                           tb_str_length(kind->linux_category));
     }
     /* A tool mounts no content, and a program in C carries its own. */
     tb_data_set_array(tb_data_find(root, "content.mounts"));

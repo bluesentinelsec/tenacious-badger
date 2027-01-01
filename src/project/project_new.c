@@ -77,7 +77,11 @@ const char *tb_project_type_summary(const char *type)
     }
     if (tb_str_equal(type, "app"))
     {
-        return "a game or a multi-media application";
+        return "a desktop application";
+    }
+    if (tb_str_equal(type, "game"))
+    {
+        return "a game, or a multi-media application on the whole display";
     }
     if (tb_str_equal(type, "library"))
     {
@@ -291,7 +295,8 @@ static const char *tb_project_default(tb_project_plan *plan, tb_project_field fi
         return tb_project_keep(plan, field, TB_PROJECT_DEFAULT_LICENSE);
     case TB_PROJECT_FIELD_BINARY:
         (void)tb_name_binary_for(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME),
-                                 tb_project_plan_kind(plan)->type, value, sizeof(value));
+                                 tb_project_kind_manifest_type(tb_project_plan_kind(plan)), value,
+                                 sizeof(value));
         return tb_project_keep(plan, field, value);
     case TB_PROJECT_FIELD_COPYRIGHT:
         (void)tb_fmt_buffer(value, sizeof(value), "Copyright %d %s", plan->year,
@@ -740,6 +745,16 @@ static bool tb_project_among(const char *value, const char *const *list, size_t 
     return false;
 }
 
+/* A type that is not made in Ruby yet, to begin a sentence with. */
+static const char *tb_project_type_named(const char *type)
+{
+    if (tb_str_equal(type, "app"))
+    {
+        return "An app";
+    }
+    return tb_str_equal(type, "game") ? "A game" : "A library";
+}
+
 /* A type of project, with the language given, if one was. */
 static bool tb_project_check_type(const tb_project_plan *plan, const char *value, char *message,
                                   size_t capacity)
@@ -754,17 +769,19 @@ static bool tb_project_check_type(const tb_project_plan *plan, const char *value
     {
         (void)tb_fmt_buffer(message, capacity,
                             "%s in Ruby is not implemented yet. Use tool, or --language c or cpp.",
-                            tb_str_equal(value, "app") ? "An app" : "A library");
+                            tb_project_type_named(value));
     }
     else if (tb_project_among(value, tb_project_types_to_come, to_come))
     {
         (void)tb_fmt_buffer(message, capacity,
-                            "\"%s\" is not implemented yet. Use app, tool or library.", value);
+                            "\"%s\" is not implemented yet. Use app, game, tool or library.",
+                            value);
     }
     else
     {
         (void)tb_fmt_buffer(message, capacity,
-                            "\"%s\" is not a type of project. Use app, tool or library.", value);
+                            "\"%s\" is not a type of project. Use app, game, tool or library.",
+                            value);
     }
     return false;
 }
@@ -779,9 +796,9 @@ static bool tb_project_check_language(const tb_project_plan *plan, const char *v
     }
     if (tb_project_kind_find(NULL, value) != NULL)
     {
-        (void)tb_fmt_buffer(
-            message, capacity, "%s in Ruby is not implemented yet. Use c or cpp, or --type tool.",
-            tb_str_equal(plan->given[TB_PROJECT_FIELD_TYPE], "app") ? "An app" : "A library");
+        (void)tb_fmt_buffer(message, capacity,
+                            "%s in Ruby is not implemented yet. Use c or cpp, or --type tool.",
+                            tb_project_type_named(plan->given[TB_PROJECT_FIELD_TYPE]));
     }
     else
     {

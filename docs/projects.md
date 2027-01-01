@@ -1,15 +1,16 @@
 # A project in C or C++
 
-`badger new` makes a game or a command-line tool in C that builds, runs and
-passes its first tests as it is (decision [0056](decisions/0056-projects-in-c.md)).
+`badger new` makes a desktop application, a game, a command-line tool or a shared library in C
+that builds, runs and passes its first tests as it is (decision [0056](decisions/0056-projects-in-c.md)).
 It needs CMake and a C compiler. badger's library does not have to be installed: the
 first build [fetches it](#the-badger-it-is-built-with). With `--language cpp` it is [in C++](#in-c), and all else here is the same.
 
 ```text
-badger new                                          # a game, asking for what it needs
-badger new --name "Star Road" --yes                 # the same, asking nothing
+badger new                                          # a desktop application, asking for what it needs
+badger new --name "Word Pad" --yes                  # the same, asking nothing
+badger new --name "Star Road" --type game --yes     # a game
 badger new --name "Word Count" --type tool --yes    # a command-line tool
-badger new --name "Star Road" --language cpp        # a game in C++
+badger new --name "Word Pad" --language cpp         # in C++
 
 badger run                                          # build it and run it
 badger test                                         # build it and run its tests
@@ -22,7 +23,27 @@ badger upgrade                                      # move it to a newer badger
 
 [`badger new`](badger-new.md) has every flag and rule.
 
+## The kinds
+
+Every command and flag means the same for each kind (decision
+[0065](decisions/0065-applications-and-games.md)).
+
+| `--type` | Is | What it begins as | Where to begin |
+| --- | --- | --- | --- |
+| `app`, the default | A desktop application | A window with a menu bar, a text box, a button and keys of its own; light and dark | `src/window.c` |
+| `game` | A game, or a multi-media application on the whole display | A picture that the keyboard or a gamepad moves, in a loop of fixed steps | `src/game.c` |
+| `tool` | A command-line program | A greeting by the name it is given | `src/main.c` |
+| `library` | A shared library | Functions, their public header, and what programs link it by | [A shared library](#a-shared-library) |
+
+An application and a game are both of the type `app` in their manifests: they are the same kind of
+program, run by the same function, and either has the [GUI](gui.md), the canvas, the pictures and
+the sound of the other. What makes them two is their [profile](applications.md), one line of the code that says what
+a program of its kind does by default: a window that is resized and measured in logical pixels, or
+the whole display and a design of 1920 by 1080 units.
+
 ## Its layout
+
+A game's:
 
 ```text
 Star-Road/
@@ -43,12 +64,10 @@ Star-Road/
   out/, .badger/     what is built; never committed
 ```
 
-There are three kinds, `--type app`, `tool` and [`library`](#a-shared-library), and every
-command and flag means the same for each.
-
-A tool has no `game.c` and no `data/`: its `main.c` reads the command line, and
-`src/greeting/` is its example. `--no-scaffold` leaves the example out of either, with one
-test of what is left, so that `badger test` works from the start.
+A desktop application has `window.c` for `game.c`, `window_test.c`, which tests the window with none
+on the screen, and `src/words/` for its example. A tool has neither, and no `data/`: its `main.c`
+reads the command line, and `src/greeting/` is its example. `--no-scaffold` leaves the example out,
+with one test of what is left, so that `badger test` works from the start.
 
 - **Files are found.** Any `.c` under `src/`, in any directories, is built by the
   next build. A header is included by its path from `src/`:
@@ -106,7 +125,7 @@ library is run by the programs that link it.
 ## In C++
 
 `badger new --language cpp` writes the same project in C++20 (decision
-[0057](decisions/0057-projects-in-cpp.md)): `main.cpp`, `game.cpp`, and `*_test.cpp` for its
+[0057](decisions/0057-projects-in-cpp.md)): `main.cpp`, `window.cpp` or `game.cpp`, and `*_test.cpp` for its
 tests. It needs a C++ compiler beside the C one, `$CXX` or `c++` where that is not Visual Studio.
 
 - **The engine's API is the C one**, and its headers are included as they are
@@ -402,5 +421,5 @@ platform.
 
 ## Not implemented yet
 
-An app in Ruby, `--type library` and `--type plugin` are refused, each by
+An application, a game and a library in Ruby, and `--type plugin`, are refused, each by
 its name. A package is not notarized for macOS, and has no installer (#938).

@@ -69,7 +69,8 @@ badger init [--flag value]...       the same command: init is an alias of new
 - **Every value is a named flag.** There are no positional arguments, and the flags may come in any order.
 - **Every field a project needs is asked for** when a person is at the terminal, unless its flag was given. Each question shows a sane default, so Enter accepts it. With no terminal, or with `--yes`, every field takes its default.
 - **The project type is `--type`:**
-  - `app`, a game or a multi-media application, is the default;
+  - `app`, a desktop application with a window, menus and buttons, is the default;
+  - `game` is a game, or a multi-media application on the whole display, whose manifest's type is `app` too;
   - `tool` is a command-line program;
   - `library`, a shared library in C or C++ ([projects](projects.md#a-shared-library)).
   - `plugin` comes later.
@@ -83,7 +84,7 @@ badger new
 badger new --name "Weather Report"
 badger new --name "Weather Report" --type tool --version 0.1.0
 badger new --name "Weather Report" --type tool --language ruby
-badger new --name "Star Road" --language cpp
+badger new --name "Star Road" --type game --language cpp
 badger new --name "Weather Report" --description "Prints today's forecast" --license MIT --yes
 badger init --directory .              # make the current, empty directory a project
 ```
@@ -102,12 +103,13 @@ Let's create a badger project.
 Name
   The name people see. The program's file name is made from it.
 
-  My Game › Weather Report
+  My App › Weather Report
 
 Type
   What this project is.
 
-    ● app        a game or a multi-media application
+    ● app        a desktop application: a window, menus and buttons
+    ○ game       a game, or a multi-media application on the whole display
     ○ tool       a command-line program
     ○ library    a shared library, for programs to link
     ○ plugin     one tool of the studio                 later
@@ -155,7 +157,7 @@ Next:
 
 **Why it is shaped this way:**
 - **Seven questions, each a press of Enter if the value shown will do.** These are the fields that decision 0010 makes mandatory for software that ships, and the language.
-- **A closed set lists every value.** `--type` lists `app`, `tool`, `library`, and `plugin`, and `--language` lists `c`, `cpp`, and `ruby`. `later` marks a kind this command does not create yet. `--license` lists the usual SPDX identifiers and still accepts another expression. `--vcs` lists `git` and `none`.
+- **A closed set lists every value.** `--type` lists `app`, `game`, `tool`, `library`, and `plugin`, and `--language` lists `c`, `cpp`, and `ruby`. `later` marks a kind this command does not create yet. `--license` lists the usual SPDX identifiers and still accepts another expression. `--vcs` lists `git` and `none`.
 - **The question is the name, not the flag.** The confirmation is the values. The finished run prints the command that would make the same project without questions.
 - **Nothing is written until the user says Accept.** `Revise` asks again by the field's name. `y`, `yes`, `n`, `no`, and `edit` still work.
 - **Defaults come from what the user already has:**
@@ -240,7 +242,7 @@ the questions would have shown.
 
 ```text
 $ badger new --yes
-Created app `My-Game` in ./My-Game
+Created app `My-App` in ./My-App
 ```
 
 ```text
@@ -309,8 +311,8 @@ and run `git init`.
 
 | Flag | What it sets | Default | Asked when missing? |
 | --- | --- | --- | --- |
-| `--name <text>` | The display name, from which the others are derived | `My Game` or `My Tool`, or the name of `--directory` when it's given | Yes |
-| `--type <app\|tool\|library>` | The kind of project (`plugin` later) | `app`; `tool` with `--language ruby` | Yes |
+| `--name <text>` | The display name, from which the others are derived | `My App`, `My Game`, `My Tool` or `My Library`, or the name of `--directory` when it's given | Yes |
+| `--type <app\|game\|tool\|library>` | The kind of project (`plugin` later) | `app`; `tool` with `--language ruby` | Yes |
 | `--language <c\|cpp\|ruby>` | What it is written in: `ruby` is for a tool | `c` | Yes |
 | `--version <semver>` | Starting version, `MAJOR.MINOR.PATCH` | `0.1.0` | Yes |
 | `--description <text>` | One-line description | `A game made with badger.` or `A command-line tool made with badger.` | Yes |
@@ -681,7 +683,7 @@ Go's tools and Cargo also use 2 for usage errors.
 | --- | --- |
 | Positional arguments | None: every argument is a named flag |
 | `--version` | Kept, scoped to `new` |
-| Project type | `--type`, default `app` (decision 0056) |
+| Project type | `--type`, default `app` (decisions 0056 and 0065) |
 | Language | `--language`, default `c` (decision 0056) |
 | Name normalization | Case kept: "Weather Report" becomes `Weather-Report` and `Weather-Report.exe`. No name is refused for what it would make (decision 0062) |
 | Prompts | Every mandatory field, each with a default that Enter accepts |

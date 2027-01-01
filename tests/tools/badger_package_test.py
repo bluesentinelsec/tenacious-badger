@@ -89,7 +89,7 @@ def files(folder):
 
 
 # A game, with an icon and a file of its own beside it.
-game = make('Star Road', 'app')
+game = make('Star Road', 'game')
 describe(game, project_version='1.2.0', publisher='someone', icon='/Game/icon.png')
 shutil.copy(prefix / 'lib/cmake/TenaciousBadger/badger_project.png', game / 'icon.png')
 (game / 'LEVELS.txt').write_text('One.\n', encoding='utf-8')

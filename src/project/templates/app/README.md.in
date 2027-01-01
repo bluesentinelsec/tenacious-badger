@@ -78,7 +78,7 @@ takes the directory of a copy of badger too.
 - `cmake/badger.cmake`: fetches badger's library, the one that `engine` in `project.json` names.
 - `src/main.@EXTENSION@`: where the program starts. It is thin, and tests are built without it.
 - `src/game.@EXTENSION@`: the game: what happens as it starts, at each step of its time, and in
-  each frame. For an application that is no game, have it use `tb_app_profile_desktop()`.
+  each frame.
 @EXAMPLE@- `src/player/`: a part of the game in a directory of its own, with its test beside it.
 - `src/**/*_test.@EXTENSION@`: tests, beside what they test. They never ship.
 - `data/`: art, sound and whatever else the program reads, by the names it has here, such as
