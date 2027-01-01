@@ -130,6 +130,8 @@ typedef struct tb_xml_ascii_set
 
 /* Letters, digits and `_:-.`: what goes on with a name. */
 static const tb_xml_ascii_set tb_xml_name_bytes = {{0x07FF600000000000ull, 0x07FFFFFE87FFFFFEull}};
+/* Letters, `_` and `:`: what a name begins with. */
+static const tb_xml_ascii_set tb_xml_first_bytes = {{0x0400000000000000ull, 0x07FFFFFE87FFFFFEull}};
 /* What text may hold and nothing need be done for: not `<`, `&`, `]` or a carriage return. */
 static const tb_xml_ascii_set tb_xml_text_bytes = {{0xEFFFFFBF00000600ull, 0xFFFFFFFFDFFFFFFFull}};
 /* The same for a value: not `<`, `&`, a quote of either kind, or a tab or line end. */
@@ -269,6 +271,14 @@ static size_t tb_xml_skip_space(const tb_xml_reader *reader, size_t at)
 static tb_text tb_xml_scan_name(const tb_xml_reader *reader, size_t at)
 {
     size_t end = at;
+    if (at < reader->text.length && tb_xml_has(&tb_xml_first_bytes, reader->text.bytes[at]))
+    {
+        end = tb_xml_pass(&tb_xml_name_bytes, reader->text, at + 1);
+        if (end < reader->text.length && (unsigned char)reader->text.bytes[end] < 0x80)
+        {
+            return tb_text_sub(reader->text, at, end);
+        }
+    }
     while (end < reader->text.length)
     {
         const unsigned char byte = (unsigned char)reader->text.bytes[end];
@@ -588,11 +598,16 @@ static tb_xml_result tb_xml_scan_attributes(tb_xml_reader *reader, size_t *at, t
     for (;;)
     {
         const size_t start = tb_xml_skip_space(reader, *at);
-        const tb_text name = tb_xml_scan_name(reader, start);
+        tb_text name = TB_ZERO;
         tb_text value = TB_ZERO;
         bool escaped = false;
-        size_t next = start + name.length;
+        size_t next = start;
         tb_xml_result result = TB_XML_OK;
+        if (start < reader->text.length && reader->text.bytes[start] != '>')
+        {
+            name = tb_xml_scan_name(reader, start);
+            next += name.length;
+        }
         if (name.length == 0)
         {
             *at = start;

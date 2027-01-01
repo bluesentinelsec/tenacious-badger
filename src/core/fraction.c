@@ -21,6 +21,11 @@ static uint64_t tb_fraction_size(int64_t number)
 
 static uint64_t tb_fraction_common(uint64_t left, uint64_t right)
 {
+    /* Mostly both are in one unit, or one of them is whole, and a division is slow. */
+    if (left == right || right == 1)
+    {
+        return right;
+    }
     while (right != 0)
     {
         const uint64_t rest = left % right;
@@ -41,6 +46,11 @@ static bool tb_fraction_times(int64_t left, int64_t right, int64_t *product)
 {
     const uint64_t one = tb_fraction_size(left);
     const uint64_t other = tb_fraction_size(right);
+    if (right == 1)
+    {
+        *product = left;
+        return true;
+    }
     if (other != 0 && one > (uint64_t)TB_FRACTION_LIMIT / other)
     {
         return false;

@@ -44,43 +44,28 @@ bool tb_mx_make_changes(tb_mx_changes *changes, size_t count, size_t size, size_
     return changes->items != NULL;
 }
 
-static size_t tb_mx_count_in(const tb_xml_document *document, tb_xml_node node, tb_text name)
+void tb_mx_count_attributes(const tb_musicxml_score *score, tb_xml_node node, tb_mx_counts *counts)
 {
-    size_t count = 0;
-    for (tb_xml_node child = tb_xml_child(document, node, name); child != TB_XML_NO_NODE;
-         child = tb_xml_next_named(document, child, name))
+    for (tb_xml_node child = tb_xml_child(score->document, node, TB_TEXT(""));
+         child != TB_XML_NO_NODE; child = tb_xml_next_named(score->document, child, TB_TEXT("")))
     {
-        count++;
+        const uint16_t element = score->elements[child];
+        counts->keys += element == TB_MX_E_KEY ? 1 : 0;
+        counts->times += element == TB_MX_E_TIME ? 1 : 0;
+        counts->clefs += element == TB_MX_E_CLEF ? 1 : 0;
+        counts->transpositions += element == TB_MX_E_TRANSPOSE ? 1 : 0;
     }
-    return count;
 }
 
-bool tb_mx_make_attributes(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena)
+bool tb_mx_make_attributes(const tb_mx_counts *counts, tb_mx_part *part, tb_arena *arena)
 {
-    const tb_xml_document *const document = score->document;
-    const tb_text name = TB_TEXT("attributes");
-    size_t keys = 0;
-    size_t times = 0;
-    size_t clefs = 0;
-    size_t transpositions = 0;
-    for (size_t index = 0; index < score->measure_count; index++)
-    {
-        for (tb_xml_node node = tb_xml_child(document, part->measures[index], name);
-             node != TB_XML_NO_NODE; node = tb_xml_next_named(document, node, name))
-        {
-            keys += tb_mx_count_in(document, node, TB_TEXT("key"));
-            times += tb_mx_count_in(document, node, TB_TEXT("time"));
-            clefs += tb_mx_count_in(document, node, TB_TEXT("clef"));
-            transpositions += tb_mx_count_in(document, node, TB_TEXT("transpose"));
-        }
-    }
-    return tb_mx_make_changes(&part->keys, keys, sizeof(tb_musicxml_key),
+    return tb_mx_make_changes(&part->keys, counts->keys, sizeof(tb_musicxml_key),
                               TB_ALIGN_OF(tb_musicxml_key), arena) &&
-           tb_mx_make_changes(&part->times, times, sizeof(tb_musicxml_time),
+           tb_mx_make_changes(&part->times, counts->times, sizeof(tb_musicxml_time),
                               TB_ALIGN_OF(tb_musicxml_time), arena) &&
-           tb_mx_make_changes(&part->clefs, clefs, sizeof(tb_musicxml_clef),
+           tb_mx_make_changes(&part->clefs, counts->clefs, sizeof(tb_musicxml_clef),
                               TB_ALIGN_OF(tb_musicxml_clef), arena) &&
-           tb_mx_make_changes(&part->transpositions, transpositions,
+           tb_mx_make_changes(&part->transpositions, counts->transpositions,
                               sizeof(tb_musicxml_transposition),
                               TB_ALIGN_OF(tb_musicxml_transposition), arena);
 }

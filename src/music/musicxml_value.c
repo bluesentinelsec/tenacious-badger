@@ -27,8 +27,19 @@ typedef struct tb_mx_number
  * Texts.
  * ------------------------------------------------------------------------- */
 
+static bool tb_mx_is_space(char byte)
+{
+    return byte == ' ' || byte == '\t' || byte == '\n' || byte == '\r';
+}
+
 tb_text tb_mx_trim(tb_text text)
 {
+    /* As nearly every value is. */
+    if (text.length == 0 ||
+        (!tb_mx_is_space(text.bytes[0]) && !tb_mx_is_space(text.bytes[text.length - 1])))
+    {
+        return text;
+    }
     return tb_text_trim(text, TB_MX_SPACES);
 }
 

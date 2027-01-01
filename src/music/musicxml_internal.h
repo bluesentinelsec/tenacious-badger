@@ -94,6 +94,8 @@ struct tb_musicxml_score
     size_t part_count;
     size_t measure_count;
     tb_mx_measure_time *times; /* Of each measure. */
+    /* For each node, which of tb_mx_elements it is. NULL but while the score is read. */
+    const uint16_t *elements;
 };
 
 /* An attribute's value without the white space around it; empty when there is none. */
@@ -102,6 +104,12 @@ tb_text tb_mx_attribute_of(const tb_xml_document *document, tb_xml_node node, tb
 /* The text of the first element of a name in a node, without the white space around it. */
 tb_text tb_mx_child_text(const tb_xml_document *document, tb_xml_node node, tb_text name);
 
+/* Hold a score to the schema, as tb_musicxml_validate() does, and write which of tb_mx_elements
+ * each element under the root is, at its node. `elements` has room for the nodes and one more, or
+ * is NULL. */
+tb_musicxml_result tb_mx_check(const tb_xml_document *document, const tb_allocator *allocator,
+                               uint16_t *elements, tb_musicxml_error *error);
+
 /* Say that there is no more memory. */
 tb_musicxml_result tb_mx_fail_memory_of(tb_musicxml_error *error);
 
@@ -109,6 +117,7 @@ tb_musicxml_result tb_mx_fail_memory_of(tb_musicxml_error *error);
 typedef struct tb_mx_cursor
 {
     const tb_xml_document *document;
+    const uint16_t *elements; /* The score's. */
     tb_musicxml_error *error;
     tb_fraction quarter; /* How long one division is. It lasts from measure to measure. */
     tb_fraction now;     /* From the start of the measure. */
@@ -158,8 +167,23 @@ bool tb_mx_place_changes(const tb_musicxml_score *score, tb_mx_changes *changes,
 /* Which note type a name is; none for a name that is none. */
 tb_musicxml_note_type tb_mx_type_of(tb_text name);
 
-/* Make room for the marks of a part. false when there is no more memory. */
-bool tb_mx_make_marks(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena);
+/* How much of each thing the music of a part has. */
+typedef struct tb_mx_counts
+{
+    size_t notes;
+    size_t keys;
+    size_t times;
+    size_t clefs;
+    size_t transpositions;
+    size_t chords;
+    size_t degrees;
+} tb_mx_counts;
+
+/* Count the marks in an element of a measure, in the part's own count of them. */
+void tb_mx_count_marks(const tb_musicxml_score *score, tb_mx_part *part, tb_xml_node node);
+
+/* Make room for the marks of a part that are counted. false when there is no more memory. */
+bool tb_mx_make_marks(tb_mx_part *part, tb_arena *arena);
 
 /* Read the marks in an element of a measure, which has none when it is of another name. */
 tb_musicxml_result tb_mx_read_marks(const tb_mx_cursor *cursor, tb_mx_part *part, tb_xml_node node,
@@ -168,8 +192,11 @@ tb_musicxml_result tb_mx_read_marks(const tb_mx_cursor *cursor, tb_mx_part *part
 /* Put the marks of a part in the time of the score. false when that is beyond what can be held. */
 bool tb_mx_place_marks(const tb_musicxml_score *score, tb_mx_part *part);
 
+/* Count what is in a `harmony` element. */
+void tb_mx_count_harmony(const tb_musicxml_score *score, tb_xml_node node, tb_mx_counts *counts);
+
 /* Make room for the chord symbols of a part. false when there is no more memory. */
-bool tb_mx_make_chords(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena);
+bool tb_mx_make_chords(const tb_mx_counts *counts, tb_mx_part *part, tb_arena *arena);
 
 /* Read a `harmony` element, with the chords of its stack. */
 tb_musicxml_result tb_mx_read_harmony(const tb_mx_cursor *cursor, tb_mx_part *part,
@@ -179,8 +206,11 @@ tb_musicxml_result tb_mx_read_harmony(const tb_mx_cursor *cursor, tb_mx_part *pa
  * is beyond what can be held. */
 bool tb_mx_place_chords(const tb_musicxml_score *score, tb_mx_part *part);
 
+/* Count what is in an `attributes` element. */
+void tb_mx_count_attributes(const tb_musicxml_score *score, tb_xml_node node, tb_mx_counts *counts);
+
 /* Make room for the changes of a part's attributes. false when there is no more memory. */
-bool tb_mx_make_attributes(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena);
+bool tb_mx_make_attributes(const tb_mx_counts *counts, tb_mx_part *part, tb_arena *arena);
 
 /* Read an `attributes` element, each of its changes at the cursor. */
 tb_musicxml_result tb_mx_read_attributes(tb_mx_cursor *cursor, tb_mx_part *part, tb_xml_node node,

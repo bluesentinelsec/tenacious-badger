@@ -473,23 +473,19 @@ static tb_musicxml_result tb_mx_read_style(const tb_mx_marker *marker, tb_xml_no
 static tb_musicxml_result tb_mx_walk_marks(const tb_mx_marker *marker, tb_xml_node node)
 {
     const tb_xml_document *const document = marker->cursor->document;
-    const tb_text name = tb_xml_name(document, node);
     const tb_text style = TB_TEXT("measure-style");
     tb_musicxml_result result = TB_MUSICXML_OK;
-    if (tb_text_equal(name, TB_TEXT("direction")))
+    switch (marker->cursor->elements[node])
     {
+    case TB_MX_E_DIRECTION:
         return tb_mx_read_direction(marker, node);
-    }
-    if (tb_text_equal(name, TB_TEXT("barline")))
-    {
+    case TB_MX_E_BARLINE:
         return tb_mx_read_barline(marker, node);
-    }
-    if (tb_text_equal(name, TB_TEXT("sound")))
-    {
+    case TB_MX_E_SOUND:
         return tb_mx_read_sound(marker, node, marker->cursor->now, 0);
-    }
-    if (!tb_text_equal(name, TB_TEXT("attributes")))
-    {
+    case TB_MX_E_ATTRIBUTES:
+        break;
+    default:
         return TB_MUSICXML_OK;
     }
     for (tb_xml_node child = tb_xml_child(document, node, style);
@@ -501,25 +497,22 @@ static tb_musicxml_result tb_mx_walk_marks(const tb_mx_marker *marker, tb_xml_no
     return result;
 }
 
-bool tb_mx_make_marks(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena)
+void tb_mx_count_marks(const tb_musicxml_score *score, tb_mx_part *part, tb_xml_node node)
 {
     tb_mx_cursor cursor = TB_ZERO;
     tb_mx_marker marker = TB_ZERO;
-    size_t count = 0;
     cursor.document = score->document;
+    cursor.elements = score->elements;
     marker.cursor = &cursor;
     marker.marks = &part->marks;
     marker.is_counting = true;
-    for (size_t index = 0; index < score->measure_count; index++)
-    {
-        for (tb_xml_node node = tb_xml_child(score->document, part->measures[index], TB_TEXT(""));
-             node != TB_XML_NO_NODE; node = tb_xml_next_named(score->document, node, TB_TEXT("")))
-        {
-            /* Nothing that could be wrong is read while counting. */
-            (void)tb_mx_walk_marks(&marker, node);
-        }
-    }
-    count = part->marks.count;
+    /* Nothing that could be wrong is read while counting. */
+    (void)tb_mx_walk_marks(&marker, node);
+}
+
+bool tb_mx_make_marks(tb_mx_part *part, tb_arena *arena)
+{
+    const size_t count = part->marks.count;
     part->marks.count = 0;
     return tb_mx_make_changes(&part->marks, count, sizeof(tb_musicxml_mark),
                               TB_ALIGN_OF(tb_musicxml_mark), arena);
