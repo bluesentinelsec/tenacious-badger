@@ -182,7 +182,7 @@ TB_API void tb_vfs_destroy(tb_vfs *vfs);
  * @param point_length Bytes of `point`.
  * @param source The source; on OK the VFS owns it and releases it when destroyed.
  * @param priority Higher wins; of equal priorities, the later mount wins.
- * @return OK, or INVALID for a mount point the VFS refuses, when the source
+ * @return OK; INVALID for a mount point the VFS refuses, or NO_MEMORY, when the source
  * is still the caller's.
  */
 TB_API tb_vfs_result tb_vfs_mount(tb_vfs *vfs, const char *point, size_t point_length,
@@ -215,7 +215,8 @@ TB_API tb_vfs_result tb_vfs_mount_directory(tb_vfs *vfs, const char *point, size
  * bytes (badger/package.h); NULL otherwise. Copied.
  * @param priority As tb_vfs_mount().
  * @return OK; INVALID; NOT_FOUND or INPUT_FAILED for the file; UNKNOWN_FORMAT;
- * UNSUPPORTED for a compressed TAR; UNSAFE_NAME; MALFORMED; KEY_REQUIRED; or WRONG_KEY.
+ * UNSUPPORTED for a compressed TAR; UNSAFE_NAME; MALFORMED; KEY_REQUIRED; WRONG_KEY; or
+ * NO_MEMORY, though what a TAR archive is read with ends the process instead.
  */
 TB_API tb_vfs_result tb_vfs_mount_archive_file(tb_vfs *vfs, const char *point, size_t point_length,
                                                const char *path, const uint8_t *key, int priority);

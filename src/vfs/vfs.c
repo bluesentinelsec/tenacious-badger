@@ -69,14 +69,24 @@ tb_vfs_result tb_vfs_mount(tb_vfs *vfs, const char *point, size_t point_length,
     if (vfs->count == vfs->capacity)
     {
         const size_t capacity = vfs->capacity == 0 ? 8u : vfs->capacity * 2;
+        tb_vfs_mount_point *mounts = NULL;
         TB_ASSERT(vfs->capacity <= SIZE_MAX / 2 / sizeof(tb_vfs_mount_point));
-        vfs->mounts = (tb_vfs_mount_point *)tb_allocator_realloc(
+        mounts = (tb_vfs_mount_point *)tb_allocator_try_realloc(
             &vfs->allocator, vfs->mounts, vfs->capacity * sizeof(tb_vfs_mount_point),
             capacity * sizeof(tb_vfs_mount_point), TB_ALIGN_OF(tb_vfs_mount_point));
+        if (mounts == NULL)
+        {
+            return TB_VFS_NO_MEMORY;
+        }
+        vfs->mounts = mounts;
         vfs->capacity = capacity;
     }
+    mount.point = (char *)tb_allocator_try_alloc(&vfs->allocator, point_length + 1, 1);
+    if (mount.point == NULL)
+    {
+        return TB_VFS_NO_MEMORY;
+    }
     vfs->sequence++;
-    mount.point = (char *)tb_allocator_alloc(&vfs->allocator, point_length + 1, 1);
     if (point_length > 0)
     {
         memcpy(mount.point, point, point_length);
@@ -97,6 +107,18 @@ tb_vfs_result tb_vfs_mount(tb_vfs *vfs, const char *point, size_t point_length,
     return TB_VFS_OK;
 }
 
+/* Mount a source that is this module's own, and release it when that fails. */
+static tb_vfs_result tb_vfs_mount_own(tb_vfs *vfs, const char *point, size_t point_length,
+                                      tb_vfs_source source, int priority)
+{
+    const tb_vfs_result result = tb_vfs_mount(vfs, point, point_length, source, priority);
+    if (result != TB_VFS_OK)
+    {
+        source.functions->release(source.state);
+    }
+    return result;
+}
+
 tb_vfs_result tb_vfs_mount_directory(tb_vfs *vfs, const char *point, size_t point_length,
                                      const char *directory, int priority)
 {
@@ -113,7 +135,7 @@ tb_vfs_result tb_vfs_mount_directory(tb_vfs *vfs, const char *point, size_t poin
     {
         return result;
     }
-    return tb_vfs_mount(vfs, point, point_length, source, priority);
+    return tb_vfs_mount_own(vfs, point, point_length, source, priority);
 }
 
 static tb_vfs_result tb_vfs_mount_stream(tb_vfs *vfs, const char *point, size_t point_length,
@@ -125,7 +147,7 @@ static tb_vfs_result tb_vfs_mount_stream(tb_vfs *vfs, const char *point, size_t 
     {
         return result;
     }
-    return tb_vfs_mount(vfs, point, point_length, source, priority);
+    return tb_vfs_mount_own(vfs, point, point_length, source, priority);
 }
 
 tb_vfs_result tb_vfs_mount_archive_file(tb_vfs *vfs, const char *point, size_t point_length,
@@ -159,7 +181,10 @@ tb_vfs_result tb_vfs_mount_archive_memory(tb_vfs *vfs, const char *point, size_t
     {
         return TB_VFS_INVALID;
     }
-    tb_stream_open_memory(bytes, length, &vfs->allocator, &stream);
+    if (!tb_stream_try_open_memory(bytes, length, &vfs->allocator, &stream))
+    {
+        return TB_VFS_NO_MEMORY;
+    }
     return tb_vfs_mount_stream(vfs, point, point_length, &stream, key, priority);
 }
 

@@ -185,6 +185,44 @@ TB_TEST(codec_package, entries_read_back_plain_and_obfuscated)
     }
 }
 
+/* Each allocation that opening takes refused in turn, of a plain package and an obfuscated one. */
+TB_TEST(codec_package, a_package_without_memory_is_reported)
+{
+    sample samples[8] = TB_ZERO;
+    size_t count = 0;
+    make_samples(samples, &count);
+    for (size_t pass = 0; pass < 2; pass++)
+    {
+        const uint8_t *const key = pass == 0 ? NULL : game_key;
+        size_t length = 0;
+        size_t refused = 0;
+        tb_stream buffer = {0};
+        tb_stream source = {0};
+        tb_test_allocator tracker = TB_ZERO;
+        const tb_allocator allocator = tb_test_allocator_start(&tracker);
+        tb_package_result result = TB_PACKAGE_NO_MEMORY;
+        const unsigned char *const bytes = write_package(samples, count, key, &buffer, &length);
+        TB_TEST_CONTEXT("pass %zu", pass);
+        tb_stream_open_memory(bytes, length, NULL, &source);
+        while (result == TB_PACKAGE_NO_MEMORY && refused < 20)
+        {
+            tb_package *package = NULL;
+            tb_test_allocator_fail_after(&tracker, refused);
+            result = tb_package_open(&source, key, NULL, &allocator, &package);
+            TB_TEST_EXPECT((result == TB_PACKAGE_OK) == (package != NULL));
+            tb_package_close(package);
+            refused += result == TB_PACKAGE_NO_MEMORY ? 1 : 0;
+            TB_TEST_EXPECT_UINT(tracker.live_block_count, ==, 0);
+        }
+        TB_TEST_EXPECT_UINT(result, ==, TB_PACKAGE_OK);
+        /* The package, its records, its names, the index, and the order; and what restores it. */
+        TB_TEST_EXPECT_UINT(refused, ==, pass == 0 ? 5 : 6);
+        TB_TEST_EXPECT_STRING(tracker.first_violation, ==, "none");
+        (void)tb_stream_close(&source);
+        (void)tb_stream_close(&buffer);
+    }
+}
+
 /* Each allocation of an entry's stream refused in turn. */
 TB_TEST(codec_package, an_entry_without_memory_is_reported)
 {

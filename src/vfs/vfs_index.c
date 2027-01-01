@@ -51,22 +51,29 @@ void tb_vfs_index_free(tb_vfs_index *index)
     *index = TB_LITERAL(tb_vfs_index) TB_ZERO;
 }
 
+/* Add room for a node. NULL when there is no more memory. */
 static tb_vfs_node *tb_vfs_index_push(tb_vfs_index *index)
 {
     if (index->count == index->capacity)
     {
         const size_t capacity = index->capacity == 0 ? 64u : index->capacity * 2;
+        tb_vfs_node *nodes = NULL;
         TB_ASSERT(index->capacity <= SIZE_MAX / 2 / sizeof(tb_vfs_node));
-        index->nodes = (tb_vfs_node *)tb_allocator_realloc(
+        nodes = (tb_vfs_node *)tb_allocator_try_realloc(
             &index->allocator, index->nodes, index->capacity * sizeof(tb_vfs_node),
             capacity * sizeof(tb_vfs_node), TB_ALIGN_OF(tb_vfs_node));
+        if (nodes == NULL)
+        {
+            return NULL;
+        }
+        index->nodes = nodes;
         index->capacity = capacity;
     }
     index->count++;
     return &index->nodes[index->count - 1];
 }
 
-void tb_vfs_index_add(tb_vfs_index *index, const char *name, size_t length, tb_vfs_kind kind,
+bool tb_vfs_index_add(tb_vfs_index *index, const char *name, size_t length, tb_vfs_kind kind,
                       uint64_t size, uint64_t locator)
 {
     tb_vfs_node *node = NULL;
@@ -75,17 +82,27 @@ void tb_vfs_index_add(tb_vfs_index *index, const char *name, size_t length, tb_v
     if (index->names_capacity - index->names_length < length)
     {
         size_t capacity = index->names_capacity == 0 ? 4096u : index->names_capacity;
+        char *names = NULL;
         while (capacity - index->names_length < length)
         {
             TB_ASSERT(capacity <= SIZE_MAX / 2);
             capacity *= 2;
         }
-        index->names = (char *)tb_allocator_realloc(&index->allocator, index->names,
-                                                    index->names_capacity, capacity, 1);
+        names = (char *)tb_allocator_try_realloc(&index->allocator, index->names,
+                                                 index->names_capacity, capacity, 1);
+        if (names == NULL)
+        {
+            return false;
+        }
+        index->names = names;
         index->names_capacity = capacity;
     }
     memcpy(index->names + index->names_length, name, length);
     node = tb_vfs_index_push(index);
+    if (node == NULL)
+    {
+        return false;
+    }
     *node = TB_LITERAL(tb_vfs_node){
         .name = index->names_length,
         .name_length = length,
@@ -95,6 +112,7 @@ void tb_vfs_index_add(tb_vfs_index *index, const char *name, size_t length, tb_v
         .order = index->count,
     };
     index->names_length += length;
+    return true;
 }
 
 /* Bytes compared, the shorter first where one begins the other. */
@@ -142,6 +160,10 @@ tb_vfs_result tb_vfs_index_finish(tb_vfs_index *index)
             if (index->names[name + at] == '/')
             {
                 tb_vfs_node *const parent = tb_vfs_index_push(index);
+                if (parent == NULL)
+                {
+                    return TB_VFS_NO_MEMORY;
+                }
                 *parent = TB_LITERAL(tb_vfs_node){.name = name,
                                                   .name_length = at,
                                                   .kind = TB_VFS_DIRECTORY,

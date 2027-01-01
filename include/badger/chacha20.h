@@ -90,7 +90,7 @@ TB_API void tb_chacha20_xor(const uint8_t key[TB_CHACHA20_KEY_SIZE],
  * @param nonce Required; TB_CHACHA20_NONCE_SIZE bytes, copied.
  * @param allocator Where the stream's state is allocated, or NULL for the heap.
  * @param[out] stream Required zero stream; open on OK.
- * @return OK, or the inner stream's failure to tell its position.
+ * @return OK, or the inner stream's failure to tell its position; or NO_MEMORY.
  * @par Errors Running out of memory ends the process. Positions past
  * TB_CHACHA20_MAX_LENGTH are read and written as TB_STREAM_TOO_LARGE.
  * @par Threading Externally synchronized with every other use of `inner`,

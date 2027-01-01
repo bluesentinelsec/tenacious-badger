@@ -61,7 +61,7 @@ typedef enum tb_package_result
     TB_PACKAGE_RANDOM_FAILED,  /**< The system gave no random bytes for a salt. */
     TB_PACKAGE_INPUT_FAILED,   /**< The source stream failed. */
     TB_PACKAGE_OUTPUT_FAILED,  /**< The sink stream refused what it was given. */
-    TB_PACKAGE_NO_MEMORY       /**< The allocator had no more memory for an entry's stream. */
+    TB_PACKAGE_NO_MEMORY       /**< The allocator had no more memory for a package or an entry. */
 } tb_package_result;
 
 /** @brief Bytes of a key: the game's, as tb_add_package_key gives it. */
@@ -136,8 +136,8 @@ typedef struct tb_package tb_package;
  * @param options Optional; NULL for the defaults.
  * @param allocator Where the package lives, or NULL for the heap.
  * @param[out] package Required; the package on OK, for tb_package_close(); NULL otherwise.
- * @return OK; KEY_REQUIRED, WRONG_KEY, UNSUPPORTED, MALFORMED, TOO_LARGE, or INPUT_FAILED.
- * @par Errors Running out of memory ends the process.
+ * @return OK; KEY_REQUIRED, WRONG_KEY, UNSUPPORTED, MALFORMED, TOO_LARGE, INPUT_FAILED, or
+ * NO_MEMORY.
  * @par Threading Externally synchronized with every other use of `source`;
  * the package is the caller's.
  */
