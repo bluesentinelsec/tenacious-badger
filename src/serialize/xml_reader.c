@@ -222,8 +222,7 @@ bool tb_xml_is_name(tb_text text)
     uint32_t scalar = 0;
     size_t next = 0;
     return tb_xml_is_name_token(text) &&
-           tb_utf8_decode(text.bytes, text.length, 0, &scalar, &next) &&
-           tb_xml_begins_name(scalar);
+           tb_utf8_decode(text.bytes, text.length, 0, &scalar, &next) && tb_xml_begins_name(scalar);
 }
 
 /* Whether the character at a place of valid UTF-8 is one XML refuses. */
