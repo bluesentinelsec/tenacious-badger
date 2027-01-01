@@ -245,6 +245,7 @@ set(TB_TEST_CASE_SOURCES
     serialize/xml_reader_test.c
     music/musicxml_attributes_test.c
     music/musicxml_chords_test.c
+    music/musicxml_fuzz_test.c
     music/musicxml_instruments_test.c
     music/musicxml_marks_test.c
     music/musicxml_notes_test.c
