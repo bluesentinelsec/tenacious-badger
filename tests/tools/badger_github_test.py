@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-github-') as temporary:
                                 stdin=subprocess.DEVNULL, capture_output=True, timeout=120,
                                 env=environment)
         return (result.returncode, result.stdout.decode('utf-8'), result.stderr.decode('utf-8'),
-                [line.split('|') for line in log.read_text().splitlines()])
+                [line.split('|') for line in log.read_text(encoding='utf-8').splitlines()])
 
     def git(name, *arguments):
         return subprocess.run(['git', *arguments], cwd=root / name, capture_output=True, text=True,
@@ -75,10 +75,22 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-github-') as temporary:
     expect(status == 0 and 'make a private repository of it on GitHub' in out
            and not any('create' in line for line in asked), 'a dry run', out + err)
 
+    # Any name gives a repository that GitHub takes, with no more of its description than it does.
+    status, out, err, asked = new('2048 \u65e5\u672c $(x) */', '--github', '--description', '\u00e9' * 400)
+    expect(status == 0 and asked[-1][2] == 'someone/app-2048-x' and asked[-1][-1] == '\u00e9' * 350,
+           'a name and a description of any kind', out + err)
+
     # A workflow, which gh needs a permission to push unless it pushes by SSH.
     status, out, err, asked = new('Checked Road', '--github', '--ci', 'github')
-    expect(status == 0 and (root / 'Checked-Road/.github/workflows/ci.yml').is_file(),
-           'with a workflow', out + err)
+    checked = root / 'Checked-Road'
+    expect(status == 0 and sorted(path.relative_to(checked).as_posix()
+                                  for path in (checked / '.github').rglob('*.yml'))
+           == ['.github/actions/badger/action.yml', '.github/workflows/ci.yml',
+               '.github/workflows/release.yml'], 'with its workflows', out + err)
+    readme = (checked / 'README.md').read_text(encoding='utf-8')
+    quiet = (root / 'Quiet-Road/README.md').read_text(encoding='utf-8')
+    expect('## Release it' in readme and '`badger release`' in readme and '@' not in readme
+           and 'Release it' not in quiet and '@' not in quiet, 'the README says how to', readme)
     status, out, err, asked = new('Shell Road', '--github', '--ci', 'github', mode='no-workflow',
                                   FAKE_GH_PROTOCOL='ssh')
     expect(status == 0, 'SSH needs no permission', out + err)

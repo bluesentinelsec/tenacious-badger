@@ -1,5 +1,5 @@
-/* A project in C as its build goes: what building it (build_native.c) and
- * packaging it (build_native_package.c) share. Private to the builder. */
+/* A project in C as its build goes: what building it (build_native.c), testing it
+ * (build_tests.c) and packaging it (build_native_package.c) share. Private to the builder. */
 #ifndef TB_BUILD_NATIVE_H
 #define TB_BUILD_NATIVE_H
 
@@ -23,12 +23,23 @@ typedef struct tb_build_native
     char *engine;
     bool engine_is_directory;
     bool engine_is_other; /* Not the project's own, but one named for this build. */
+    bool packages;        /* It is to be packaged, and so carries its files even to debug. */
+    int failure;          /* What a build that fails exits with: TB_BUILD_EXIT_USAGE where its
+                           * options cannot go together. */
 } tb_build_native;
 
 /* Checks the project and the toolchain, and builds; false, said. */
 bool tb_build_native_run(tb_build_native *native, const tb_project_build_options *options);
 
 void tb_build_native_release(tb_build_native *native);
+
+/* Runs a program with the process's own streams, and gives its exit code;
+ * TB_BUILD_EXIT_FAILURE, said, when it could not be run. */
+int tb_build_run_inherited(const tb_build_session *session, const char *program,
+                           const char *const *arguments, size_t count);
+
+/* How many jobs run at once where nothing says, as an argument. The caller frees. */
+char *tb_build_parallel(void);
 
 /* What CMake keeps under a name in the tree it configured; NULL for nothing. The
  * caller frees. */

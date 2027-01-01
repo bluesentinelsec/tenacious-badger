@@ -316,12 +316,44 @@ static const tb_project_file tb_project_ruby_tool_files[] = {
     {.name = "lib/greeting_test.rb", .example = true, .make = tb_project_greeting_test_rb},
 };
 
-/* The workflow, whose place is GitHub's. */
-#define TB_PROJECT_WORKFLOW                                                                        \
-    {.name = ".github/workflows/ci.yml", .ci = true, .template_path = "ci/github.yml.in"}
+/* The workflows and what they share, whose places are GitHub's. */
+#define TB_PROJECT_WORKFLOWS                                                                       \
+    {.name = ".github/workflows/ci.yml", .ci = true, .template_path = "ci/github.yml.in"},         \
+        {.name = ".github/workflows/release.yml",                                                  \
+         .ci = true,                                                                               \
+         .template_path = "ci/release.yml.in"},                                                    \
+        {.name = ".github/actions/badger/action.yml",                                              \
+         .ci = true,                                                                               \
+         .template_path = "ci/badger.yml.in"}
 
-/* The files of an app and of a tool in C, in the layout of decision 0056. */
-static const tb_project_file tb_project_c_app_files[] = {
+/* The files of a desktop application, a game and a tool in C, in the layout of decision 0056. */
+static const tb_project_file tb_project_c_desktop_files[] = {
+    {.name = TB_PROJECT_FILE_NAME},
+    {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    TB_PROJECT_FETCH_FILE,
+    {.name = "README.md", .template_path = "desktop/README.md.in"},
+    TB_PROJECT_LICENSE_FILE,
+    {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
+    {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
+    {.name = "src/main.c", .template_path = "desktop/src/main.c"},
+    {.name = "src/window.h",
+     .template_path = "desktop/src/window.h",
+     .bare_path = "desktop/bare/window.h"},
+    {.name = "src/window.c",
+     .template_path = "desktop/src/window.c",
+     .bare_path = "desktop/bare/window.c"},
+    {.name = "src/window_test.c",
+     .template_path = "desktop/src/window_test.c",
+     .bare_path = "desktop/bare/window_test.c"},
+    {.name = "src/words/words.h", .example = true, .template_path = "desktop/src/words/words.h"},
+    {.name = "src/words/words.c", .example = true, .template_path = "desktop/src/words/words.c"},
+    {.name = "src/words/words_test.c",
+     .example = true,
+     .template_path = "desktop/src/words/words_test.c"},
+    TB_PROJECT_WORKFLOWS,
+};
+
+static const tb_project_file tb_project_c_game_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
     TB_PROJECT_FETCH_FILE,
@@ -339,7 +371,7 @@ static const tb_project_file tb_project_c_app_files[] = {
      .template_path = "app/src/player/player_test.c"},
     {.name = "src/game_test.c", .starter = true, .template_path = "app/bare/game_test.c"},
     {.name = "data/player.png", .example = true, .template_path = "app/data/player.png"},
-    TB_PROJECT_WORKFLOW,
+    TB_PROJECT_WORKFLOWS,
 };
 
 static const tb_project_file tb_project_c_tool_files[] = {
@@ -361,11 +393,41 @@ static const tb_project_file tb_project_c_tool_files[] = {
      .example = true,
      .template_path = "tool/src/greeting/greeting_test.c"},
     {.name = "src/project_test.c", .starter = true, .template_path = "tool/bare/project_test.c"},
-    TB_PROJECT_WORKFLOW,
+    TB_PROJECT_WORKFLOWS,
 };
 
-/* The same two in C++. */
-static const tb_project_file tb_project_cpp_app_files[] = {
+/* The same three in C++. */
+static const tb_project_file tb_project_cpp_desktop_files[] = {
+    {.name = TB_PROJECT_FILE_NAME},
+    {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    TB_PROJECT_FETCH_FILE,
+    {.name = "README.md", .template_path = "desktop/README.md.in"},
+    TB_PROJECT_LICENSE_FILE,
+    {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
+    {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
+    {.name = "src/main.cpp", .template_path = "cpp/desktop/src/main.cpp"},
+    {.name = "src/window.h",
+     .template_path = "cpp/desktop/src/window.h",
+     .bare_path = "cpp/desktop/bare/window.h"},
+    {.name = "src/window.cpp",
+     .template_path = "cpp/desktop/src/window.cpp",
+     .bare_path = "cpp/desktop/bare/window.cpp"},
+    {.name = "src/window_test.cpp",
+     .template_path = "cpp/desktop/src/window_test.cpp",
+     .bare_path = "cpp/desktop/bare/window_test.cpp"},
+    {.name = "src/words/words.h",
+     .example = true,
+     .template_path = "cpp/desktop/src/words/words.h"},
+    {.name = "src/words/words.cpp",
+     .example = true,
+     .template_path = "cpp/desktop/src/words/words.cpp"},
+    {.name = "src/words/words_test.cpp",
+     .example = true,
+     .template_path = "cpp/desktop/src/words/words_test.cpp"},
+    TB_PROJECT_WORKFLOWS,
+};
+
+static const tb_project_file tb_project_cpp_game_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
     TB_PROJECT_FETCH_FILE,
@@ -391,7 +453,7 @@ static const tb_project_file tb_project_cpp_app_files[] = {
      .template_path = "cpp/app/src/player/player_test.cpp"},
     {.name = "src/game_test.cpp", .starter = true, .template_path = "cpp/app/bare/game_test.cpp"},
     {.name = "data/player.png", .example = true, .template_path = "app/data/player.png"},
-    TB_PROJECT_WORKFLOW,
+    TB_PROJECT_WORKFLOWS,
 };
 
 static const tb_project_file tb_project_cpp_tool_files[] = {
@@ -417,7 +479,7 @@ static const tb_project_file tb_project_cpp_tool_files[] = {
     {.name = "src/project_test.cpp",
      .starter = true,
      .template_path = "cpp/tool/bare/project_test.cpp"},
-    TB_PROJECT_WORKFLOW,
+    TB_PROJECT_WORKFLOWS,
 };
 
 /* A shared library, whose headers are in C in either language. What is named after the
@@ -446,7 +508,7 @@ static const tb_project_file tb_project_c_library_files[] = {
     {.name = "src/greeting_test.c",
      .example = true,
      .template_path = "library/src/greeting_test.c.in"},
-    TB_PROJECT_WORKFLOW,
+    TB_PROJECT_WORKFLOWS,
 };
 
 static const tb_project_file tb_project_cpp_library_files[] = {
@@ -467,16 +529,25 @@ static const tb_project_file tb_project_cpp_library_files[] = {
     {.name = "src/greeting_test.cpp",
      .example = true,
      .template_path = "cpp/library/src/greeting_test.cpp.in"},
-    TB_PROJECT_WORKFLOW,
+    TB_PROJECT_WORKFLOWS,
 };
 
 const tb_project_kind tb_project_kinds[] = {
     {.type = "app",
      .language = "c",
+     .name = "My App",
+     .description = "An application made with badger.",
+     .macos_category = "public.app-category.utilities",
+     .linux_category = "Utility",
+     .files = tb_project_c_desktop_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_c_desktop_files)},
+    {.type = "game",
+     .manifest_type = "app",
+     .language = "c",
      .name = "My Game",
      .description = "A game made with badger.",
-     .files = tb_project_c_app_files,
-     .file_count = TB_PROJECT_COUNT_OF(tb_project_c_app_files)},
+     .files = tb_project_c_game_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_c_game_files)},
     {.type = "tool",
      .language = "c",
      .name = "My Tool",
@@ -492,10 +563,19 @@ const tb_project_kind tb_project_kinds[] = {
      .file_count = TB_PROJECT_COUNT_OF(tb_project_c_library_files)},
     {.type = "app",
      .language = "cpp",
+     .name = "My App",
+     .description = "An application made with badger.",
+     .macos_category = "public.app-category.utilities",
+     .linux_category = "Utility",
+     .files = tb_project_cpp_desktop_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_cpp_desktop_files)},
+    {.type = "game",
+     .manifest_type = "app",
+     .language = "cpp",
      .name = "My Game",
      .description = "A game made with badger.",
-     .files = tb_project_cpp_app_files,
-     .file_count = TB_PROJECT_COUNT_OF(tb_project_cpp_app_files)},
+     .files = tb_project_cpp_game_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_cpp_game_files)},
     {.type = "tool",
      .language = "cpp",
      .name = "My Tool",
@@ -531,6 +611,11 @@ const tb_project_kind *tb_project_kind_find(const char *type, const char *langua
         }
     }
     return NULL;
+}
+
+const char *tb_project_kind_manifest_type(const tb_project_kind *kind)
+{
+    return kind->manifest_type != NULL ? kind->manifest_type : kind->type;
 }
 
 /* -------------------------------------------------------------------------
@@ -615,9 +700,16 @@ static void tb_project_symbol(tb_project_plan *plan, char *buffer, size_t capaci
     buffer[length] = '\0';
 }
 
+/* Whether the plan has a CI service build the project. */
+static bool tb_project_has_ci(const tb_project_plan *plan)
+{
+    const char *const ci = plan->given[TB_PROJECT_FIELD_CI];
+    return ci != NULL && !tb_str_equal(ci, "none");
+}
+
 /* The text of a template whose name ends in ".in", from malloc: a line that
- * begins with @EXAMPLE@ is of the examples, @NAME@ and its like are the plan's
- * values, @LANGUAGE@ and its like say what its language is called, @SYMBOL@ and
+ * begins with @EXAMPLE@ is of the examples, one with @CI@ of the workflows, @NAME@ and its like are
+ * the plan's values, @LANGUAGE@ and its like say what its language is called, @SYMBOL@ and
  * @UPPER@ are its name in C, and @BADGER_VERSION@ is the engine's own. */
 static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *from)
 {
@@ -632,7 +724,12 @@ static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *f
         {"@COPYRIGHT@", TB_PROJECT_FIELD_COPYRIGHT},
         {"@LICENSE@", TB_PROJECT_FIELD_LICENSE},
     };
-    static const char example[] = "@EXAMPLE@";
+    /* What a line of one kind of project begins with, and whether this is of it. */
+    const struct
+    {
+        const char *mark;
+        bool written;
+    } marks[] = {{"@EXAMPLE@", tb_project_plan_examples(plan)}, {"@CI@", tb_project_has_ci(plan)}};
     const bool cpp = tb_str_equal(tb_project_plan_kind(plan)->language, "cpp");
     char symbol[TB_PROJECT_SYMBOL_CAPACITY] = {0};
     tb_project_symbol(plan, symbol, sizeof(symbol));
@@ -664,9 +761,17 @@ static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *f
     {
         const size_t newline = tb_str_find_char(text, at, from->length, '\n');
         const size_t end = newline == TB_STR_NOT_FOUND ? from->length : newline + 1;
-        const bool of_examples = tb_str_starts_with(text + at, example);
-        const size_t begin = of_examples ? at + sizeof(example) - 1 : at;
-        if (!of_examples || tb_project_plan_examples(plan))
+        size_t begin = at;
+        bool written = true;
+        for (size_t index = 0; index < TB_PROJECT_COUNT_OF(marks); index++)
+        {
+            if (tb_str_starts_with(text + begin, marks[index].mark))
+            {
+                begin += tb_str_length(marks[index].mark);
+                written = written && marks[index].written;
+            }
+        }
+        if (written)
         {
             tb_text_builder_append(&filled, tb_text_make(text + begin, end - begin));
         }
@@ -738,10 +843,9 @@ static const char *tb_project_file_name(tb_project_plan *plan, const tb_project_
 /* Whether the plan writes a file of its kind. */
 static bool tb_project_writes(tb_project_plan *plan, const tb_project_file *file)
 {
-    const char *const ci = plan->given[TB_PROJECT_FIELD_CI];
-    const bool checked = ci != NULL && !tb_str_equal(ci, "none");
     return (!file->example || tb_project_plan_examples(plan)) &&
-           (!file->starter || !tb_project_plan_examples(plan)) && (!file->ci || checked) &&
+           (!file->starter || !tb_project_plan_examples(plan)) &&
+           (!file->ci || tb_project_has_ci(plan)) &&
            (!file->license || tb_project_license_template(plan) != NULL);
 }
 
@@ -837,7 +941,7 @@ static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *leng
         /* coverage-on */
     }
     root = tb_data_root(document);
-    tb_project_set_string(root, "type", kind->type);
+    tb_project_set_string(root, "type", tb_project_kind_manifest_type(kind));
     tb_project_set_string(root, "language", kind->language);
     tb_project_set_string(root, "name", tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME));
     tb_project_set_string(root, "binary", tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY));
@@ -848,6 +952,8 @@ static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *leng
     tb_project_set_string(root, "publisher", tb_project_plan_get(plan, TB_PROJECT_FIELD_PUBLISHER));
     tb_project_set_string(root, "copyright", tb_project_plan_get(plan, TB_PROJECT_FIELD_COPYRIGHT));
     tb_project_set_string(root, "license", tb_project_plan_get(plan, TB_PROJECT_FIELD_LICENSE));
+    tb_project_set_string(root, "platforms.linux.project_license",
+                          tb_project_plan_get(plan, TB_PROJECT_FIELD_LICENSE));
     tb_project_set_string(root, "id", tb_project_plan_get(plan, TB_PROJECT_FIELD_ID));
     tb_project_set_string(root, "module", tb_project_plan_get(plan, TB_PROJECT_FIELD_MODULE));
     tb_project_set_string(root, "engine", tb_project_plan_get(plan, TB_PROJECT_FIELD_ENGINE));
@@ -857,6 +963,18 @@ static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *leng
     if (kind->feature != NULL)
     {
         tb_data_set_string(tb_data_append(features), kind->feature, tb_str_length(kind->feature));
+    }
+    if (kind->macos_category != NULL)
+    {
+        tb_project_set_string(root, "platforms.macos.category", kind->macos_category);
+    }
+    if (kind->linux_category != NULL)
+    {
+        tb_data_node *const categories = tb_data_find(root, "platforms.linux.categories");
+        TB_ASSERT(categories != NULL);
+        tb_data_set_array(categories);
+        tb_data_set_string(tb_data_append(categories), kind->linux_category,
+                           tb_str_length(kind->linux_category));
     }
     /* A tool mounts no content, and a program in C carries its own. */
     tb_data_set_array(tb_data_find(root, "content.mounts"));

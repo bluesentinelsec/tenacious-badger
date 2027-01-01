@@ -2,21 +2,27 @@
 
 @DESCRIPTION@
 
-It is written in @LANGUAGE@ with badger, and needs CMake and a @LANGUAGE@ compiler to build.
-badger's library is fetched by the first build, and compiled with it.
+It is written in @LANGUAGE@ with [badger](https://github.com/bluesentinelsec/tenacious-badger). To
+work on it, install the [`badger` command](https://github.com/bluesentinelsec/tenacious-badger/releases),
+[CMake](https://cmake.org/download) and a @LANGUAGE@ compiler: Visual Studio on Windows, Xcode's command
+line tools on macOS, or GCC or Clang on Linux. The first build fetches badger's library, and compiles
+it with the project.
 
-## Build it, run it and test it
+## Work on it
 
-```
-badger run --args Seattle
-badger test
-badger package
-```
+| To | Run |
+| --- | --- |
+| Build it and run it | `badger run --args Seattle` |
+| Test it | `badger test` |
+@EXAMPLE@| Run the tests whose names hold a word | `badger test --run greeting` |
+| Build it as it ships | `badger build --release` |
+| Package it for this system | `badger package` |
+| Package it with symbols, to debug | `badger package --debug` |
+@CI@| Release it | `badger release` |
 
-`badger run` builds what changed first. `badger package` makes the archive that people
-download, and writes where it is.
-
-It greets the name it is given. `--help` says what else it takes.
+`badger run` builds what changed first. A package is one archive for people to download, in
+`out/dist`, and the program in it needs nothing else. It greets the name it is given, and `--help`
+says what else it takes.
 
 Without badger's commands, CMake does the same, and so does an IDE that opens a directory
 with a `CMakeLists.txt`:
@@ -27,6 +33,27 @@ cmake --build out/build
 ctest --test-dir out/build -C Debug
 ```
 
+## Change it
+
+- **Add code**: put `.@EXTENSION@` and `.h` files in `src/`, or in a directory of its own there. The next
+  build finds them: there is no list to keep. A header is included by its path from `src/`.
+- **Add a test**: put `words_test.@EXTENSION@` beside `words.@EXTENSION@`, with `TB_TEST(words, are_counted)`
+  in it. It never ships.
+- **Add files it reads**: put them in `data/`, and read them as `data/words.txt`.
+- **Change its name, version, icon or publisher**: `project.json` has them all.
+
+@CI@## Release it
+@CI@
+@CI@1. Raise `project_version` in `project.json`, the one place that has it: `1.2.0`, or `1.3.0-beta.1`
+@CI@   for one to try ([semantic versioning](https://semver.org)). Commit it.
+@CI@2. Run `badger release`.
+@CI@
+@CI@That tags `v1.2.0` and pushes it. GitHub then builds, tests and packages it on Windows, macOS
+@CI@and Linux, and publishes the packages under Releases, with their checksums. The name of each
+@CI@says what it is for: `@BINARY@-1.2.0-windows-x64.zip`, and `-debug` at the end of one with symbols.
+@CI@Each push to the main branch, and each pull request, is built and tested too, and its packages
+@CI@are under Actions.
+@CI@
 ## Which badger it is built with
 
 `engine` in `project.json` says it: `latest`, the newest release when it is fetched, or one
@@ -39,6 +66,7 @@ badger build --engine 0.14.0
 
 `badger upgrade` moves the project to the newest. `--engine` is for that build alone, and
 takes the directory of a copy of badger too.
+@CI@On GitHub, `.github/actions/badger/action.yml` says which `badger` command is used.
 
 ## Where things are
 
@@ -48,11 +76,13 @@ takes the directory of a copy of badger too.
 - `src/main.@EXTENSION@`: where the program starts: the command line. Tests are built without it.
 @EXAMPLE@- `src/greeting/`: the work of the tool, in a directory of its own, with its test beside it.
 - `src/**/*_test.@EXTENSION@`: tests, beside what they test. They never ship.
-- `data/`: art, sound and whatever else the program reads. It ships inside the program,
-  which reads it by the names it has here, such as `data/words.txt`.
+- `data/`: art, sound and whatever else the program reads, by the names it has here, such as
+  `data/words.txt`. While you work, the program reads the directory itself, so that a file you
+  change is there at its next start. A release has the files with it, compressed, as `"build"`
+  in `project.json` says: `"directories"` names others, `"data": "archive"` puts them in one
+  file beside the program, and `"obfuscate": true` hides them, by the password in
+  `BADGER_PACKAGE_PASSWORD` where there is one.
+@CI@- `.github/`: what GitHub runs.
 - `out/` and `.badger/`: what is built. They are not committed.
-
-Files that are added to `src/` and `data/` are found by the next build. There is no list
-to keep.
 
 @COPYRIGHT@. Licensed under @LICENSE@.

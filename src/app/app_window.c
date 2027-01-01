@@ -395,6 +395,18 @@ static bool tb_app_beside(const char *relative, char path[TB_APP_PATH_CAPACITY])
                              TB_APP_PATH_CAPACITY, &required) == TB_PATH_OK;
 }
 
+/* Mounts what the program carries over what is beside it. False, said. */
+static bool tb_app_mount_carried(tb_app *app, const tb_vfs_archive *archive)
+{
+    char problem[TB_APP_PATH_CAPACITY] = {0};
+    if (tb_vfs_mount_carried(app->vfs, "", 0, archive, 1, problem, sizeof(problem)) != TB_VFS_OK)
+    {
+        tb_app_fail(app, TB_APP_INVALID, "the files the program carries", problem);
+        return false;
+    }
+    return true;
+}
+
 /* The VFS: the caller's, or the runner's own, with what a build puts
  * beside the executable, or in a macOS bundle's Resources, at its root:
  * the shader libraries, and the application's data; and over it, the files
@@ -437,18 +449,7 @@ static bool tb_app_open_files(tb_app *app)
     {
         (void)tb_vfs_mount_directory(app->vfs, "", 0, directory, 0);
     }
-    if (archive != NULL)
-    {
-        const tb_vfs_result mounted = tb_vfs_mount_archive_memory(app->vfs, "", 0, archive->bytes,
-                                                                  archive->size, archive->key, 1);
-        if (mounted != TB_VFS_OK)
-        {
-            tb_app_fail(app, TB_APP_INVALID, "the files the program carries",
-                        tb_vfs_result_name(mounted));
-            return false;
-        }
-    }
-    return true;
+    return archive == NULL || tb_app_mount_carried(app, archive);
 }
 
 /* ---------------------------------------------------------------------------

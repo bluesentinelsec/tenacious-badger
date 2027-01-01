@@ -1,27 +1,49 @@
 # A project in C or C++
 
-`badger new` makes a game or a command-line tool in C that builds, runs and
-passes its first tests as it is (decision [0056](decisions/0056-projects-in-c.md)).
+`badger new` makes a desktop application, a game, a command-line tool or a shared library in C
+that builds, runs and passes its first tests as it is (decision [0056](decisions/0056-projects-in-c.md)).
 It needs CMake and a C compiler. badger's library does not have to be installed: the
 first build [fetches it](#the-badger-it-is-built-with). With `--language cpp` it is [in C++](#in-c), and all else here is the same.
 
 ```text
-badger new                                          # a game, asking for what it needs
-badger new --name "Star Road" --yes                 # the same, asking nothing
+badger new                                          # a desktop application, asking for what it needs
+badger new --name "Word Pad" --yes                  # the same, asking nothing
+badger new --name "Star Road" --type game --yes     # a game
 badger new --name "Word Count" --type tool --yes    # a command-line tool
-badger new --name "Star Road" --language cpp        # a game in C++
+badger new --name "Word Pad" --language cpp         # in C++
 
 badger run                                          # build it and run it
 badger test                                         # build it and run its tests
 badger build --release                              # build it as it ships
 badger package                                      # make what people download
 badger package --debug                              # make one to find a bug with
+badger release                                      # tag this version, which publishes it
 badger upgrade                                      # move it to a newer badger
 ```
 
 [`badger new`](badger-new.md) has every flag and rule.
 
+## The kinds
+
+Every command and flag means the same for each kind (decision
+[0065](decisions/0065-applications-and-games.md)).
+
+| `--type` | Is | What it begins as | Where to begin |
+| --- | --- | --- | --- |
+| `app`, the default | A desktop application | A window with a menu bar, a text box, a button and keys of its own; light and dark | `src/window.c` |
+| `game` | A game, or a multi-media application on the whole display | A picture that the keyboard or a gamepad moves, in a loop of fixed steps | `src/game.c` |
+| `tool` | A command-line program | A greeting by the name it is given | `src/main.c` |
+| `library` | A shared library | Functions, their public header, and what programs link it by | [A shared library](#a-shared-library) |
+
+An application and a game are both of the type `app` in their manifests: they are the same kind of
+program, run by the same function, and either has the [GUI](gui.md), the canvas, the pictures and
+the sound of the other. What makes them two is their [profile](applications.md), one line of the code that says what
+a program of its kind does by default: a window that is resized and measured in logical pixels, or
+the whole display and a design of 1920 by 1080 units.
+
 ## Its layout
+
+A game's:
 
 ```text
 Star-Road/
@@ -32,6 +54,7 @@ Star-Road/
   LICENSE            the text of its license, where badger has it
   .gitignore         what is built, what machines leave, and signing keys
   .gitattributes     line endings, and which files are art and sound
+  .github/           what GitHub builds, tests and releases it by, with --ci github
   src/
     main.c           where the program starts
     game.c, game.h   the game: how it starts, moves and is drawn
@@ -41,12 +64,10 @@ Star-Road/
   out/, .badger/     what is built; never committed
 ```
 
-There are three kinds, `--type app`, `tool` and [`library`](#a-shared-library), and every
-command and flag means the same for each.
-
-A tool has no `game.c` and no `data/`: its `main.c` reads the command line, and
-`src/greeting/` is its example. `--no-scaffold` leaves the example out of either, with one
-test of what is left, so that `badger test` works from the start.
+A desktop application has `window.c` for `game.c`, `window_test.c`, which tests the window with none
+on the screen, and `src/words/` for its example. A tool has neither, and no `data/`: its `main.c`
+reads the command line, and `src/greeting/` is its example. `--no-scaffold` leaves the example out,
+with one test of what is left, so that `badger test` works from the start.
 
 - **Files are found.** Any `.c` under `src/`, in any directories, is built by the
   next build. A header is included by its path from `src/`:
@@ -55,7 +76,7 @@ test of what is left, so that `badger test` works from the start.
   `TB_TEST()` ([testing your program](consuming.md#testing-your-program)), and is
   in no program that ships. Tests are built without `main.c`, so what is worth
   testing goes in files of its own.
-- **`data/` ships inside the program**, which reads a file by the name it has in the
+- **`data/` ships [with the program](#its-files)**, which reads a file by the name it has in the
   project: `data/player.png`.
 - **`project.json` is the one place** for the name and the version. The code has them
   from `badger_project.h`, which the build writes:
@@ -63,7 +84,7 @@ test of what is left, so that `badger test` works from the start.
   | In `badger_project.h` | Is |
   | --- | --- |
   | `PROJECT_NAME`, `PROJECT_BINARY`, `PROJECT_VERSION`, `PROJECT_DESCRIPTION`, `PROJECT_ID` | The manifest's `name`, `binary`, `project_version`, `description` and `id`, as string literals |
-  | `project_files` | The archive of `data/`, for `tb_app_desc.archive` or `tb_vfs_mount_archive()` |
+  | `project_files` | The project's [files](#its-files), for `tb_app_desc.archive` or `tb_vfs_mount_carried()` |
 
 ## A shared library
 
@@ -104,7 +125,7 @@ library is run by the programs that link it.
 ## In C++
 
 `badger new --language cpp` writes the same project in C++20 (decision
-[0057](decisions/0057-projects-in-cpp.md)): `main.cpp`, `game.cpp`, and `*_test.cpp` for its
+[0057](decisions/0057-projects-in-cpp.md)): `main.cpp`, `window.cpp` or `game.cpp`, and `*_test.cpp` for its
 tests. It needs a C++ compiler beside the C one, `$CXX` or `c++` where that is not Visual Studio.
 
 - **The engine's API is the C one**, and its headers are included as they are
@@ -169,7 +190,7 @@ A tool in Ruby has no `engine`: the `badger` that is installed runs it and ships
 | --- | --- |
 | `badger build` | Builds the program and its tests, and writes the program's path, alone, on standard output |
 | `badger run [--args ARGUMENTS...]` | Builds, then runs the program, so that what runs is never older than its source. The program has badger's streams and current directory, and its exit code is badger's |
-| `badger test [--run TEXT]` | Builds, then runs every `*_test.c`, each case in a process of its own, or only those whose names hold `TEXT` |
+| `badger test [--run TEXT]` | Builds, then runs every `*_test.c`, each case in a process of its own, or [only some](#choosing-tests) |
 
 - **A build is one to debug** unless `--release` is given. Each is kept, in `out/debug`
   and `out/release`, so that only what changed is compiled again.
@@ -180,6 +201,9 @@ A tool in Ruby has no `engine`: the `badger` that is installed runs it and ships
 - **What changed is told by its time**, as CMake's generators tell it. The `make` that macOS
   has compares whole seconds, so a file saved in the second it was compiled in is built at
   its next change.
+
+How the project's files ship can be said for one build, by the options in
+[its files](#its-files).
 
 They are a C API first, `badger/project_build.h`: `tb_project_build()`, `tb_project_run()`,
 `tb_project_test()`, `tb_project_upgrade()` and, for what follows, `tb_project_package()`.
@@ -197,6 +221,87 @@ Run all of it again once a file was added or removed: Visual Studio reads its pr
 before CMake writes them anew. `badger build` sees to that itself.
 
 The program is `out/build/bin/Debug/<binary>`, with every generator.
+
+### Choosing tests
+
+A test's name is `suite.case`: `TB_TEST(greeting, greets_a_name)` is `greeting.greets_a_name`.
+
+| Flag of `badger test` | Does |
+| --- | --- |
+| `--list` | Writes the names of the tests that would run, one to a line, and runs none |
+| `--run TEXT` | Runs those whose names hold the text: a suite, a case or a part of either |
+| `--exact` | Takes `--run`'s text for a whole name |
+| `--skip TEXT` | Leaves out those whose names hold the text |
+| `--failed` | Runs those that failed when they last ran |
+| `--fail-fast` | Starts no more once one has failed |
+| `--repeat COUNT` | Runs each so many times, or until it fails, to find one that fails now and then |
+| `--jobs COUNT` | Runs so many at once; `--jobs 1` runs one after another |
+| `--junit PATH` | Writes a report too, in JUnit's XML, which CI systems and editors read |
+
+They go together, but for `--failed`, which chooses the tests itself. `badger --verbose test` shows
+all that each test writes, and not only what a failing one does. To step through a test, open
+`program_tests`, in `out/debug`, in a debugger, with the name of the test as its argument.
+
+## Its files
+
+A program reads its files by the names they have in the project, `data/player.png`, wherever
+they are. Where that is changes from development to release, and the program does not.
+
+| When | Where its files are |
+| --- | --- |
+| A debug build | In the project's own directories, read as they are: a file that changes is there the next time the program opens it, with no build |
+| A release build, and every package | Compressed, inside the program: one file to give to people |
+| The same, with `"data": "archive"` | Compressed, in `Star-Road.bpk` beside the program, as Doom has its `.wad`: large files, or files that are updated by themselves. In a macOS app it is in `Contents/Resources` |
+
+`"build"` in `project.json` says it for the project:
+
+```json
+"build": {
+  "directories": ["data", "art/levels"],
+  "data": "archive",
+  "obfuscate": true
+}
+```
+
+- **`directories`** are the project's, each under its own name: `art/levels/snow.json`. `data` is the
+  one unless it says so, and need not be there.
+- **`obfuscate`** hides them, the names too, with ChaCha20 and a key that the program has
+  inside it in three parts, so that `strings`, or an archive tool, shows nothing. **It is not
+  security:** who runs the program in a debugger can find the key.
+- **The key** is made from a password in `BADGER_PACKAGE_PASSWORD`, in the environment, which is
+  a secret in CI. Without one it is kept in `.badger/package.key`, made once and never
+  committed. The password itself is nowhere in the program.
+
+`badger build` and `badger package` take the same for one build, over the manifest: `--data`,
+`--obfuscate`, and `--password-file`, `--password`, `--key-file` or `--random-key`, each of which
+obfuscates. A debug build that is given one has its files with it too.
+
+The application runner reads them once it is given `.archive = &project_files`, as what
+`badger new` writes does. A program without it mounts them on a VFS of its own:
+
+```c
+#include "badger/vfs.h"
+#include "badger_project.h"
+
+char problem[1024] = {0};
+tb_vfs *const files = tb_vfs_create(NULL);
+if (tb_vfs_mount_carried(files, "", 0, &project_files, 0, problem, sizeof(problem)) != TB_VFS_OK)
+{
+    (void)tb_fmt_print_error("%s\n", problem); /* Star-Road.bpk is missing, ... */
+}
+```
+
+**`badger pack`** makes such a file of any directories, for a level, a mod, or what is
+downloaded, which the program mounts with `tb_vfs_mount_archive_file()`:
+
+```text
+badger pack --directory levels --output levels.bpk
+badger pack --directory art --directory sound -o more.bpk --password-file password.txt
+```
+
+A program opens one with a password by the key that `tb_package_key_from_password()` gives, or
+that [`tb_add_package_key()`](packages.md#the-key) compiles in. A library has its files inside it
+always, being loaded from wherever its user puts it.
 
 ## Packaging it
 
@@ -223,6 +328,9 @@ Each folder also has `LICENSE`, `NOTICES` with the license of badger and of all 
 carries, and a `README.txt` that says how to start the program. A project's `LICENSE` file is
 taken as it is; without one, its manifest's `license` is named, with a warning.
 
+- **On Linux it runs where the C library is as new** as the one it was built with, or newer
+  (#982). One that GitHub's `ubuntu-latest` built starts on SteamOS and Ubuntu 26.04, and not on
+  older distributions. Build it on an older one for those.
 - **It has no symbols.** The release build is optimized, stripped, and says nothing of its
   source; one that has debug symbols, which only options of the project's own can give it, is
   not packaged.
@@ -255,13 +363,55 @@ badger new --name "Star Road" --github --ci github
 ```
 
 `--github` commits the new project, makes a private repository for it with `gh`, and pushes;
-`--github public` makes one that everyone sees. `--ci github` adds a workflow that builds, tests
-and packages it on Windows, macOS and Linux after each push, and keeps the packages with each
-run. Neither is done unasked ([the rules](badger-new.md#on-github-when-asked)).
+`--github public` makes one that everyone sees. `--ci github` adds what GitHub Actions runs.
+Neither is done unasked ([the rules](badger-new.md#on-github-when-asked)).
 
-The workflow downloads the release of badger that its `BADGER_VERSION` names, and stops when the
-archive's checksum is not the release's. Change that line to move to a newer `badger` command.
-The library is the project's `engine`, fetched there as anywhere.
+| File, in `.github/` | Runs | Does |
+| --- | --- | --- |
+| `workflows/ci.yml` | On each push to the main branch, on each pull request, and when asked | Tests the debug build and the release build, and packages both, on Windows, macOS and Linux. The packages are kept with the run |
+| `workflows/release.yml` | When a tag that begins with `v` is pushed | Checks that the tag is the version's, runs `ci.yml` for it, and publishes the packages |
+| `actions/badger/action.yml` | In each job of both | Downloads the `badger` command that its `BADGER_VERSION` names, and stops when the archive's checksum is not the release's |
+
+Every step is a `badger` command that does the same on your own machine. Change
+`BADGER_VERSION` to move to a newer one. The library is the project's `engine`, fetched there as
+anywhere. A project whose files are obfuscated by a password has it in the repository's secret
+`BADGER_PACKAGE_PASSWORD`.
+
+## Releasing it
+
+```text
+$ badger release
+Tagged v1.2.0, and pushed it with main to https://github.com/someone/star-road.git
+GitHub builds, tests and packages it on each system, then publishes it: see Actions in the repository
+v1.2.0
+```
+
+1. Raise `project_version` in `project.json`, the one place that has the version, and commit it.
+2. Run `badger release`. It tags what is committed, and pushes the tag and the branch, both or
+   neither. `--dry-run` checks everything and does nothing.
+
+The release that GitHub then makes has, for each system, a package to download and one to debug,
+and one `SHA256SUMS` of them all:
+
+```text
+Star-Road-1.2.0-windows-x64.zip       Star-Road-1.2.0-windows-x64-debug.zip
+Star-Road-1.2.0-macos-arm64.zip       Star-Road-1.2.0-macos-arm64-debug.zip
+Star-Road-1.2.0-linux-x64.tar.gz      Star-Road-1.2.0-linux-x64-debug.tar.gz
+```
+
+- **It is refused** while a change is not committed, on no branch, and for a version that is
+  released already: people have that one, and a new one is a new number.
+- **A version with a suffix**, `1.3.0-beta.1`, is published as a prerelease, which GitHub does
+  not offer as the newest.
+- **A tag made by hand**, `git tag v1.2.0` and `git push origin v1.2.0`, does the same. One that is
+  not the version's builds nothing.
+- **What is new** is GitHub's own list of what was merged. `badger release --publish TAG --notes
+  FILE` in `release.yml` takes a file in its place.
+- **A failed run** publishes nothing. Run it again from GitHub's page; or, when the code has to
+  change, raise the version.
+
+In C it is `badger/project_release.h`: `tb_project_release()`, `tb_project_release_check()` and
+`tb_project_release_publish()`, over a table for the version control and one for the forge.
 
 ## `badger_project()`
 
@@ -294,5 +444,5 @@ platform.
 
 ## Not implemented yet
 
-An app in Ruby, `--type library` and `--type plugin` are refused, each by
+An application, a game and a library in Ruby, and `--type plugin`, are refused, each by
 its name. A package is not notarized for macOS, and has no installer (#938).

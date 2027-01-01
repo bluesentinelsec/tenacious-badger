@@ -76,3 +76,7 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0059](0059-projects-fetch-the-engine.md) | A project in C fetches the engine and compiles it with itself: `latest` unless `project.json` names another; `--engine` overrides it for a build, and `badger upgrade` moves it |
 | [0060](0060-debug-and-release-packages.md) | `badger package` makes a stripped release package, checked to have no symbols; `--debug` makes a debug one, with them, named `-debug` |
 | [0061](0061-shared-library-projects.md) | `badger new --type library` makes a shared library in C or C++ with badger hidden inside it, a C interface and a CMake package; the commands treat it as they do an app and a tool |
+| [0062](0062-any-name-makes-a-project.md) | Any name makes a project: one rule makes a safe program name of it, which files, repositories and packages have |
+| [0063](0063-where-a-programs-files-are.md) | A program's files are read live while it is developed, and ship in one package inside it or beside it, obfuscated by a password where it asks |
+| [0064](0064-a-tag-releases-a-project.md) | A project is released by its version's tag, which `badger release` pushes; CI builds, tests and publishes it by calling `badger` |
+| [0065](0065-applications-and-games.md) | `badger new --type app` makes a desktop application and `--type game` a game; the manifest of both is of the type `app`, and one loop runs them |

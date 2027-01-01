@@ -69,7 +69,8 @@ badger init [--flag value]...       the same command: init is an alias of new
 - **Every value is a named flag.** There are no positional arguments, and the flags may come in any order.
 - **Every field a project needs is asked for** when a person is at the terminal, unless its flag was given. Each question shows a sane default, so Enter accepts it. With no terminal, or with `--yes`, every field takes its default.
 - **The project type is `--type`:**
-  - `app`, a game or a multi-media application, is the default;
+  - `app`, a desktop application with a window, menus and buttons, is the default;
+  - `game` is a game, or a multi-media application on the whole display, whose manifest's type is `app` too;
   - `tool` is a command-line program;
   - `library`, a shared library in C or C++ ([projects](projects.md#a-shared-library)).
   - `plugin` comes later.
@@ -83,7 +84,7 @@ badger new
 badger new --name "Weather Report"
 badger new --name "Weather Report" --type tool --version 0.1.0
 badger new --name "Weather Report" --type tool --language ruby
-badger new --name "Star Road" --language cpp
+badger new --name "Star Road" --type game --language cpp
 badger new --name "Weather Report" --description "Prints today's forecast" --license MIT --yes
 badger init --directory .              # make the current, empty directory a project
 ```
@@ -102,12 +103,13 @@ Let's create a badger project.
 Name
   The name people see. The program's file name is made from it.
 
-  My Game › Weather Report
+  My App › Weather Report
 
 Type
   What this project is.
 
-    ● app        a game or a multi-media application
+    ● app        a desktop application: a window, menus and buttons
+    ○ game       a game, or a multi-media application on the whole display
     ○ tool       a command-line program
     ○ library    a shared library, for programs to link
     ○ plugin     one tool of the studio                 later
@@ -155,7 +157,7 @@ Next:
 
 **Why it is shaped this way:**
 - **Seven questions, each a press of Enter if the value shown will do.** These are the fields that decision 0010 makes mandatory for software that ships, and the language.
-- **A closed set lists every value.** `--type` lists `app`, `tool`, `library`, and `plugin`, and `--language` lists `c`, `cpp`, and `ruby`. `later` marks a kind this command does not create yet. `--license` lists the usual SPDX identifiers and still accepts another expression. `--vcs` lists `git` and `none`.
+- **A closed set lists every value.** `--type` lists `app`, `game`, `tool`, `library`, and `plugin`, and `--language` lists `c`, `cpp`, and `ruby`. `later` marks a kind this command does not create yet. `--license` lists the usual SPDX identifiers and still accepts another expression. `--vcs` lists `git` and `none`.
 - **The question is the name, not the flag.** The confirmation is the values. The finished run prints the command that would make the same project without questions.
 - **Nothing is written until the user says Accept.** `Revise` asks again by the field's name. `y`, `yes`, `n`, `no`, and `edit` still work.
 - **Defaults come from what the user already has:**
@@ -199,19 +201,6 @@ Module
 ### When an answer is wrong, it says why and asks again
 
 ```text
-Name
-  The name people see. The program's file name is made from it.
-
-  My Game › 3D!!
-  ✗ A name must start with a letter. Try "Viewer 3D".
-
-Name
-  The name people see. The program's file name is made from it.
-
-  My Game › Weather Report
-```
-
-```text
 Version
   The release, MAJOR.MINOR.PATCH.
 
@@ -253,7 +242,7 @@ the questions would have shown.
 
 ```text
 $ badger new --yes
-Created app `My-Game` in ./My-Game
+Created app `My-App` in ./My-App
 ```
 
 ```text
@@ -322,8 +311,8 @@ and run `git init`.
 
 | Flag | What it sets | Default | Asked when missing? |
 | --- | --- | --- | --- |
-| `--name <text>` | The display name, from which the others are derived | `My Game` or `My Tool`, or the name of `--directory` when it's given | Yes |
-| `--type <app\|tool\|library>` | The kind of project (`plugin` later) | `app`; `tool` with `--language ruby` | Yes |
+| `--name <text>` | The display name, from which the others are derived | `My App`, `My Game`, `My Tool` or `My Library`, or the name of `--directory` when it's given | Yes |
+| `--type <app\|game\|tool\|library>` | The kind of project (`plugin` later) | `app`; `tool` with `--language ruby` | Yes |
 | `--language <c\|cpp\|ruby>` | What it is written in: `ruby` is for a tool | `c` | Yes |
 | `--version <semver>` | Starting version, `MAJOR.MINOR.PATCH` | `0.1.0` | Yes |
 | `--description <text>` | One-line description | `A game made with badger.` or `A command-line tool made with badger.` | Yes |
@@ -336,7 +325,7 @@ and run `git init`.
 | `--directory <path>` | Where to create it | `./<binary>` | No: shown, editable |
 | `--vcs <git\|none>` | Version control | `git` when git is found; `none` when it isn't, or when the directory is already inside a repository | No: shown, editable |
 | `--github [private\|public]` | Put it on GitHub, for the people you let in or for everyone; alone it means `private` | `none`: it stays on this computer | No: editable |
-| `--ci <github>` | Write a workflow for GitHub Actions that builds, tests and packages a project in C | `none` | No: editable |
+| `--ci <github>` | Write workflows for GitHub Actions that build, test, package and release a project in C | `none` | No: editable |
 | `--engine <engine>` | The badger library a project in C is built with, which its first build fetches: `latest`, or a release such as `0.14.0` ([which](projects.md#the-badger-it-is-built-with)) | `latest`; none for Ruby | No: editable |
 | `--yes` | Accept every default and don't ask | Off | |
 | `--dry-run` | Show what would be created, and create nothing | Off | |
@@ -372,9 +361,23 @@ and run `git init`.
 | `weather_report` | `weather-report` | `…weather-report` | `…/weather-report` |
 | `  Café   Ünïcode  ` | `Cafe-Unicode` | `…cafe-unicode` | `…/cafe-unicode` |
 | `My--Tool!!` | `My-Tool` | `…my-tool` | `…/my-tool` |
-| `3D Viewer` | refused: "must start with a letter"; suggests `Viewer 3D` | | |
-| `con`, `NUL`, `Com1` | refused: reserved by Windows | | |
-| `badger`, `test`, `example` | refused: reserved by badger, as Go reserves `test` and `example` | | |
+| `3D Viewer` | `App-3D-Viewer` | `…app-3d-viewer` | `…/app-3d-viewer` |
+| `con` | `App-con` | `…app-con` | `…/app-con` |
+| `日本語` | `App-805f5ce7` | `…app-805f5ce7` | `…/app-805f5ce7` |
+
+**Any name of one line makes a project.** People name programs as they please, and what they
+typed stays the name that people see: in a window's title, in a desktop's menu, in the README.
+Files, directories, repositories and packages have the binary's name alone, so that none of
+them, and no step of CI, meets a space, a quote or a letter that some system refuses.
+
+**A name that cannot be a program's gets its type before it**, `App-`, `Tool-` or `Library-`
+(decision 0062):
+- one that would begin with a digit: `2048` is `App-2048`;
+- a Windows device's name (`con`, `NUL`, `Com1`), and those badger keeps, as Go keeps two of
+  them (`badger`, `test`, `example`);
+- one with no Latin letter or digit, which is told by eight hexadecimal digits, the 32-bit
+  FNV-1a hash of its bytes. The same name gives the same digits everywhere. `--binary` gives it a
+  better name.
 
 **The rules for `--binary`:**
 - **Characters:** ASCII letters, keeping their case, digits and single hyphens.
@@ -386,6 +389,16 @@ and run `git init`.
   - Runs of hyphens collapse to one.
   - Case is kept.
 - **The program's file** is `--binary`, plus `.exe` on Windows.
+- **The names that come of it:**
+
+  | What | Name, for "Star Road" 1.2.0 |
+  | --- | --- |
+  | The program | `Star-Road`, `Star-Road.exe` |
+  | The macOS bundle | `Star Road.app`: the display name, or the binary's where a file cannot have that |
+  | The repository on GitHub | `star-road` |
+  | A package, and its folder | `Star-Road-1.2.0-<system>-<processor>`, such as `windows-x64`, `macos-arm64` or `linux-x64`, and `-debug` after a debug one's |
+  | A library's headers and functions | `star_road/star_road.h`, `star_road_version()` |
+
 - **A `--binary` given explicitly** must already follow these rules; it is not rewritten.
 
 Two names that differ only by case are the same name on Windows and macOS,
@@ -640,10 +653,12 @@ Pushed it to https://github.com/bluesentinelsec/star-road (private)
 
 - **badger sees no password and no token.** Signing in is `gh`'s.
 
-`--ci github` writes `.github/workflows/ci.yml`, with `--github` or without it. On each push it
-builds, tests and packages the project on `windows-latest`, `macos-latest` and `ubuntu-latest`,
-and keeps the packages. It downloads the release of badger that made the project, by its
-version, and compares its checksum with the release's. GitHub lets `gh` push a workflow only
+`--ci github` writes two workflows and what they share, with `--github` or without it:
+`ci.yml`, which on each push tests and packages the project on `windows-latest`,
+`macos-latest` and `ubuntu-latest`, to release and to debug, and `release.yml`, which publishes the
+packages when `badger release` pushes a version's tag ([on GitHub](projects.md#on-github)). They
+download the release of badger that made the project, by its version, and compare its checksum
+with the release's. GitHub lets `gh` push a workflow only
 with a permission of its own, unless `gh` pushes by SSH, so `badger new` looks for it before it
 makes anything there, and says how to give it: `gh auth refresh --hostname github.com --scopes
 workflow`. A tool in Ruby has no workflow yet.
@@ -668,9 +683,9 @@ Go's tools and Cargo also use 2 for usage errors.
 | --- | --- |
 | Positional arguments | None: every argument is a named flag |
 | `--version` | Kept, scoped to `new` |
-| Project type | `--type`, default `app` (decision 0056) |
+| Project type | `--type`, default `app` (decisions 0056 and 0065) |
 | Language | `--language`, default `c` (decision 0056) |
-| Name normalization | Case kept: "Weather Report" becomes `Weather-Report` and `Weather-Report.exe` |
+| Name normalization | Case kept: "Weather Report" becomes `Weather-Report` and `Weather-Report.exe`. No name is refused for what it would make (decision 0062) |
 | Prompts | Every mandatory field, each with a default that Enter accepts |
 | `badger init` | An alias of `badger new` |
 | Version control | git through a subprocess, behind a backend interface for other systems later |

@@ -5,9 +5,11 @@
 
 #include "badger/assert.h"
 #include "badger/fmt.h"
+#include "badger/memory.h"
 #include "badger/process.h"
 #include "badger/str.h"
 #include "badger/text.h"
+#include "badger/utf8.h"
 
 #define TB_GITHUB_HOST "github.com"
 
@@ -15,6 +17,9 @@
  * milliseconds. */
 #define TB_GITHUB_TIMEOUT 30000u
 #define TB_GITHUB_PUSH_TIMEOUT 600000u
+
+/* The most characters that GitHub takes in a repository's description. */
+#define TB_GITHUB_DESCRIPTION_LIMIT 350
 
 /* What gh exits with where nobody is signed in (`gh help exit-codes`). */
 #define TB_GITHUB_SIGNED_OUT 4
@@ -172,6 +177,19 @@ static bool tb_github_user(void *context, char *buffer, size_t capacity)
     return known;
 }
 
+/* A description cut to what GitHub takes, which refuses a repository with a longer one. */
+static void tb_github_description(const char *text, char *buffer, size_t capacity)
+{
+    size_t length = tb_str_length(text);
+    size_t limit = 0;
+
+    if (tb_utf8_offset(text, length, TB_GITHUB_DESCRIPTION_LIMIT, &limit) && limit < length)
+    {
+        length = limit;
+    }
+    (void)tb_fmt_buffer(buffer, capacity, "%.*s", (int)length, text);
+}
+
 static bool tb_github_create(void *context, const tb_forge_repository *repository, char *url,
                              size_t url_capacity, char *message, size_t capacity)
 {
@@ -180,6 +198,7 @@ static bool tb_github_create(void *context, const tb_forge_repository *repositor
     size_t count = 9;
     tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
     char said[TB_FORGE_MESSAGE_CAPACITY] = {0};
+    char description[TB_GITHUB_DESCRIPTION_LIMIT * TB_UTF8_MAX_BYTES + 1] = {0};
 
     (void)context;
     TB_ASSERT(repository != NULL && repository->directory != NULL && repository->path != NULL);
@@ -190,8 +209,9 @@ static bool tb_github_create(void *context, const tb_forge_repository *repositor
     arguments[3] = repository->is_public ? "--public" : "--private";
     if (repository->description != NULL)
     {
+        tb_github_description(repository->description, description, sizeof(description));
         arguments[count] = "--description";
-        arguments[count + 1] = repository->description;
+        arguments[count + 1] = description;
         count += 2;
     }
     const bool created =
@@ -220,14 +240,77 @@ static void tb_github_command(void *context, const tb_forge_repository *reposito
                         repository->path, repository->is_public ? "--public" : "--private");
 }
 
+static bool tb_github_release(void *context, const tb_forge_release *release, char *url,
+                              size_t url_capacity, char *message, size_t capacity)
+{
+    /* All but the files: gh makes a draft, gives it the files, and then publishes it. */
+    const char *const begins[] = {"release", "create",       release->tag,
+                                  "--title", release->title, "--verify-tag"};
+    const size_t begin_count = sizeof(begins) / sizeof(begins[0]);
+    tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
+    char said[TB_FORGE_MESSAGE_CAPACITY] = {0};
+    size_t count = 0;
+
+    (void)context;
+    TB_ASSERT(release->directory != NULL && release->tag != NULL && release->title != NULL);
+    TB_ASSERT(url != NULL && url_capacity > 0 && message != NULL && capacity > 0);
+    url[0] = '\0';
+    message[0] = '\0';
+    /* Three more at most: the notes and their file, and that it is a prerelease. */
+    const char **const arguments =
+        (const char **)tb_calloc(begin_count + 3 + release->file_count, sizeof(*arguments));
+    for (size_t index = 0; index < begin_count; index++)
+    {
+        arguments[count++] = begins[index];
+    }
+    if (release->notes_file != NULL)
+    {
+        arguments[count++] = "--notes-file";
+        arguments[count++] = release->notes_file;
+    }
+    else
+    {
+        arguments[count++] = "--generate-notes";
+    }
+    if (release->is_prerelease)
+    {
+        arguments[count++] = "--prerelease";
+    }
+    for (size_t index = 0; index < release->file_count; index++)
+    {
+        arguments[count++] = release->files[index];
+    }
+    const bool made =
+        tb_github_run(release->directory, arguments, count, TB_GITHUB_PUSH_TIMEOUT, &outcome);
+    if (made)
+    {
+        (void)tb_project_command_first_line(&outcome, url, url_capacity);
+    }
+    else if (outcome.status == TB_PROCESS_NOT_FOUND)
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "gh, GitHub's command line, was not found. Install it from "
+                            "https://cli.github.com.");
+    }
+    else
+    {
+        tb_github_reason(&outcome, said, sizeof(said));
+        (void)tb_fmt_buffer(message, capacity, "gh release create failed: %s", said);
+    }
+    tb_process_outcome_release(&outcome);
+    tb_free(arguments);
+    return made;
+}
+
 static const tb_forge tb_github = {.name = "github",
                                    .label = "GitHub",
                                    .host = TB_GITHUB_HOST,
-                                   .version = 1,
+                                   .version = 2,
                                    .ready = tb_github_ready,
                                    .user = tb_github_user,
                                    .create = tb_github_create,
-                                   .command = tb_github_command};
+                                   .command = tb_github_command,
+                                   .release = tb_github_release};
 
 const tb_forge *tb_forge_github(void)
 {

@@ -252,11 +252,11 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
     TB_TEST_EXPECT(said(&result.output, "Let's create a badger project.\n"));
     TB_TEST_EXPECT(said(&result.output, "Name\n  The name people see. The program's file name is "
-                                        "made from it.\n\n  My Game \xe2\x80\xba "));
+                                        "made from it.\n\n  My App \xe2\x80\xba "));
     TB_TEST_EXPECT(
         said(&result.output, "    \xe2\x97\x8b tool           a command-line program\n"));
-    TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8f app            a game or a multi-media "
-                                        "application\n"));
+    TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8f app            a desktop application: "
+                                        "a window, menus and buttons\n"));
     TB_TEST_EXPECT(
         said(&result.output, "    \xe2\x97\x8f c              built by your C compiler\n"));
     TB_TEST_EXPECT(
@@ -266,7 +266,7 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
     TB_TEST_EXPECT(said(&result.output, "\n  0.1.0 \xe2\x80\xba "));
     TB_TEST_EXPECT(said(&result.output, "\n  Michael Long \xe2\x80\xba "));
     TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8f MIT           \n"));
-    TB_TEST_EXPECT(said(&result.output, "  Weather-Report\n  A game or a multi-media application, "
+    TB_TEST_EXPECT(said(&result.output, "  Weather-Report\n  A desktop application, "
                                         "in ./Weather-Report\n"));
     TB_TEST_EXPECT(said(&result.output, "  Name             Weather Report\n"));
     TB_TEST_EXPECT(said(&result.output, "  Program          Weather-Report\n"));
@@ -289,8 +289,7 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
     TB_TEST_EXPECT_UINT(result.error.length, ==, 0);
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/project.json"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/main.c"));
-    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/player/player_test.c"));
-    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/data/player.png"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/words/words_test.c"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/.git"));
     TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 1);
     remove_tree(result.workspace);
@@ -299,15 +298,11 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
 TB_TEST(host_new, a_wrong_answer_says_why_and_is_asked_again)
 {
     static const char *const answers[] = {
-        "3D Viewer", "con", "Weather Report", "", "", "1.0", "", "", "", "GPL", "", ""};
+        "Weather Report", "", "", "1.0", "", "", "", "GPL", "", ""};
     run result;
 
     run_new(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 A name must start with a letter. Try "
-                                        "\"Viewer 3D\".\n"));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 \"con\" is reserved by Windows and can't "
-                                        "be a program's name. Try \"Con Tool\".\n"));
     TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 \"1.0\" is not a semantic version. Use "
                                         "MAJOR.MINOR.PATCH, such as 1.0.0.\n"));
     TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 \"GPL\" is not an SPDX license "
@@ -359,7 +354,7 @@ TB_TEST(host_new, no_at_the_summary_cancels_and_leaves_nothing)
     run_new(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_FAILURE);
     TB_TEST_EXPECT(said(&result.output, "Cancelled. Nothing was created.\n"));
-    TB_TEST_EXPECT(!exists_in(&result, "My-Game"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-App"));
     remove_tree(result.workspace);
 }
 
@@ -413,8 +408,8 @@ TB_TEST(host_new, without_a_terminal_every_default_is_taken)
 
     run_new(&result, NULL, 0, NULL, 0, false);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
-    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created app `My-Game` in ./My-Game\n");
-    TB_TEST_EXPECT(exists_in(&result, "My-Game/project.json"));
+    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created app `My-App` in ./My-App\n");
+    TB_TEST_EXPECT(exists_in(&result, "My-App/project.json"));
     remove_tree(result.workspace);
 }
 
@@ -544,9 +539,9 @@ TB_TEST(host_new, no_scaffold_leaves_the_examples_out)
 
     run_new(&result, made, TB_TEST_COUNT_OF(made), NULL, 0, false);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
-    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/game.c"));
-    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/game_test.c"));
-    TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/src/player"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/window.c"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/window_test.c"));
+    TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/src/words"));
     TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/data"));
     remove_tree(result.workspace);
 }
@@ -559,8 +554,8 @@ TB_TEST(host_new, quiet_says_nothing_and_none_makes_no_repository)
     run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), NULL, 0, false);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
     TB_TEST_EXPECT_UINT(result.output.length, ==, 0);
-    TB_TEST_EXPECT(exists_in(&result, "My-Game/project.json"));
-    TB_TEST_EXPECT(!exists_in(&result, "My-Game/.git"));
+    TB_TEST_EXPECT(exists_in(&result, "My-App/project.json"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-App/.git"));
     TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 0);
     remove_tree(result.workspace);
 }
@@ -583,11 +578,11 @@ TB_TEST(host_new, without_git_the_project_is_made_with_a_warning)
      * error, with what to do, and the project is still made. */
     run_new_with_git(&result, NULL, 0, NULL, 0, false, missing);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
-    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created app `My-Game` in ./My-Game\n");
+    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created app `My-App` in ./My-App\n");
     TB_TEST_EXPECT_STRING(result.error.text, ==, TEST_GIT_MISSING);
-    TB_TEST_EXPECT(exists_in(&result, "My-Game/project.json"));
-    TB_TEST_EXPECT(exists_in(&result, "My-Game/.gitignore"));
-    TB_TEST_EXPECT(!exists_in(&result, "My-Game/.git"));
+    TB_TEST_EXPECT(exists_in(&result, "My-App/project.json"));
+    TB_TEST_EXPECT(exists_in(&result, "My-App/.gitignore"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-App/.git"));
     TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 0);
     remove_tree(result.workspace);
 }
@@ -611,7 +606,7 @@ TB_TEST(host_new, without_git_quiet_still_warns_and_a_dry_run_warns_too)
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
     TB_TEST_EXPECT(!said(&result.output, "git init`.\n"));
     TB_TEST_EXPECT_STRING(result.error.text, ==, TEST_GIT_MISSING);
-    TB_TEST_EXPECT(!exists_in(&result, "My-Game"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-App"));
     remove_tree(result.workspace);
 }
 
@@ -626,7 +621,7 @@ TB_TEST(host_new, without_git_the_summary_flags_it)
     TB_TEST_EXPECT(said(&result.output, "  Version control  none\n"));
     TB_TEST_EXPECT(said(&result.output, "(warning: git was not found)"));
     TB_TEST_EXPECT_STRING(result.error.text, ==, TEST_GIT_MISSING);
-    TB_TEST_EXPECT(exists_in(&result, "My-Game/project.json"));
+    TB_TEST_EXPECT(exists_in(&result, "My-App/project.json"));
     remove_tree(result.workspace);
 }
 
@@ -642,7 +637,7 @@ TB_TEST(host_new, asking_for_git_without_it_is_an_error_and_makes_nothing)
     TB_TEST_EXPECT_STRING(result.error.text, ==,
                           "error: --vcs \"git\": git was not found. Install git.\n");
     TB_TEST_EXPECT_UINT(result.output.length, ==, 0);
-    TB_TEST_EXPECT(!exists_in(&result, "My-Game"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-App"));
     remove_tree(result.workspace);
 }
 
@@ -654,10 +649,10 @@ TB_TEST(host_new, inside_a_repository_one_line_says_none_was_made)
     run_new_with_git(&result, NULL, 0, NULL, 0, false, inside);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
     TB_TEST_EXPECT_STRING(result.output.text, ==,
-                          "Created app `My-Game` in ./My-Game\n"
+                          "Created app `My-App` in ./My-App\n"
                           "No git repository is made: the project is inside one already.\n");
     TB_TEST_EXPECT_UINT(result.error.length, ==, 0);
-    TB_TEST_EXPECT(!exists_in(&result, "My-Game/.git"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-App/.git"));
     TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 0);
     remove_tree(result.workspace);
 }
@@ -671,14 +666,14 @@ TB_TEST(host_new, a_failed_git_init_warns_and_keeps_the_project)
      * half-made repository, and the run succeeds. */
     run_new_with_git(&result, NULL, 0, NULL, 0, false, failing);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
-    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created app `My-Game` in ./My-Game\n");
+    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created app `My-App` in ./My-App\n");
     TB_TEST_EXPECT_STRING(result.error.text, ==,
                           "warning: git init failed: fatal: no room\n"
                           "  The project was made without a repository; run `git init` in it "
                           "to make one.\n");
     TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 1);
-    TB_TEST_EXPECT(exists_in(&result, "My-Game/project.json"));
-    TB_TEST_EXPECT(!exists_in(&result, "My-Game/.git"));
+    TB_TEST_EXPECT(exists_in(&result, "My-App/project.json"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-App/.git"));
     remove_tree(result.workspace);
 }
 
@@ -697,7 +692,7 @@ TB_TEST(host_new, color_always_colors_the_success_and_the_error)
     run_new(&result, made, TB_TEST_COUNT_OF(made), NULL, 0, false);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
     TB_TEST_EXPECT_STRING(result.output.text, ==,
-                          "\x1b[32mCreated\x1b[0m app `My-Game` in ./My-Game\n");
+                          "\x1b[32mCreated\x1b[0m app `My-App` in ./My-App\n");
     TB_TEST_EXPECT_UINT(tb_color_get_when(), ==, TB_COLOR_ALWAYS);
     remove_tree(result.workspace);
 
@@ -761,7 +756,7 @@ TB_TEST(host_new, color_never_writes_no_escapes)
     TB_TEST_EXPECT(!said(&result.error, "\x1b"));
     remove_tree(result.workspace);
     run_new(&result, made, TB_TEST_COUNT_OF(made), NULL, 0, false);
-    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created app `My-Game` in ./My-Game\n");
+    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created app `My-App` in ./My-App\n");
     TB_TEST_EXPECT_UINT(tb_color_get_when(), ==, TB_COLOR_NEVER);
     remove_tree(result.workspace);
     tb_color_set_when(TB_COLOR_AUTO);

@@ -74,6 +74,10 @@ option(TB_ENABLE_COVERAGE
 option(TB_SCRIPT_DEBUGGER
     "Build the Ruby debugger's hook into the VM of every configuration but Release, which carries none"
     ON)
+# A project that builds the engine in its own tree installs its own program or library,
+# which this would put the engine's library, headers and licenses beside.
+option(TB_INSTALL_SDK "Install the engine's libraries, headers and CMake package"
+    ${PROJECT_IS_TOP_LEVEL})
 # make install and build install pass this. ON installs Debug; the default
 # installs Release. A single-config build that asks for Debug must be Debug.
 option(TB_INSTALL_DEBUG "Install the Debug build instead of Release" OFF)
@@ -151,7 +155,9 @@ if(TB_BUILD_STUDIO)
 endif()
 # The exported application's metadata, once its target exists.
 include(cmake/DesktopExports.cmake)
-include(cmake/InstallSDK.cmake)
+if(TB_INSTALL_SDK)
+    include(cmake/InstallSDK.cmake)
+endif()
 
 if(TB_BUILD_EXAMPLES)
     enable_testing()

@@ -32,6 +32,9 @@
  * included, which a system may look at first. */
 #define TB_BUILD_VERSION_MILLISECONDS 60000u
 
+/* The longest project's name that names a bundle: a file's name has 255 bytes at most. */
+#define TB_BUILD_BUNDLE_LIMIT 200
+
 /* Where the parts of a package go, relative to the folder that ships, each the
  * caller's to free. */
 typedef struct tb_build_layout_paths
@@ -90,7 +93,8 @@ static bool tb_build_put_text(const tb_build_session *session, const char *relat
 static char *tb_build_bundle_name(const tb_build_project *project)
 {
     const char *title = tb_build_title(project);
-    if (title[0] == '.' || tb_str_find_char(title, 0, TB_STR_END, '/') != TB_STR_NOT_FOUND ||
+    if (title[0] == '.' || tb_str_length(title) > TB_BUILD_BUNDLE_LIMIT ||
+        tb_str_find_char(title, 0, TB_STR_END, '/') != TB_STR_NOT_FOUND ||
         tb_str_find_char(title, 0, TB_STR_END, ':') != TB_STR_NOT_FOUND)
     {
         title = project->binary;
@@ -520,7 +524,9 @@ int tb_project_package(const tb_project_package_options *options, char **archive
                                             .verbose = options->verbose,
                                             .console = options->console,
                                             .color = options->color,
-                                            .engine = options->engine};
+                                            .engine = options->engine,
+                                            .files = options->files};
+    native.packages = true;
     const bool good = tb_build_native_run(&native, &build) &&
                       tb_build_package_native(&native, !options->no_check);
     if (good)
@@ -540,7 +546,8 @@ int tb_project_package(const tb_project_package_options *options, char **archive
     {
         *archive = good ? tb_str_dup(NULL, native.session.archive) : NULL;
     }
+    const int code = good ? TB_BUILD_EXIT_SUCCESS : native.failure;
     tb_build_flush(&native.session);
     tb_build_native_release(&native);
-    return good ? TB_BUILD_EXIT_SUCCESS : TB_BUILD_EXIT_FAILURE;
+    return code;
 }

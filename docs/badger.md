@@ -25,6 +25,8 @@ badger test                     # run the project's tests
 badger build                    # build a project in C, or ship a tool in Ruby
 badger build --release          # the same project, as it ships
 badger build --engine 0.14.0    # with another badger library, this once
+badger release                  # tag the project's version, which has GitHub publish it
+badger pack --directory art -o art.bpk   # directories in one file for a program to read
 badger upgrade                  # move a project in C to the newest badger library
 badger build --data archive --obfuscate   # its data beside it, obfuscated
 badger test --run Greeting      # only those whose names hold "Greeting"
@@ -49,7 +51,9 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
 | `run [--debug] [--release] [--engine ENGINE] [--args ARGUMENTS...]` | Runs the project in the current directory, in C built first: [badger run](#badger-run). |
 | `build [--debug] [--release] [--engine ENGINE]` | Builds a project in C and writes its program's path ([projects](projects.md#building-running-and-testing-it)), or ships a tool in Ruby as one native program: [badger build](#badger-build). |
 | `package [--debug] [--no-check] [--engine ENGINE]`, `dist` | Packages a project in C for people to download, and writes its archive's path ([projects](projects.md#packaging-it)). For a tool in Ruby it is `badger build`, with its options. `dist` is the same command. |
-| `test [--debug] [--release] [--engine ENGINE] [--run TEXT] [--json]` | Runs the tests of the project in the current directory, in C built first: [badger test](#badger-test). `--json` is for a tool in Ruby. |
+| `test [--debug] [--release] [--engine ENGINE] [--run TEXT] [--list] [--failed] ...` | Runs the tests of the project in the current directory, in C built first: [badger test](#badger-test), and [choosing tests](projects.md#choosing-tests) in C. |
+| `release [--dry-run]` | Tags the version that `project.json` says and pushes the tag, from which the project's workflow builds and publishes it: [releasing it](projects.md#releasing-it). In that workflow, `--check TAG` and `--publish TAG` do their parts. |
+| `pack --directory DIR... --output FILE` | Packs directories into one compressed file, obfuscated where a password or a key is given, which a program mounts as it does [its own files](projects.md#its-files). |
 | `upgrade [--engine ENGINE]` | Moves a project in C to the newest badger library, or to the one named: [badger upgrade](#badger-upgrade). |
 | `doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
 | `format [--check \| -c] [--diff \| -d]`, `fmt` | Formats the Ruby of the project in the current directory: [badger format](#badger-format). `fmt` is the same command. |

@@ -4,6 +4,8 @@
 #ifndef TB_HOST_COMMANDS_H
 #define TB_HOST_COMMANDS_H
 
+#include "badger/build.h"
+#include "badger/cli.h"
 #include "badger/command.h"
 #include "badger/host.h"
 
@@ -46,6 +48,31 @@ tb_cli_option tb_host_engine_option(const char **engine);
  * when it was not. False, said. */
 bool tb_host_check_no_engine(const tb_command_call *call, const char *engine);
 
+/* How a command was told that a project's files ship, by the options that
+ * tb_host_files_option() makes. Zero-initialize. */
+typedef struct tb_host_files_given
+{
+    size_t data; /* Which of --data's choices, when `data_given`. */
+    bool data_given;
+    tb_build_files files; /* The rest, as they are given. */
+} tb_host_files_given;
+
+/* The options that fill it, each by its number: build and package take every one, and pack
+ * those that give a key. */
+typedef enum tb_host_files_flag
+{
+    TB_HOST_FILES_DATA,
+    TB_HOST_FILES_OBFUSCATE,
+    TB_HOST_FILES_KEY_FILE,
+    TB_HOST_FILES_PASSWORD,
+    TB_HOST_FILES_PASSWORD_FILE,
+    TB_HOST_FILES_RANDOM_KEY
+} tb_host_files_flag;
+tb_cli_option tb_host_files_option(tb_host_files_given *files, tb_host_files_flag flag);
+
+/* What they say together; and warns of a password that a shell may keep. */
+tb_build_files tb_host_take_files(const tb_command_call *call, const tb_host_files_given *files);
+
 /* Whether one build at most was asked for: false, said, for --debug and --release
  * together. */
 bool tb_host_check_one_build(const tb_command_call *call, bool debug, bool release);
@@ -61,6 +88,12 @@ int tb_host_command_test(const tb_command_call *call);
  * and 2 for options that contradict. */
 int tb_host_command_build(const tb_command_call *call);
 
+/* `NAME release [--dry-run] [--check TAG] [--publish TAG [--notes FILE]]`: the version of the
+ * project in the current directory tagged, or its packages published
+ * (badger/project_release.h); 0 when it was, 1 when it could not be, and 2 for a usage
+ * error. */
+int tb_host_command_release(const tb_command_call *call);
+
 /* `NAME upgrade [--engine ENGINE]`: the project in the current directory moved to a newer
  * engine, or the one named (badger/project_build.h); 0 when it is built with it from now
  * on, 1 when it could not be moved, and 2 for a usage error. */
@@ -71,6 +104,11 @@ int tb_host_command_upgrade(const tb_command_call *call);
  * tb_host_command_build() does; 0 when it was, 1 when it could not be, and 2 for a
  * usage error. */
 int tb_host_command_package(const tb_command_call *call);
+
+/* `NAME pack --output FILE --directory DIR...`: directories in one package, obfuscated
+ * where that or a key is asked for (badger/pack.h); 0 when it was made, 1 when it could not
+ * be, and 2 for a usage error. */
+int tb_host_command_pack(const tb_command_call *call);
 
 /* `NAME doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]`: the documentation of
  * the project in the current directory (badger/doc.h), as go doc shows Go's;

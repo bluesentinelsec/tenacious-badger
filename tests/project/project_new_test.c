@@ -199,18 +199,18 @@ TB_TEST(project_new, every_field_has_a_default)
     tb_vcs_registry *const registry = fake_registry(&fake);
     tb_project_plan *const plan = make_plan("/work", registry);
     static const char *const expected[TB_PROJECT_FIELD_COUNT] = {
-        "My Game",
+        "My App",
         "app",
         "c",
         "0.1.0",
-        "A game made with badger.",
+        "An application made with badger.",
         "Michael Long",
         "MIT",
-        "My-Game",
+        "My-App",
         "Copyright 2026 Michael Long",
-        "io.github.michaellong.my-game",
-        "github.com/michaellong/my-game",
-        "./My-Game",
+        "io.github.michaellong.my-app",
+        "github.com/michaellong/my-app",
+        "./My-App",
         "git",
         "none",
         "none",
@@ -264,7 +264,7 @@ TB_TEST(project_new, without_a_user_the_publisher_is_unknown_and_named_the_handl
     TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_PUBLISHER), ==,
                           "Unknown Publisher");
     TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_ID), ==,
-                          "io.github.unknownpublisher.my-game");
+                          "io.github.unknownpublisher.my-app");
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
 }
@@ -342,16 +342,9 @@ TB_TEST(project_new, a_refused_value_says_why_as_the_spec_shows)
     tb_vcs_registry *const registry = fake_registry(&fake);
     tb_project_plan *const plan = make_plan("/work", registry);
 
-    expect_refused(plan, TB_PROJECT_FIELD_NAME, "3D!!", "A name must start with a letter.");
-    expect_refused(plan, TB_PROJECT_FIELD_NAME, "3D Viewer",
-                   "A name must start with a letter. Try \"Viewer 3D\".");
-    expect_refused(plan, TB_PROJECT_FIELD_NAME, "con",
-                   "\"con\" is reserved by Windows and can't be a program's name. Try \"Con "
-                   "Tool\".");
-    expect_refused(plan, TB_PROJECT_FIELD_NAME, "test",
-                   "\"test\" is reserved by badger and can't be a program's name. Try \"Test "
-                   "Tool\".");
     expect_refused(plan, TB_PROJECT_FIELD_NAME, "", "A name can't be empty.");
+    expect_refused(plan, TB_PROJECT_FIELD_NAME, "two\nlines", "A name must be one line.");
+    expect_refused(plan, TB_PROJECT_FIELD_NAME, "\xff", "A name must be UTF-8.");
     expect_refused(plan, TB_PROJECT_FIELD_VERSION, "1.0",
                    "\"1.0\" is not a semantic version. Use MAJOR.MINOR.PATCH, such as 1.0.0.");
     expect_refused(plan, TB_PROJECT_FIELD_VERSION, "v1.2.3",
@@ -365,9 +358,9 @@ TB_TEST(project_new, a_refused_value_says_why_as_the_spec_shows)
                    "\"mit\" is not an SPDX license identifier. Did you mean MIT?\n  Use "
                    "\"proprietary\" if the code is not open source.");
     expect_refused(plan, TB_PROJECT_FIELD_TYPE, "plugin",
-                   "\"plugin\" is not implemented yet. Use app, tool or library.");
-    expect_refused(plan, TB_PROJECT_FIELD_TYPE, "game",
-                   "\"game\" is not a type of project. Use app, tool or library.");
+                   "\"plugin\" is not implemented yet. Use app, game, tool or library.");
+    expect_refused(plan, TB_PROJECT_FIELD_TYPE, "demo",
+                   "\"demo\" is not a type of project. Use app, game, tool or library.");
     expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "rust",
                    "\"rust\" is not a language of badger's. Use c or cpp, or ruby for a tool.");
     expect_refused(plan, TB_PROJECT_FIELD_BINARY, "my tool",
@@ -381,15 +374,35 @@ TB_TEST(project_new, a_refused_value_says_why_as_the_spec_shows)
     expect_refused(plan, TB_PROJECT_FIELD_DESCRIPTION, "two\nlines",
                    "A description must be one line.");
     /* Nothing refused was kept. */
-    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), ==, "My Game");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), ==, "My App");
     TB_TEST_EXPECT(!tb_project_plan_given(plan, TB_PROJECT_FIELD_VERSION));
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
+}
+
+TB_TEST(project_new, any_name_makes_a_project)
+{
+    /* Its files, its repository and its packages are named by the binary, which is made of
+     * a name that cannot be one with the project's type before it. */
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+
+    set(plan, TB_PROJECT_FIELD_NAME, "2048");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY), ==, "App-2048");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_MODULE), ==,
+                          "github.com/m/app-2048");
+    set(plan, TB_PROJECT_FIELD_TYPE, "library");
+    set(plan, TB_PROJECT_FIELD_NAME, "con");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY), ==, "Library-con");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), ==, "con");
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
 }
 
 TB_TEST(project_new, a_binary_given_frees_the_name)
 {
-    /* The name is free text once the binary is given. */
+    /* The name does not choose the binary once that is given. */
     fake_vcs fake = {.available = true, .user_name = "M"};
     tb_vcs_registry *const registry = fake_registry(&fake);
     tb_project_plan *const plan = make_plan("/work", registry);
@@ -424,6 +437,8 @@ TB_TEST(project_new, a_type_and_a_language_go_together)
     TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), ==, "My Tool");
     expect_refused(plan, TB_PROJECT_FIELD_TYPE, "app",
                    "An app in Ruby is not implemented yet. Use tool, or --language c or cpp.");
+    expect_refused(plan, TB_PROJECT_FIELD_TYPE, "game",
+                   "A game in Ruby is not implemented yet. Use tool, or --language c or cpp.");
     tb_project_plan_destroy(plan);
 
     plan = make_plan("/work", registry);
@@ -477,7 +492,8 @@ static void expect_project(const char *type, const char *language, bool examples
     }
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(data), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_project_load(data, directory, NULL, &project, NULL), ==, TB_PROJECT_OK);
-    TB_TEST_EXPECT_STRING(tb_project_type(project), ==, type);
+    /* A game is an app that begins with another program. */
+    TB_TEST_EXPECT_STRING(tb_project_type(project), ==, tb_str_equal(type, "game") ? "app" : type);
     TB_TEST_EXPECT_STRING(tb_project_language(project), ==, language);
     TB_TEST_EXPECT_UINT(tb_project_feature_count(project), ==, feature_count);
     tb_project_destroy(project);
@@ -491,6 +507,8 @@ TB_TEST(project_new, projects_in_c_are_written_and_load_as_projects)
 {
     expect_project("app", "c", true, 14, 0);
     expect_project("app", "c", false, 11, 0);
+    expect_project("game", "c", true, 14, 0);
+    expect_project("game", "c", false, 11, 0);
     expect_project("tool", "c", true, 11, 1);
     expect_project("tool", "c", false, 9, 1);
     expect_project("library", "c", true, 14, 0);
@@ -501,6 +519,8 @@ TB_TEST(project_new, projects_in_cpp_are_written_and_load_as_projects)
 {
     expect_project("app", "cpp", true, 14, 0);
     expect_project("app", "cpp", false, 11, 0);
+    expect_project("game", "cpp", true, 14, 0);
+    expect_project("game", "cpp", false, 11, 0);
     expect_project("tool", "cpp", true, 11, 1);
     expect_project("tool", "cpp", false, 9, 1);
     expect_project("library", "cpp", true, 14, 0);
@@ -606,6 +626,7 @@ TB_TEST(project_new, the_files_of_c_hold_the_projects_values)
     tb_project_plan *const plan = make_plan("/work", registry);
 
     set(plan, TB_PROJECT_FIELD_NAME, "Star Road");
+    set(plan, TB_PROJECT_FIELD_TYPE, "game");
     const char *text = tb_project_plan_file_text(plan, "CMakeLists.txt");
     TB_TEST_REQUIRE(text != NULL);
     TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "project(Star-Road LANGUAGES C)\n") !=
@@ -890,7 +911,7 @@ TB_TEST(project_new, a_failed_repository_keeps_the_project_without_one)
                         TB_PROJECT_WRITE_UNVERSIONED);
     TB_TEST_EXPECT_STRING(message, ==, "git init failed: no");
     TB_TEST_EXPECT_UINT(fake.creates, ==, 1);
-    (void)tb_fmt_buffer(project_directory, sizeof(project_directory), "%s/My-Game", workspace);
+    (void)tb_fmt_buffer(project_directory, sizeof(project_directory), "%s/My-App", workspace);
     TB_TEST_EXPECT(exists(project_directory, "project.json"));
     TB_TEST_EXPECT(exists(project_directory, ".gitignore"));
     TB_TEST_EXPECT(!exists(project_directory, ".git"));
@@ -989,7 +1010,7 @@ static bool fake_commit(void *context, const char *path, const char *text, char 
     (void)context;
     (void)message;
     (void)capacity;
-    return exists(path, "project.json") && tb_str_equal(text, "Create My Game");
+    return exists(path, "project.json") && tb_str_equal(text, "Create My App");
 }
 
 /* A program gives a plan a forge of its own, and a version control that can commit. */
@@ -1016,7 +1037,7 @@ TB_TEST(project_new, a_project_is_put_on_the_forge_it_is_given)
 
     expect_refused(plan, TB_PROJECT_FIELD_GITHUB, "yes",
                    "\"yes\" does not say who may see it. Use private or public.");
-    set(plan, TB_PROJECT_FIELD_MODULE, "forge.example/roads/my-game");
+    set(plan, TB_PROJECT_FIELD_MODULE, "forge.example/roads/my-app");
     set(plan, TB_PROJECT_FIELD_GITHUB, "public");
     set(plan, TB_PROJECT_FIELD_CI, "github");
     TB_TEST_REQUIRE_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
@@ -1034,16 +1055,16 @@ TB_TEST(project_new, a_project_is_put_on_the_forge_it_is_given)
                         TB_PROJECT_PUBLISH_UNREADY);
     TB_TEST_EXPECT_STRING(message, ==,
                           "Sign in.\n  The project is made and committed, and is not on Example. "
-                          "Then run in it:\n    forge make roads/my-game");
+                          "Then run in it:\n    forge make roads/my-app");
     TB_TEST_EXPECT(fake.workflows);
     TB_TEST_EXPECT_UINT(fake.creates, ==, 0u);
 
     fake.ready = true;
     TB_TEST_EXPECT_UINT(tb_project_plan_publish(plan, message, sizeof(message)), ==,
                         TB_PROJECT_PUBLISH_OK);
-    TB_TEST_EXPECT_STRING(message, ==, "https://forge.example/roads/my-game");
+    TB_TEST_EXPECT_STRING(message, ==, "https://forge.example/roads/my-app");
     TB_TEST_EXPECT_UINT(fake.creates, ==, 1u);
-    TB_TEST_EXPECT_STRING(fake.path, ==, "roads/my-game");
+    TB_TEST_EXPECT_STRING(fake.path, ==, "roads/my-app");
     TB_TEST_EXPECT(fake.is_public);
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
@@ -1080,21 +1101,34 @@ TB_TEST(project_new, a_librarys_name_is_made_one_that_c_has)
     tb_vcs_registry_destroy(registry);
 }
 
-/* The workflow is written only when asked, and names the badger that wrote it. */
+/* The workflows are written only when asked, and name the badger that wrote them. */
 TB_TEST(project_new, a_workflow_is_of_this_badger)
 {
     fake_vcs fake = {.available = true, .user_name = "M"};
     tb_vcs_registry *const registry = fake_registry(&fake);
     tb_project_plan *const plan = make_plan("/work", registry);
-    static const char name[] = ".github/workflows/ci.yml";
+    static const char *const names[] = {".github/actions/badger/action.yml",
+                                        ".github/workflows/release.yml",
+                                        ".github/workflows/ci.yml"};
+    const char *text = tb_project_plan_file_text(plan, "README.md");
 
-    TB_TEST_EXPECT(tb_project_plan_file_text(plan, name) == NULL);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "badger release") == TB_STR_NOT_FOUND);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
+    {
+        TB_TEST_EXPECT(tb_project_plan_file_text(plan, names[index]) == NULL);
+    }
     set(plan, TB_PROJECT_FIELD_CI, "github");
-    const char *const text = tb_project_plan_file_text(plan, name);
+    text = tb_project_plan_file_text(plan, "README.md");
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "\n## Release it\n") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "@CI@") == TB_STR_NOT_FOUND);
+    TB_TEST_REQUIRE(tb_project_plan_file_text(plan, names[1]) != NULL);
+    text = tb_project_plan_file_text(plan, names[0]);
     TB_TEST_REQUIRE(text != NULL);
     TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "BADGER_VERSION: \"" TB_VERSION_RELEASE "\"") !=
                    TB_STR_NOT_FOUND);
-    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "name: My-Game-${{ matrix.system }}") !=
+    text = tb_project_plan_file_text(plan, names[2]);
+    TB_TEST_REQUIRE(text != NULL);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "name: My-App-${{ matrix.system }}") !=
                    TB_STR_NOT_FOUND);
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
@@ -1104,16 +1138,15 @@ TB_TEST(project_new, a_value_that_breaks_its_rule_is_not_written)
 {
     char workspace[TEST_PATH_CAPACITY] = {0};
     char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
-    fake_vcs fake = {.available = true, .user_name = "M"};
+    /* A default is not a value that a user was told of, and is checked as one. */
+    fake_vcs fake = {.available = true, .user_name = "M\tM"};
     tb_vcs_registry *const registry = fake_registry(&fake);
 
     make_workspace(workspace, sizeof(workspace));
-    /* A directory named from a name whose binary breaks a rule. */
     tb_project_plan *const plan = make_plan(workspace, registry);
-    set(plan, TB_PROJECT_FIELD_DIRECTORY, "3d");
     TB_TEST_EXPECT_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
                         TB_PROJECT_WRITE_INVALID);
-    TB_TEST_EXPECT(tb_str_starts_with(message, "--name "));
+    TB_TEST_EXPECT(tb_str_starts_with(message, "--publisher "));
     TB_TEST_EXPECT_UINT(entries(workspace), ==, 0);
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);

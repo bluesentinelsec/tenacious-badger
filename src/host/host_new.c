@@ -63,9 +63,10 @@ typedef struct tb_new_choice
     bool later;
 } tb_new_choice;
 
-/* The four types of decision 0010. */
+/* What decision 0010 has four types for, of which a game is an app. */
 static const tb_new_choice tb_new_types[] = {
-    {"app", "a game or a multi-media application", false},
+    {"app", "a desktop application: a window, menus and buttons", false},
+    {"game", "a game, or a multi-media application on the whole display", false},
     {"tool", "a command-line program", false},
     {"library", "a shared library, for programs to link", false},
     {"plugin", "one tool of the studio", true},
@@ -1013,14 +1014,14 @@ int tb_host_command_new(const tb_command_call *call)
     const tb_cli_option options[] = {
         {.long_name = "name",
          .name = "TEXT",
-         .help = "The display name, from which the others are derived. Default: My Game, My "
-                 "Tool or My Library, or the name of --directory.",
+         .help = "The display name, from which the others are derived. Default: My App, My "
+                 "Game, My Tool or My Library, or the name of --directory.",
          .text = &flags.values[TB_PROJECT_FIELD_NAME]},
         {.long_name = "type",
          .name = "TYPE",
-         .help = "The kind of project: app, a game or a multi-media application; tool, a "
-                 "command-line program; or library, a shared library (plugin comes later). "
-                 "Default: app.",
+         .help = "The kind of project: app, a desktop application; game, a game or a multi-media "
+                 "application; tool, a command-line program; or library, a shared library (plugin "
+                 "comes later). Default: app.",
          .text = &flags.values[TB_PROJECT_FIELD_TYPE]},
         {.long_name = "language",
          .name = "LANGUAGE",
@@ -1110,7 +1111,8 @@ int tb_host_command_new(const tb_command_call *call)
     const tb_cli_command command = {
         .name = call->name,
         .description =
-            "Create a project: a game, a command-line tool or a shared library, in C unless "
+            "Create a project: a desktop application, a game, a command-line tool or a shared "
+            "library, in C unless "
             "--language says "
             "otherwise, that builds and passes its tests as it is. It has a manifest, a README, "
             "a repository and, unless --no-scaffold, example code to replace. Every value is a "

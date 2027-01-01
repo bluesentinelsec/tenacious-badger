@@ -143,6 +143,8 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     game = ['src/game.c', 'src/game.h']
     player = ['data/player.png', 'src/player/player.c', 'src/player/player.h',
               'src/player/player_test.c']
+    window = ['src/window.c', 'src/window.h', 'src/window_test.c']
+    words = ['src/words/words.c', 'src/words/words.h', 'src/words/words_test.c']
     greeting = ['src/greeting/greeting.c', 'src/greeting/greeting.h',
                 'src/greeting/greeting_test.c']
 
@@ -150,11 +152,16 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
         return [file.replace('.c', '.cpp') if file.endswith('.c') else file for file in files]
 
     for name, kind, options, files in [
-            ('Star-Road', 'app', [], common + game + player),
-            ('Bare-Road', 'app', ['--no-scaffold'], common + game + ['src/game_test.c']),
+            ('Word-Pad', 'app', [], common + window + words),
+            ('Bare-Pad', 'app', ['--no-scaffold'], common + window),
+            ('Star-Road', 'game', ['--type', 'game'], common + game + player),
+            ('Bare-Road', 'game', ['--type', 'game', '--no-scaffold'],
+             common + game + ['src/game_test.c']),
             ('Word-Count', 'tool', ['--type', 'tool'], common + greeting),
             ('Bare-Count', 'tool', ['--type', 'tool', '--no-scaffold'], common + ['src/project_test.c']),
-            ('Cpp-Road', 'app', ['--language', 'cpp'], in_cpp(common + game + player)),
+            ('Cpp-Pad', 'app', ['--language', 'cpp'], in_cpp(common + window + words)),
+            ('Cpp-Road', 'game', ['--language', 'cpp', '--type', 'game'],
+             in_cpp(common + game + player)),
             ('Cpp-Count', 'tool', ['--language', 'c++', '--type', 'tool'],
              in_cpp(common + greeting))]:
         language = 'cpp' if '--language' in options else 'c'
@@ -165,11 +172,17 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
                       for path in (root / name).rglob('*') if path.is_file())
         expect(made == sorted(files), f'the files of {name}', made)
         manifest = json.loads((root / name / 'project.json').read_text(encoding='utf-8'))
-        expect(manifest['type'] == kind and manifest['language'] == language, name,
+        # A game is an app that begins with another program, and is listed among the games.
+        expect(manifest['type'] == ('app' if kind == 'game' else kind) and manifest['language'] == language, name,
                manifest)
         expect(manifest['engine'] == 'latest', name, manifest)
+        listed = manifest['platforms']['linux']['categories']
+        expect(manifest['platforms']['linux']['project_license'] == manifest['license'] == 'MIT',
+               name, manifest)
+        expect(listed == (['Utility'] if kind == 'app' else ['Game']), name, manifest)
     for options in [['--type', 'library', '--language', 'ruby'], ['--type', 'plugin'],
-                    ['--type', 'app', '--language', 'ruby']]:
+                    ['--type', 'app', '--language', 'ruby'],
+                    ['--type', 'game', '--language', 'ruby']]:
         status, out, err = run(root, 'new', '--name', 'Later', '--yes', *options)
         expect(status == 2 and 'not implemented yet' in err, f'{options}: {status}', out + err)
     expect(not (root / 'Later').exists(), 'nothing made of a kind that is not implemented')

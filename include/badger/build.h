@@ -54,20 +54,18 @@ typedef enum tb_build_data
     TB_BUILD_DATA_ARCHIVE  /**< In `<binary>.bpk` beside the program. */
 } tb_build_data;
 
-/** @brief How to build. Zero-initialize with #TB_BUILD_OPTIONS_INIT. */
-typedef struct tb_build_options
+/** @brief How the files that belong to a program ship with it, and the key they are obfuscated
+ * with. At most one of the four that give a key is given, and any of them asks for
+ * obfuscation. Zero-initialize with #TB_BUILD_FILES_INIT for what the manifest says. */
+typedef struct tb_build_files
 {
-    /** Required, borrowed for the call: the project's directory, absolute. */
-    const char *directory;
-    /** Where results go, borrowed; NULL for `out` in the project. A relative
-     * path is from the project's directory. */
-    const char *output;
-    /** Where the data goes. */
-    tb_build_data data;
-    /** Obfuscate the data, as the manifest's `build.obfuscate` may also ask. */
+    tb_build_data data; /**< Where they go. */
+    /** Obfuscate them, as the manifest's `build.obfuscate` may also ask. With no key given,
+     * it is made from the password in the environment's `BADGER_PACKAGE_PASSWORD`, or else
+     * read from `.badger/package.key` in the project, which is made once. */
     bool obfuscate;
-    /** The file of the key, 64 hexadecimal digits, made when it is missing;
-     * NULL for `.badger/package.key` in the project. Borrowed. */
+    /** The file of the key, 64 hexadecimal digits, made when it is missing; NULL for none.
+     * Borrowed. */
     const char *key_file;
     /** A password the key is made from, borrowed; NULL for none. Never
      * compiled in: the key is the SHA-256 of a fixed label and it. */
@@ -76,6 +74,21 @@ typedef struct tb_build_options
     const char *password_file;
     /** A fresh random key for this build only. */
     bool random_key;
+} tb_build_files;
+
+/** @brief What the manifest says, with nothing given. */
+#define TB_BUILD_FILES_INIT {TB_BUILD_DATA_DEFAULT, false, NULL, NULL, NULL, false}
+
+/** @brief How to build. Zero-initialize with #TB_BUILD_OPTIONS_INIT. */
+typedef struct tb_build_options
+{
+    /** Required, borrowed for the call: the project's directory, absolute. */
+    const char *directory;
+    /** Where results go, borrowed; NULL for `out` in the project. A relative
+     * path is from the project's directory. */
+    const char *output;
+    /** How its data ships. */
+    tb_build_files files;
     /** An unoptimized build with symbols, in place of a release build. */
     bool debug;
     /** The target, as `windows-x64`, borrowed; NULL for the host's. Only the
@@ -94,8 +107,7 @@ typedef struct tb_build_options
 
 /** @brief Options with every field at its default. */
 #define TB_BUILD_OPTIONS_INIT                                                                      \
-    {NULL,  NULL, TB_BUILD_DATA_DEFAULT, false, NULL, NULL, NULL, false, false, NULL,              \
-     false, NULL, TB_COLOR_AUTO}
+    {NULL, NULL, TB_BUILD_FILES_INIT, false, NULL, false, NULL, TB_COLOR_AUTO}
 
 /**
  * @brief Build a tool project to ship, for the host.

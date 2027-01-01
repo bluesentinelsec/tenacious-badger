@@ -9,7 +9,6 @@
 #include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/random.h"
-#include "badger/sha256.h"
 #include "badger/str.h"
 
 #include <stdbool.h>
@@ -22,53 +21,8 @@
 #define TB_BUILD_PASSWORD_VARIABLE "BADGER_PACKAGE_PASSWORD"
 /* The key file a project keeps when none is named, made once. */
 #define TB_BUILD_DEFAULT_KEY_FILE ".badger/package.key"
-/* What a password is hashed after, as cmake/BadgerPackageKey.cmake does. */
-#define TB_BUILD_KEY_LABEL "Tenacious Badger package key v1:"
 /* Hexadecimal digits of a key. */
 #define TB_BUILD_KEY_DIGITS (TB_PACKAGE_KEY_SIZE * 2)
-
-static int tb_build_hex_value(char digit)
-{
-    if (digit >= '0' && digit <= '9')
-    {
-        return digit - '0';
-    }
-    if (digit >= 'a' && digit <= 'f')
-    {
-        return digit - 'a' + 10;
-    }
-    if (digit >= 'A' && digit <= 'F')
-    {
-        return digit - 'A' + 10;
-    }
-    return -1;
-}
-
-/* The key in 64 hexadecimal digits at the start of `text`, before its line
- * ends; false when it holds anything else. */
-static bool tb_build_parse_key(const char *text, size_t length, uint8_t key[TB_PACKAGE_KEY_SIZE])
-{
-    size_t end = 0;
-    while (end < length && text[end] != '\n' && text[end] != '\r')
-    {
-        end++;
-    }
-    if (end != TB_BUILD_KEY_DIGITS)
-    {
-        return false;
-    }
-    for (size_t index = 0; index < TB_PACKAGE_KEY_SIZE; index++)
-    {
-        int high = tb_build_hex_value(text[index * 2]);
-        int low = tb_build_hex_value(text[index * 2 + 1]);
-        if (high < 0 || low < 0)
-        {
-            return false;
-        }
-        key[index] = (uint8_t)(high * 16 + low);
-    }
-    return true;
-}
 
 static void tb_build_key_hex(const uint8_t key[TB_PACKAGE_KEY_SIZE],
                              char hex[TB_BUILD_KEY_DIGITS + 2])
@@ -81,16 +35,6 @@ static void tb_build_key_hex(const uint8_t key[TB_PACKAGE_KEY_SIZE],
     }
     hex[TB_BUILD_KEY_DIGITS] = '\n';
     hex[TB_BUILD_KEY_DIGITS + 1] = '\0';
-}
-
-/* The key from a password: SHA-256 of the label and the password. */
-static void tb_build_key_from_password(const char *password, uint8_t key[TB_PACKAGE_KEY_SIZE])
-{
-    tb_sha256_state hash = TB_ZERO;
-    tb_sha256_init(&hash);
-    tb_sha256_update(&hash, TB_BUILD_KEY_LABEL, sizeof(TB_BUILD_KEY_LABEL) - 1);
-    tb_sha256_update(&hash, password, tb_str_length(password));
-    tb_sha256_final(&hash, key);
 }
 
 /* The key of a key file, made with a new random key when it is missing;
@@ -127,10 +71,11 @@ static bool tb_build_key_from_file(tb_build_session *session, const char *path)
                            path);
             return false;
         }
-        tb_build_say(session, "Made a new package key: %s (keep it; it reads the data)\n", path);
+        /* Not on standard output, which holds the path of what was built and nothing else. */
+        tb_build_error(session, "Made a new package key: %s (keep it; it reads the data)\n", path);
         return true;
     }
-    bool parsed = text != NULL && tb_build_parse_key((const char *)text, size, session->key);
+    bool parsed = text != NULL && tb_package_key_from_hex((const char *)text, size, session->key);
     tb_free(text);
     if (!parsed)
     {
@@ -164,42 +109,12 @@ static char *tb_build_read_password(tb_build_session *session, const char *path)
     return password;
 }
 
-/* Says that a key was given to a build that does not obfuscate. */
-static int tb_build_key_unused(tb_build_session *session, const char *flag)
-{
-    tb_build_error(session,
-                   "badger build: error: %s gives a key, but the data is not obfuscated: "
-                   "add --obfuscate, or \"obfuscate\": true under \"build\" in "
-                   "project.json [key]\n",
-                   flag);
-    return TB_BUILD_EXIT_USAGE;
-}
-
-/* The flag that gave a key. */
-static const char *tb_build_key_flag(const tb_build_options *options)
-{
-    if (options->random_key)
-    {
-        return "--random-key";
-    }
-    if (options->password != NULL)
-    {
-        return "--password";
-    }
-    if (options->key_file != NULL)
-    {
-        return "--key-file";
-    }
-    return "--password-file";
-}
-
-/* Which source the key comes from: the flags', or else the environment's,
- * or else the default key file; false, said, for more than one flag. */
+/* How many of the flags that give a key were given; false, said, for more than one. */
 static bool tb_build_key_sources(tb_build_session *session, size_t *given)
 {
-    const tb_build_options *options = session->options;
-    *given = (options->key_file != NULL ? 1u : 0u) + (options->password != NULL ? 1u : 0u) +
-             (options->password_file != NULL ? 1u : 0u) + (options->random_key ? 1u : 0u);
+    const tb_build_files *const files = &session->options->files;
+    *given = (files->key_file != NULL ? 1u : 0u) + (files->password != NULL ? 1u : 0u) +
+             (files->password_file != NULL ? 1u : 0u) + (files->random_key ? 1u : 0u);
     if (*given > 1)
     {
         tb_build_error(session, "badger build: error: give one of --key-file, --password, "
@@ -209,88 +124,111 @@ static bool tb_build_key_sources(tb_build_session *session, size_t *given)
     return true;
 }
 
-/* Writes the key where the runner reads it to compile it in; false, said. */
-static bool tb_build_hand_key_to_runner(tb_build_session *session)
+bool tb_build_write_key(tb_build_session *session, const char *path)
 {
     char hex[TB_BUILD_KEY_DIGITS + 2] = {0};
+    size_t size = 0;
+    uint8_t *const kept = tb_build_is_file(path) ? tb_build_read_file(path, &size) : NULL;
+    bool written = true;
+
     tb_build_key_hex(session->key, hex);
-    session->key_file = tb_build_join(session->work, "package.key");
-    bool written = tb_build_make_directories(session->work) &&
-                   tb_build_write_file(session->key_file, hex, TB_BUILD_KEY_DIGITS + 1);
+    /* One that is there already is left as it is, with its time, which builds go by. */
+    if (kept == NULL || size != TB_BUILD_KEY_DIGITS + 1 || memcmp(kept, hex, size) != 0)
+    {
+        written = tb_build_write_file(path, hex, TB_BUILD_KEY_DIGITS + 1);
+    }
     memset(hex, 0, sizeof(hex));
+    tb_free(kept);
     if (!written)
     {
-        tb_build_error(session, "badger build: error: %s could not be written [key]\n",
-                       session->key_file);
+        tb_build_error(session, "badger build: error: %s could not be written [key]\n", path);
     }
     return written;
 }
 
+bool tb_build_hand_key_to_runner(tb_build_session *session)
+{
+    if (!session->obfuscate)
+    {
+        return true;
+    }
+    session->key_file = tb_build_join(session->work, "package.key");
+    return tb_build_make_directories(session->work) &&
+           tb_build_write_key(session, session->key_file);
+}
+
+/* A key for this build and no other. False, said. */
+static bool tb_build_key_at_random(tb_build_session *session)
+{
+    if (!tb_random_bytes(session->key, sizeof(session->key)))
+    {
+        /* coverage-off: only a system with no source of random bytes gives none */
+        tb_build_error(session, "badger build: error: the system gave no random bytes for a "
+                                "key [key]\n");
+        return false;
+        /* coverage-on */
+    }
+    tb_build_error(session, "Obfuscating with a random key: ship the program and its data "
+                            "together\n");
+    return true;
+}
+
+/* The key of the password that was given. False, said. */
+static bool tb_build_key_of_password(tb_build_session *session)
+{
+    const tb_build_files *const files = &session->options->files;
+    char *const password = files->password != NULL
+                               ? tb_str_dup(NULL, files->password)
+                               : tb_build_read_password(session, files->password_file);
+    if (password == NULL)
+    {
+        return false;
+    }
+    tb_package_key_from_password(password, session->key);
+    memset(password, 0, tb_str_length(password));
+    tb_str_free(NULL, password);
+    return true;
+}
+
 int tb_build_resolve_key(tb_build_session *session)
 {
-    const tb_build_options *options = session->options;
+    const tb_build_files *const files = &session->options->files;
+    const char *const environment = getenv(TB_BUILD_PASSWORD_VARIABLE);
     size_t given = 0;
+    bool good = true;
+
     if (!tb_build_key_sources(session, &given))
     {
         return TB_BUILD_EXIT_USAGE;
     }
-    session->obfuscate = options->obfuscate || session->project.obfuscate;
-    if (options->data != TB_BUILD_DATA_DEFAULT)
+    session->obfuscate = files->obfuscate || given > 0 || session->project.obfuscate;
+    if (files->data != TB_BUILD_DATA_DEFAULT)
     {
-        session->project.data = options->data;
+        session->project.data = files->data;
     }
     if (!session->obfuscate)
     {
-        if (given == 0)
-        {
-            return TB_BUILD_EXIT_SUCCESS;
-        }
-        return tb_build_key_unused(session, tb_build_key_flag(options));
+        return TB_BUILD_EXIT_SUCCESS;
     }
-    const char *environment = getenv(TB_BUILD_PASSWORD_VARIABLE);
-    bool good = true;
-    if (options->random_key)
+    if (files->random_key)
     {
-        good = tb_random_bytes(session->key, sizeof(session->key));
-        if (!good)
-        {
-            tb_build_error(session, "badger build: error: the system gave no random bytes for a "
-                                    "key [key]\n");
-        }
-        else
-        {
-            tb_build_say(session, "Obfuscating with a random key: ship the program and its data "
-                                  "together\n");
-        }
+        good = tb_build_key_at_random(session);
     }
-    else if (options->password != NULL || options->password_file != NULL)
+    else if (files->password != NULL || files->password_file != NULL)
     {
-        char *password = options->password != NULL
-                             ? tb_str_dup(NULL, options->password)
-                             : tb_build_read_password(session, options->password_file);
-        good = password != NULL;
-        if (good)
-        {
-            tb_build_key_from_password(password, session->key);
-            memset(password, 0, tb_str_length(password));
-            tb_str_free(NULL, password);
-        }
+        good = tb_build_key_of_password(session);
     }
-    else if (options->key_file == NULL && environment != NULL && environment[0] != '\0')
+    else if (files->key_file == NULL && environment != NULL && environment[0] != '\0')
     {
-        tb_build_key_from_password(environment, session->key);
+        tb_package_key_from_password(environment, session->key);
     }
     else
     {
-        const char *named = options->key_file;
-        char *path = named == NULL ? tb_build_join(session->directory, TB_BUILD_DEFAULT_KEY_FILE)
-                                   : tb_str_dup(NULL, named);
+        char *const path = files->key_file == NULL
+                               ? tb_build_join(session->directory, TB_BUILD_DEFAULT_KEY_FILE)
+                               : tb_str_dup(NULL, files->key_file);
         good = tb_build_key_from_file(session, path);
         tb_str_free(NULL, path);
     }
-    if (good && tb_build_hand_key_to_runner(session))
-    {
-        return TB_BUILD_EXIT_SUCCESS;
-    }
-    return TB_BUILD_EXIT_FAILURE;
+    return good ? TB_BUILD_EXIT_SUCCESS : TB_BUILD_EXIT_FAILURE;
 }

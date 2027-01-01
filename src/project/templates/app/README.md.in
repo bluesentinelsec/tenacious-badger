@@ -2,19 +2,26 @@
 
 @DESCRIPTION@
 
-It is written in @LANGUAGE@ with badger, and needs CMake and a @LANGUAGE@ compiler to build.
-badger's library is fetched by the first build, and compiled with it.
+It is written in @LANGUAGE@ with [badger](https://github.com/bluesentinelsec/tenacious-badger). To
+work on it, install the [`badger` command](https://github.com/bluesentinelsec/tenacious-badger/releases),
+[CMake](https://cmake.org/download) and a @LANGUAGE@ compiler: Visual Studio on Windows, Xcode's command
+line tools on macOS, or GCC or Clang on Linux. The first build fetches badger's library, and compiles
+it with the project.
 
-## Build it, run it and test it
+## Work on it
 
-```
-badger run
-badger test
-badger package
-```
+| To | Run |
+| --- | --- |
+| Build it and run it | `badger run` |
+| Test it | `badger test` |
+@EXAMPLE@| Run the tests whose names hold a word | `badger test --run player` |
+| Build it as it ships | `badger build --release` |
+| Package it for this system | `badger package` |
+| Package it with symbols, to debug | `badger package --debug` |
+@CI@| Release it | `badger release` |
 
-`badger run` builds what changed first. `badger package` makes the archive that people
-download, and writes where it is.
+`badger run` builds what changed first. A package is one archive for people to download, in
+`out/dist`, and the program in it needs nothing else.
 
 @EXAMPLE@The arrow keys, or a gamepad, move the player.
 `badger run --args --display.window_mode=windowed` opens it in a window, in place of the
@@ -29,6 +36,27 @@ cmake --build out/build
 ctest --test-dir out/build -C Debug
 ```
 
+## Change it
+
+- **Add code**: put `.@EXTENSION@` and `.h` files in `src/`, or in a directory of its own there. The next
+  build finds them: there is no list to keep. A header is included by its path from `src/`.
+- **Add a test**: put `enemy_test.@EXTENSION@` beside `enemy.@EXTENSION@`, with `TB_TEST(enemy, it_falls)`
+  in it. It never ships.
+- **Add art or sound**: put it in `data/`, and read it as `data/player.png`.
+- **Change its name, version, icon or publisher**: `project.json` has them all.
+
+@CI@## Release it
+@CI@
+@CI@1. Raise `project_version` in `project.json`, the one place that has it: `1.2.0`, or `1.3.0-beta.1`
+@CI@   for one to try ([semantic versioning](https://semver.org)). Commit it.
+@CI@2. Run `badger release`.
+@CI@
+@CI@That tags `v1.2.0` and pushes it. GitHub then builds, tests and packages it on Windows, macOS
+@CI@and Linux, and publishes the packages under Releases, with their checksums. The name of each
+@CI@says what it is for: `@BINARY@-1.2.0-windows-x64.zip`, and `-debug` at the end of one with symbols.
+@CI@Each push to the main branch, and each pull request, is built and tested too, and its packages
+@CI@are under Actions.
+@CI@
 ## Which badger it is built with
 
 `engine` in `project.json` says it: `latest`, the newest release when it is fetched, or one
@@ -41,6 +69,7 @@ badger build --engine 0.14.0
 
 `badger upgrade` moves the project to the newest. `--engine` is for that build alone, and
 takes the directory of a copy of badger too.
+@CI@On GitHub, `.github/actions/badger/action.yml` says which `badger` command is used.
 
 ## Where things are
 
@@ -49,14 +78,16 @@ takes the directory of a copy of badger too.
 - `cmake/badger.cmake`: fetches badger's library, the one that `engine` in `project.json` names.
 - `src/main.@EXTENSION@`: where the program starts. It is thin, and tests are built without it.
 - `src/game.@EXTENSION@`: the game: what happens as it starts, at each step of its time, and in
-  each frame. For an application that is no game, have it use `tb_app_profile_desktop()`.
+  each frame.
 @EXAMPLE@- `src/player/`: a part of the game in a directory of its own, with its test beside it.
 - `src/**/*_test.@EXTENSION@`: tests, beside what they test. They never ship.
-- `data/`: art, sound and whatever else the program reads. It ships inside the program,
-  which reads it by the names it has here, such as `data/player.png`.
+- `data/`: art, sound and whatever else the program reads, by the names it has here, such as
+  `data/player.png`. While you work, the program reads the directory itself, so that a file you
+  change is there at its next start. A release has the files with it, compressed, as `"build"`
+  in `project.json` says: `"directories"` names others, `"data": "archive"` puts them in one
+  file beside the program, and `"obfuscate": true` hides them, by the password in
+  `BADGER_PACKAGE_PASSWORD` where there is one.
+@CI@- `.github/`: what GitHub runs.
 - `out/` and `.badger/`: what is built. They are not committed.
-
-Files that are added to `src/` and `data/` are found by the next build. There is no list
-to keep.
 
 @COPYRIGHT@. Licensed under @LICENSE@.

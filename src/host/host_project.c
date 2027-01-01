@@ -53,6 +53,62 @@ tb_cli_option tb_host_engine_option(const char **engine)
     return option;
 }
 
+/* --data's choices, in the order of tb_build_data after its default. */
+static const char *const tb_host_data_choices[] = {"embed", "archive"};
+
+tb_cli_option tb_host_files_option(tb_host_files_given *files, tb_host_files_flag flag)
+{
+    const tb_cli_option options[] = {
+        {.short_name = 'd',
+         .long_name = "data",
+         .help = "Where the program's files go: embed has them inside the program; archive "
+                 "writes <binary>.bpk beside it. The manifest's build.data, or embed.",
+         .choice = &files->data,
+         .choices = tb_host_data_choices,
+         .choice_count = TB_CLI_COUNT_OF(tb_host_data_choices),
+         .given = &files->data_given},
+        {.long_name = "obfuscate",
+         .help = "Obfuscate the files with a key that the program has inside it, hidden: the "
+                 "one of BADGER_PACKAGE_PASSWORD, or of .badger/package.key, made once. This "
+                 "deters casual extraction; it is not security.",
+         .flag = &files->files.obfuscate},
+        {.long_name = "key-file",
+         .name = "PATH",
+         .help = "Obfuscate with this key, 64 hexadecimal digits; made when it is missing.",
+         .text = &files->files.key_file},
+        {.long_name = "password",
+         .name = "TEXT",
+         .help = "Obfuscate with the key a password gives. Neither is in the program as it is. "
+                 "It may be kept in your shell's history: prefer --password-file or "
+                 "BADGER_PACKAGE_PASSWORD.",
+         .text = &files->files.password},
+        {.long_name = "password-file",
+         .name = "PATH",
+         .help = "The same, with the password in the first line of a file.",
+         .text = &files->files.password_file},
+        {.long_name = "random-key",
+         .help = "Obfuscate with a fresh random key, for this build alone.",
+         .flag = &files->files.random_key},
+    };
+    return options[flag];
+}
+
+tb_build_files tb_host_take_files(const tb_command_call *call, const tb_host_files_given *files)
+{
+    tb_build_files taken = files->files;
+    if (files->data_given)
+    {
+        taken.data = files->data == 0 ? TB_BUILD_DATA_EMBED : TB_BUILD_DATA_ARCHIVE;
+    }
+    if (taken.password != NULL)
+    {
+        tb_command_diagnostic(call, "badger: warning: --password may be kept in your shell's "
+                                    "history; --password-file or BADGER_PACKAGE_PASSWORD keeps it "
+                                    "out [password]\n");
+    }
+    return taken;
+}
+
 bool tb_host_check_no_engine(const tb_command_call *call, const char *engine)
 {
     if (engine != NULL)

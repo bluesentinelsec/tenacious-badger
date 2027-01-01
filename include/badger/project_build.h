@@ -42,6 +42,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /** @brief What to build, and how. Zero-initialize with #TB_PROJECT_BUILD_OPTIONS_INIT. */
 typedef struct tb_project_build_options
@@ -65,10 +66,16 @@ typedef struct tb_project_build_options
      * goes in a directory of its own, such as `out/debug-0.14.0`, and leaves the
      * project's builds as they were. */
     const char *engine;
+    /** How the files of the project's `build.directories` ship with it. Unless something here
+     * says how, a build to debug has none of them: its program reads the directories
+     * themselves, so that a file that changes is seen without a build. The program is the
+     * same for either (tb_vfs_mount_carried(), badger/vfs.h). */
+    tb_build_files files;
 } tb_project_build_options;
 
 /** @brief Options with every field at its default. */
-#define TB_PROJECT_BUILD_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO, NULL}
+#define TB_PROJECT_BUILD_OPTIONS_INIT                                                              \
+    {NULL, false, false, NULL, TB_COLOR_AUTO, NULL, TB_BUILD_FILES_INIT}
 
 /**
  * @brief Build a project's program and its tests.
@@ -85,7 +92,8 @@ typedef struct tb_project_build_options
  * @param[out] program Optional: receives the path of the program that was built,
  * absolute, owned by the caller, who releases it with tb_str_free(); NULL when
  * the build failed.
- * @return #TB_BUILD_EXIT_SUCCESS, or #TB_BUILD_EXIT_FAILURE, said.
+ * @return #TB_BUILD_EXIT_SUCCESS; or, said, #TB_BUILD_EXIT_USAGE for more than one key, or
+ * #TB_BUILD_EXIT_FAILURE for anything else.
  * @par Threading Stage-owned by the calling thread for the build.
  */
 TB_API int tb_project_build(const tb_project_build_options *options, char **program);
@@ -108,21 +116,54 @@ TB_API int tb_project_build(const tb_project_build_options *options, char **prog
 TB_API int tb_project_run(const tb_project_build_options *options, const char *const *arguments,
                           size_t argument_count);
 
+/** @brief Which of a project's tests to run, and how. Zero-initialize with
+ * #TB_PROJECT_TEST_OPTIONS_INIT, which runs every one. A test's name is `suite.case`. */
+typedef struct tb_project_test_options
+{
+    /** Only the tests whose names hold this text; NULL for every one. Borrowed, as all the
+     * text here is. */
+    const char *run;
+    /** `run` is the whole name of a test. Not read without `run`. */
+    bool exact;
+    /** Leave out the tests whose names hold this text; NULL for none. */
+    const char *skip;
+    /** Only the tests that failed when they last ran. `run` and `skip` are
+     * then not read. */
+    bool failed;
+    /** Write the names of the tests that would run, one to a line on the console's output, and
+     * run none. */
+    bool list;
+    /** Start no more tests once one has failed. */
+    bool fail_fast;
+    /** Run each test as many times as this, or until it fails, to find one that fails now and
+     * then; 0 is once. */
+    uint32_t repeat;
+    /** How many tests run at once; 0 for as many as the machine has processors. */
+    uint32_t jobs;
+    /** Write a report here too, in JUnit's XML, which CI systems and editors read; from the
+     * project's directory, unless absolute. NULL for none. */
+    const char *junit;
+} tb_project_test_options;
+
+/** @brief Every test, once. */
+#define TB_PROJECT_TEST_OPTIONS_INIT {NULL, false, NULL, false, false, false, 0, 0, NULL}
+
 /**
  * @brief Build a project, then run its tests: every `*_test.c` under `src/`.
  *
  * Each case runs in a process of its own, by CTest, which reports on the
- * process's own standard output.
+ * process's own standard output, with all that a test wrote where the build is verbose, and
+ * what a failing one wrote in any case.
  *
  * @param options Required; `options->directory` is required.
- * @param text Runs only the tests whose names, `suite.case`, hold this text; NULL
- * for every one.
- * @return #TB_BUILD_EXIT_SUCCESS when every test passed, or the project has none;
- * #TB_BUILD_EXIT_FAILURE when one failed, when none holds `text`, or when the
- * project was not built, said.
+ * @param tests Which tests, and how; NULL for every one, once.
+ * @return #TB_BUILD_EXIT_SUCCESS when every test that ran passed, or the project has none, or
+ * none failed last; #TB_BUILD_EXIT_FAILURE when one failed, when `run` or `skip` leaves none, or
+ * when the project was not built, said.
  * @par Threading Stage-owned by the calling thread until the tests end.
  */
-TB_API int tb_project_test(const tb_project_build_options *options, const char *text);
+TB_API int tb_project_test(const tb_project_build_options *options,
+                           const tb_project_test_options *tests);
 
 /**
  * @brief Move a project to another engine than the one it is built with: what its
@@ -167,10 +208,14 @@ typedef struct tb_project_package_options
     /** Package the debug build, with what a debugger reads: for a tester, or to find what
      * goes wrong on another machine. Otherwise the release build, which has none of it. */
     bool debug;
+    /** How the project's files ship: as its manifest says, unless this does. A package has
+     * them with it in a debug build too. */
+    tb_build_files files;
 } tb_project_package_options;
 
 /** @brief Options with every field at its default. */
-#define TB_PROJECT_PACKAGE_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO, NULL, false}
+#define TB_PROJECT_PACKAGE_OPTIONS_INIT                                                            \
+    {NULL, false, false, NULL, TB_COLOR_AUTO, NULL, false, TB_BUILD_FILES_INIT}
 
 /**
  * @brief Package a project's program for people to download and run on systems like
@@ -197,7 +242,8 @@ typedef struct tb_project_package_options
  * @param options Required; `options->directory` is required.
  * @param[out] archive Optional: receives the archive's path, absolute, owned by the
  * caller, who releases it with tb_str_free(); NULL when it failed.
- * @return #TB_BUILD_EXIT_SUCCESS, or #TB_BUILD_EXIT_FAILURE, said.
+ * @return #TB_BUILD_EXIT_SUCCESS; or, said, #TB_BUILD_EXIT_USAGE for more than one key, or
+ * #TB_BUILD_EXIT_FAILURE for anything else.
  * @par Threading Stage-owned by the calling thread until it returns.
  */
 TB_API int tb_project_package(const tb_project_package_options *options, char **archive);

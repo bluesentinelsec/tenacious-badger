@@ -112,6 +112,10 @@ with tempfile.TemporaryDirectory(prefix='tb-message-box-') as directory:
         blind = {name: value for name, value in environment.items()
                  if name not in ('DISPLAY', 'WAYLAND_DISPLAY')}
         assert start(['tell', 'Title', 'Message'], blind).wait(SECONDS) == 1
+        # Asked for one all the same, it says why there is none.
+        why = subprocess.run([probe, 'show', 'Title', 'Message'], capture_output=True, env=blind,
+                             timeout=SECONDS)
+        assert why.returncode == 1 and why.stdout.strip(), why
 
     message = 'A <b> & a "quote", caf\u00e9'
     status, said = shown(['tell', 'Probe', message], 'Probe', environment, temporary)
@@ -123,7 +127,7 @@ with tempfile.TemporaryDirectory(prefix='tb-message-box-') as directory:
     # A game says where the rest is, and it is there.
     # Its screens are missing, or, where there is no display to open, its window is.
     status, said = shown([], 'Probe game', environment, temporary)
-    reason = 'no window' if 'no window' in said and os.name != 'nt' else 'the program is damaged'
+    reason = 'no window' if 'no window' in said and os.name != 'nt' else 'it is damaged: get it again'
     assert status == 1 and reason in said, (status, said)
     log = Path(said.split('More is written in ')[1].splitlines()[0])
     # Windows asks its shell for the player's directory, which no variable moves:

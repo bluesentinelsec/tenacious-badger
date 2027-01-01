@@ -33,10 +33,10 @@
  * else the version-control system's user handle (git's `github.user`), or the
  * publisher's name made a handle.
  *
- * **What is made**: an app, which is a game until it is made something else,
- * and a command-line tool, both in C or in C++; and a command-line tool in
- * Ruby. An app in Ruby, a library and a plugin are refused as not implemented
- * yet.
+ * **What is made**: a desktop application (`app`), a game (`game`, whose manifest's
+ * type is `app` too), a command-line tool and a shared library, each in C or in C++; and
+ * a command-line tool in Ruby. The others in Ruby, and a plugin, are refused as not
+ * implemented yet.
  *
  * **What is written** for every project:
  * - `project.json`, the manifest, written in full by the data model
@@ -51,9 +51,10 @@
  * installed badger build as it is, and whose first tests pass:
  * - `CMakeLists.txt`, which lists no file: `badger_project()` finds them
  *   (docs/projects.md);
- * - `src/main.c`, the entry point; for an app, `src/game.c` and `src/game.h`;
+ * - `src/main.c`, the entry point; for an app, `src/window.c` and `src/window.h`, and for a
+ *   game, `src/game.c` and `src/game.h`;
  * - unless the examples are left out (`--no-scaffold`), a directory of code with
- *   its test beside it, `src/player/` or `src/greeting/`, and for an app a
+ *   its test beside it, `src/words/`, `src/player/` or `src/greeting/`, and for a game a
  *   picture it draws, `data/player.png`.
  *
  * **In C++** (decision 0057), the same, with `.cpp` for `.c`, for a C++ compiler
@@ -121,7 +122,7 @@
 typedef enum tb_project_field
 {
     TB_PROJECT_FIELD_NAME,     /**< The display name, free text. */
-    TB_PROJECT_FIELD_TYPE,     /**< The type: `app`, `tool` or `library`. */
+    TB_PROJECT_FIELD_TYPE,     /**< The type: `app`, `game`, `tool` or `library`. */
     TB_PROJECT_FIELD_LANGUAGE, /**< What it is written in: `c`, `cpp` or `c++`, which is `cpp`; or
                                   `ruby` for a tool. */
     TB_PROJECT_FIELD_VERSION,  /**< The starting version, a semantic version. */

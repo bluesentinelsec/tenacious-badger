@@ -1,9 +1,11 @@
-/* In place of GitHub's command line, for the test of `badger new --github`: it adds the
+/* In place of GitHub's command line, for the tests of `badger new --github` and `badger
+ * release`: it adds the
  * arguments it is given to the file FAKE_GH_LOG names, a line for each run, and answers as
  * FAKE_GH says. It reaches no network and makes nothing. */
 #include "badger/environment.h"
 #include "badger/file.h"
 #include "badger/fmt.h"
+#include "badger/process.h"
 #include "badger/str.h"
 
 #include <stdbool.h>
@@ -58,6 +60,16 @@ static int create(const char *mode)
                                          : EXIT_SUCCESS;
 }
 
+static int release(const char *mode, const char *tag)
+{
+    if (tb_str_equal(mode, "taken"))
+    {
+        return fail("a release with the same tag name already exists: v1.0.0", EXIT_FAILURE);
+    }
+    (void)tb_fmt_print("https://github.com/someone/star-road/releases/tag/%s\n", tag);
+    return EXIT_SUCCESS;
+}
+
 /* A variable's value; empty when it is not set. */
 static void read_variable(const char *name, char *buffer, size_t capacity)
 {
@@ -68,7 +80,7 @@ static void read_variable(const char *name, char *buffer, size_t capacity)
     }
 }
 
-static bool write_log(const char *path, int count, char **arguments)
+static bool write_log(const char *path, size_t count, const char *const *arguments)
 {
     tb_file file = {0};
     uint64_t end = 0;
@@ -76,7 +88,7 @@ static bool write_log(const char *path, int count, char **arguments)
     char line[TEXT_CAPACITY] = {0};
     size_t used = 0;
 
-    for (int index = 1; index < count && used < sizeof(line); index++)
+    for (size_t index = 1; index < count && used < sizeof(line); index++)
     {
         used += tb_fmt_buffer(line + used, sizeof(line) - used, "%s%s", index > 1 ? "|" : "",
                               arguments[index]);
@@ -92,7 +104,7 @@ static bool write_log(const char *path, int count, char **arguments)
     return tb_file_close(&file) == TB_FS_OK && kept && written == used + 1;
 }
 
-int main(int count, char **arguments)
+static int answer(size_t count, const char *const *arguments)
 {
     char mode[TEXT_CAPACITY] = {0};
     char value[TEXT_CAPACITY] = {0};
@@ -113,9 +125,27 @@ int main(int count, char **arguments)
         read_variable("FAKE_GH_PROTOCOL", value, sizeof(value));
         (void)tb_fmt_print("%s\n", value);
     }
+    else if (tb_str_equal(arguments[1], "release") && count > 3)
+    {
+        status = release(mode, arguments[3]);
+    }
     else
     {
         status = create(mode);
     }
     return tb_fmt_flush() ? status : EXIT_FAILURE;
+}
+
+/* The arguments are read as UTF-8, as gh reads them, and not in Windows' code page. */
+int main(int count, char **values)
+{
+    tb_arguments arguments = TB_ARGUMENTS_INIT;
+    int status = EXIT_FAILURE;
+
+    if (tb_process_get_arguments(count, values, &arguments))
+    {
+        status = answer(arguments.count, arguments.values);
+        tb_process_release_arguments(&arguments);
+    }
+    return status;
 }

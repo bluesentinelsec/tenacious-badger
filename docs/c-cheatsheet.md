@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3276 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3285 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2213,6 +2213,7 @@ The virtual file system: one namespace of game files, made of mounted directorie
 - `tb_vfs_result tb_vfs_mount_directory(vfs, point, point_length, directory, priority)`: Mount a directory on disk, read live
 - `tb_vfs_result tb_vfs_mount_archive_file(vfs, point, point_length, path, key, priority)`: Mount an archive file
 - `tb_vfs_result tb_vfs_mount_archive_memory(vfs, point, point_length, bytes, length, key, priority)`: Mount an archive held in memory, such as one embedded in the executable
+- `tb_vfs_result tb_vfs_mount_carried(vfs, point, point_length, archive, priority, problem, capacity)`: Mount the files that belong to a program, wherever its build put them
 - `tb_vfs_result tb_vfs_open(vfs, name, length, allocator, stream)`: Open a file for reading, from the mount of highest priority that has it
 - `tb_vfs_result tb_vfs_query(tb_vfs *vfs, const char *name, size_t length, tb_vfs_info *info)`: Tell whether a name exists
 - `tb_vfs_result tb_vfs_list(vfs, directory, length, function, context)`: List a directory
@@ -2469,6 +2470,8 @@ The data model's files: a registry of typed records, and documents read, checked
 
 Packages: the engine's own archive of cooked assets, compressed and optionally obfuscated, read at offsets from many threads at once.
 
+- `void tb_package_key_from_password(const char *password, uint8_t key[TB_PACKAGE_KEY_SIZE])`: The key that a password gives
+- `bool tb_package_key_from_hex(const char *text, size_t length, uint8_t key[TB_PACKAGE_KEY_SIZE])`: The key that a key file holds
 - `tb_package_result tb_package_open(source, key, options, allocator, package)`: Open a package
 - `void tb_package_close(tb_package *package)`: Close a package and clear its key
 - `size_t tb_package_count(const tb_package *package)`: The number of entries
@@ -3397,7 +3400,7 @@ A project in C built, run, tested and packaged: what `badger build`, `badger run
 
 - `int tb_project_build(const tb_project_build_options *options, char **program)`: Build a project's program and its tests
 - `int tb_project_run(options, arguments, argument_count)`: Build a project, then run its program and wait for it to end
-- `int tb_project_test(const tb_project_build_options *options, const char *text)`: Build a project, then run its tests
+- `int tb_project_test(options, tests)`: Build a project, then run its tests
 - `int tb_project_upgrade(const tb_project_build_options *options)`: Move a project to another engine than the one it is built with
 - `int tb_project_package(const tb_project_package_options *options, char **archive)`: Package a project's program for people to download and run on systems like this one
 
@@ -3432,7 +3435,7 @@ The names a project is known by, made sane from a display name: its binary and d
 
 - `tb_name_result tb_name_check_binary(const char *name)`: Check a binary name
 - `tb_name_result tb_name_binary_from(const char *display, char *buffer, size_t capacity)`: Derive a binary name from a display name
-- `bool tb_name_suggest(const char *display, char *buffer, size_t capacity)`: Suggest a display name near one whose binary breaks a rule
+- `bool tb_name_binary_for(const char *display, const char *type, char *buffer, size_t capacity)`: Derive a binary name from any display name whatever, by one rule that anyone can work out
 - `bool tb_name_display_from_directory(const char *directory, char *buffer, size_t capacity)`: Derive a display name from a directory's name
 - `tb_name_result tb_name_handle_from(const char *publisher, char *buffer, size_t capacity)`: Derive a handle
 - `tb_name_result tb_name_identifier(handle, binary, buffer, capacity)`: Make an identifier, `io.github.<handle>.<binary, lowercase>`
@@ -4182,6 +4185,22 @@ Graphics presets: one choice that trades the picture for the frame rate.
 Low latency: how soon a frame shows the input it was made from.
 
 - `const tb_latency_reducer *tb_latency_reflex(void)`: NVIDIA Reflex
+
+### `badger/pack.h`
+
+Directories and files packed into one package (badger/package.h): the assets of a program, compressed, and obfuscated where a key is given, in one file that a VFS mounts (badger/vfs.h).
+
+- `bool tb_pack_write(const tb_pack_options *options, tb_stream *sink, tb_pack_report *report)`: Pack files into a stream
+- `bool tb_pack_write_file(options, path, report)`: Pack files into a file
+- `int tb_project_pack(const tb_project_pack_options *options)`: Pack directories and files into one package
+
+### `badger/project_release.h`
+
+A project's version released: tagged by its developer, and its packages published by the machines that made them.
+
+- `int tb_project_release(const tb_project_release_options *options, char **tag)`: Tag the version that a project's manifest says
+- `int tb_project_release_check(const tb_project_release_options *options, const char *tag)`: Whether a tag is the one of the version a project's manifest says
+- `int tb_project_release_publish(options, tag, url)`: Make a forge's release of a tag that it has, out of the project's packages in `out/dist`
 
 ### `badger/regex.h`
 

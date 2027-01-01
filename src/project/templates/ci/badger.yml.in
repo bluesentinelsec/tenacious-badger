@@ -1,0 +1,34 @@
+# Puts the badger command on PATH, from its release, for the workflows beside this.
+name: Install badger
+description: Download the badger command, compare it with its checksum, and put it on PATH
+
+runs:
+  using: composite
+  steps:
+    - name: Install badger
+      shell: bash
+      env:
+        # The badger that builds the project. To move to a newer one, change this.
+        BADGER_VERSION: "@BADGER_VERSION@"
+        BADGER_RELEASES: https://github.com/bluesentinelsec/tenacious-badger/releases/download
+      run: |
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Windows-X64) system=windows-x86_64.zip ;;
+          macOS-ARM64) system=macos-arm64.zip ;;
+          Linux-X64) system=linux-x86_64.tar.gz ;;
+          *) echo "::error::badger has no release for $RUNNER_OS on $RUNNER_ARCH"; exit 1 ;;
+        esac
+        mkdir "$RUNNER_TEMP/badger"
+        cd "$RUNNER_TEMP/badger"
+        archive="tenacious-badger-$BADGER_VERSION-$system"
+        for file in "$archive" SHA256SUMS; do
+          curl --fail --silent --show-error --location --retry 3 --output "$file" \
+            "$BADGER_RELEASES/v$BADGER_VERSION/$file"
+        done
+        # The archive's line of SHA256SUMS has to be the archive's own checksum.
+        grep --fixed-strings "$archive" SHA256SUMS | cut -c 1-64 > expected
+        cmake -E sha256sum "$archive" | cut -c 1-64 > actual
+        cmp expected actual
+        cmake -E tar xf "$archive"
+        program="$(find . -type f \( -name badger -o -name badger.exe \) | head -n 1)"
+        echo "$RUNNER_TEMP/badger/$(dirname "$program")" >> "$GITHUB_PATH"

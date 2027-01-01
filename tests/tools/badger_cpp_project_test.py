@@ -100,13 +100,20 @@ status, out, err = run(plain, 'run', '--args', 'Ann')
 expect(status == 0 and out == 'Hello, Ann!\n', 'C++ in a project in C', out, err)
 
 # A game, with its example and without: its tests pass, and it answers from its archive.
-game = make('Star-Road', '--language', 'c++')
+game = make('Star-Road', '--language', 'c++', '--type', 'game')
 status, out, err = run(game, 'test')
 expect(status == 0 and 'player.stops_at_the_side_of_the_screen' in out and 'warning' not in err,
        'a game is tested', out, err)
 status, out, err = run(game, 'package')
 expect(status == 0 and 'it runs from its archive' in err, 'a game is packaged', out, err)
-bare = make('Bare-Road', '--language', 'cpp', '--no-scaffold')
+bare = make('Bare-Road', '--language', 'cpp', '--type', 'game', '--no-scaffold')
 status, out, err = run(bare, 'build')
 expect(status == 0 and Path(out.strip()).is_file(), 'a bare game', out, err)
+
+# A desktop application, whose window is tested with none on the screen.
+for name, options, named in [('Word-Pad', [], 'window.counts_the_words_that_are_typed'),
+                             ('Bare-Pad', ['--no-scaffold'], 'window.greets')]:
+    application = make(name, '--language', 'cpp', *options)
+    status, out, err = run(application, 'test')
+    expect(status == 0 and named in out and 'warning' not in err, name, out, err)
 print('badger made, tested and packaged projects in C++, and said what was wrong with one.')

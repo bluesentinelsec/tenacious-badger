@@ -443,10 +443,16 @@ static const tb_data_field_info tb_data_repository_package_fields[] = {
 static const char *const tb_data_build_data[] = {"embed", "archive"};
 
 static const tb_data_field_info tb_data_build_fields[] = {
+    {.name = "directories",
+     .kind = TB_DATA_KIND_LIST,
+     .doc = "In C or C++: the directories of the project whose files the program carries, such as "
+            "art/levels, each under that name. data need not be there.",
+     .default_json = "[\"data\"]",
+     .element_kind = TB_DATA_KIND_STRING},
     {.name = "data",
      .kind = TB_DATA_KIND_ENUM,
      .doc = "Where its data goes: embed compiles it into the program; archive writes "
-            "<binary>.bpk beside it.",
+            "<binary>.bpk beside it. A debug build in C reads them where they are.",
      .default_json = "\"embed\"",
      .choices = tb_data_build_data,
      .choice_count = TB_DATA_COUNT_OF(tb_data_build_data)},
@@ -903,7 +909,7 @@ static void tb_data_migrate_project_1(tb_data_check *check, tb_data_node *root, 
         tb_data_set_copy(tb_data_put(root, "binary"), executable);
     }
     else if (name != NULL && tb_data_node_shape(name) == TB_DATA_STRING &&
-             tb_name_binary_from(tb_data_string(name, NULL), binary, sizeof(binary)) == TB_NAME_OK)
+             tb_name_binary_for(tb_data_string(name, NULL), "app", binary, sizeof(binary)))
     {
         tb_data_set_string(tb_data_put(root, "binary"), binary, tb_str_length(binary));
     }
