@@ -68,7 +68,7 @@ A project is one of four kinds (decision 0010):
 
 | Kind | What it is |
 | --- | --- |
-| `app` | A game or a multi-media application, started from a scene |
+| `app` | A program with a window: a desktop application, a game, or a multi-media application |
 | `tool` | A command-line program or a daemon: `main(args)` |
 | `library` | A shared library in C or C++, with the runtime inside it (decision 0061), or Ruby code other projects require |
 | `plugin` | One tool of the studio, exchanging files with the others |
@@ -121,7 +121,7 @@ say how that is proven, and decision
    - **Everything pluggable goes through a registry**: types, components, behaviors, script classes, scenes, demos, studio plugins, importers, exporters and RHI backends. A registry accepts entries at build time and at run time, and lists what it holds.
    - **Adding something never means editing a central list.** A new plugin, demo, component or backend is new files plus one registration.
    - **Every registered thing declares a version.** When a file outlives the code that wrote it, the registry migrates the file.
-9. **Everything loaded can be reloaded.** Hot reload keeps iteration fast. Scripts, assets, shaders, scenes, settings and plugins are replaced while the program runs.
+9. **Everything loaded can be reloaded.** Hot reload keeps iteration fast. Scripts, assets, shaders, scenes, settings and plugins in Ruby are replaced while the program runs. A program's own C code is not: it is built and started again.
    - Live objects keep stable handles across a replace, as GPU resources already do across a backend switch.
    - They carry their state across it through the data model: the old state is written out and read back into the new code.
    - A design that cannot be reloaded needs the author's approval.
@@ -303,6 +303,40 @@ and the contract of each is written down ([modules](docs/modules.md)).
   back on every exit. Its primitives are the terminal and the screen
   ([terminal](docs/terminal.md)); a widget toolkit over them follows the
   graphical one's shape.
+
+### Programs made with badger
+
+A developer makes, tests and ships a program of their own with the `badger`
+command, in a repository of their own. This is the experience every change to
+the command line, the templates or the build is held to. The guide is
+[projects](docs/projects.md).
+
+- **One command begins a program.** `badger new` makes a repository that
+  builds, passes its tests and packages as it is. With `--github` and `--ci`
+  it is on GitHub too, built, tested and packaged on every push.
+- **Any name makes a project.** The file, repository, package and identifier
+  names are derived from the one a person typed, by one documented contract
+  that every command and every workflow follows.
+- **The project never assumes an engine on the machine.** It fetches the
+  library it names, `latest` unless it says otherwise, and moves only when
+  asked.
+- **Sources and tests are found, never listed.** `badger test` runs every test
+  of the project, and its flags choose among them.
+- **A program reads its files by one name everywhere.** They are real
+  directories while it is developed, and compressed inside the program or in
+  one file beside it as it ships. They may be obfuscated, which is not
+  security and is never called so.
+- **Debug and release are both products.** A debug build is unoptimized and
+  has the symbols of the program and of the library. A release build is
+  optimized and stripped. Either is packaged as its platform expects.
+- **A version is in one place, and a tag releases it.** `badger release` is
+  the one act that publishes, and its author is who does it.
+- **Workflows only call badger.** Whatever CI does, a developer does at their
+  desk with the same command. No rule lives in a workflow.
+- **Code in C is built again and started again.** Replacing code while a
+  program runs is what Ruby is for.
+- **The README says all of it in one page**: how to run, test, change, package
+  and release the program.
 
 ## The Library Benchmarks
 
@@ -1034,7 +1068,7 @@ Tests and agents may run on the author's real devices.
 | `latest` | The branch of this repository that stands for the newest release, moved by the release job: what a project fetches unless it names another |
 | Upgrade | To move a project to a newer engine, which happens only when it is asked for: `badger upgrade` |
 | Template (of a project) | A file under `src/project/templates`, which `badger new` writes to a new project with its values filled in |
-| App | A project that is a game or a multi-media application, started from a scene |
+| App | A project with a window: a desktop application, which `badger new` makes unless told otherwise, or a game |
 | Tool | A project that is a command-line program: `main(args)` at the root (decision 0011). A daemon is a tool that runs until it is stopped |
 | Library | One importable part of a package: a Ruby entry file, or a native module and its CMake target. Also the kind of project a package is (`library`) |
 | Daemon | A tool that runs until it is stopped. The same project type as a command-line tool |
@@ -1257,6 +1291,9 @@ Tests and agents may run on the author's real devices.
 | Starved | Of a GPU: having nothing to do as a frame's work arrives |
 | Transmission | How much of the light a surface does not reflect goes through its material, bent, blurred and tinted: glass, water |
 | Detail normals | A second layer of a material's normals, with texture coordinates of their own |
+| Live directory | A directory of a project that its program reads where it is, in a build for development, in place of a packed copy |
+| Carried files | The files that belong to a program, wherever its build put them: inside it, beside it, or in live directories (`tb_vfs_archive`) |
+| Release (of a project) | A version of a project published with its packages, made from a tag that `badger release` pushes |
 | Motion (of a pixel) | How far what a pixel shows has moved since the last frame, in the scene's texture coordinates, written with the G-buffer |
 
 ## Open Questions
