@@ -187,7 +187,8 @@ TB_TEST(build_links, a_linux_program_needs_the_newest_glibc_of_its_functions)
     put_versions(image, "GLIBC_2.35", "GLIBC_2.4");
     TB_TEST_EXPECT(tb_build_read_glibc(image, sizeof(image), &minor));
     TB_TEST_EXPECT_UINT(minor, ==, 35);
-    for (size_t size = 1; size < sizeof(image); size += 7)
+    /* The last of what is read is where the names are, 32 bytes into the second section. */
+    for (size_t size = 1; size < 832 + 64 + 32; size += 7)
     {
         /* A block of exactly this size, past which a sanitizer sees a read. */
         uint8_t *const cut = (uint8_t *)tb_malloc(size);
