@@ -37,6 +37,12 @@ if (tb_musicxml_read(bytes, length, NULL, arena, &score, &error) == TB_MUSICXML_
 An `.mxl` file is an archive whose container names the score. What the archive holds is measured
 against the limit before it is taken out.
 
+### Groups of parts
+
+`tb_musicxml_groups` gives the groups that a score joins its parts in, such as the winds of a band:
+the first part and how many there are, a name, the brace or bracket before them, and whether their
+barlines go through. Groups may hold groups, and the outer one comes first.
+
 ## Notes in time
 
 `tb_musicxml_notes` gives all the notes and rests of a part as one array, in the order of time.
@@ -172,10 +178,16 @@ const tb_musicxml_chord *chords = tb_musicxml_chords(score, part, &count);
 | `SEGNO`, `CODA`, `DA_CAPO`, `DAL_SEGNO`, `TO_CODA`, `FINE` | Jumps, and where they go. `text` is the name that pairs them |
 | `TEMPO`, `SWING` | How to play from here on: quarter notes a minute, and the ratio of two eighths or 16ths |
 | `METRONOME`, `REHEARSAL`, `WORDS`, `FERMATA` | What is printed: `♩. = 80`, `A`, `Medium swing`, a hold over a barline |
+| `LOUDNESS`, `DYNAMICS` | How loud to play, as a percentage of a forte; and `mf` as it is printed |
+| `WEDGE`, `PEDAL`, `OCTAVE_SHIFT`, `DASHES`, `BRACKET` | Lines over the staff: hairpins, the pedal, an 8va. Each has a mark at either end |
+| `OTHER` | Anything else that is drawn. `name` says what: `eyeglasses`, `harp-pedals`, `symbol` |
 | `MULTIPLE_REST`, `MEASURE_REPEAT_*`, `BEAT_REPEAT_*`, `SLASHES_*` | Measures drawn in short. The notes beneath are in the score as ever |
 
 - **What is played and what is printed are two things**, as the format has them. `D.S. al Coda` is
   words to draw, and a jump only where the file says so beside them. Words are never guessed at.
+- **A line has two ends**, and a mark is one of them: `end` says which. The ends of one line have
+  the same kind and the same `number`, which tells it from others that are drawn at the same time.
+- **Notes under an 8va have the pitch that is meant.** The line is for who prints them lower.
 - **A mark may be for some times through only**: `tb_musicxml_mark_is_for` says whether it is for
   one.
 - **A note has its own**: `has_fermata`, and the `notehead` it is drawn with, such as the `slash` of

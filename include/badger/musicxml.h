@@ -375,6 +375,46 @@ TB_API size_t tb_musicxml_part_count(const tb_musicxml_score *score);
 TB_API void tb_musicxml_part_at(const tb_musicxml_score *score, size_t index,
                                 tb_musicxml_part *part);
 
+/** @brief What is drawn at the left of a group of parts. */
+typedef enum tb_musicxml_group_symbol
+{
+    TB_MUSICXML_GROUP_NONE,    /**< Nothing. */
+    TB_MUSICXML_GROUP_BRACE,   /**< A brace, as of a piano's two staves. */
+    TB_MUSICXML_GROUP_LINE,    /**< A line. */
+    TB_MUSICXML_GROUP_BRACKET, /**< A bracket, as of the strings of an orchestra. */
+    TB_MUSICXML_GROUP_SQUARE   /**< A square bracket, as of two violins within the strings. */
+} tb_musicxml_group_symbol;
+
+/** @brief How the barlines of a group of parts are drawn. */
+typedef enum tb_musicxml_group_barline
+{
+    TB_MUSICXML_GROUP_BARLINE_APART,  /**< Over each part by itself, or the file does not say. */
+    TB_MUSICXML_GROUP_BARLINE_COMMON, /**< Through all of them. */
+    TB_MUSICXML_GROUP_BARLINE_BETWEEN /**< Between the staves and not over them: a Mensurstrich. */
+} tb_musicxml_group_barline;
+
+/** @brief Parts that belong together, as the winds of a band do. Groups may hold groups. */
+typedef struct tb_musicxml_group
+{
+    tb_text name;                      /**< Its name; empty when it has none. */
+    tb_text abbreviation;              /**< What later systems call it; empty when it has none. */
+    tb_musicxml_group_symbol symbol;   /**< What is drawn before its parts. */
+    tb_musicxml_group_barline barline; /**< How its barlines are drawn. */
+    bool has_common_time; /**< A time signature is drawn once, over all of its parts. */
+    size_t first_part;    /**< The first of its parts; those of a group follow one another. */
+    size_t part_count;    /**< How many there are. */
+    tb_xml_node node;     /**< The `part-group` element that it begins with. */
+} tb_musicxml_group;
+
+/** @brief The groups of the parts of a score, in the order they begin: an outer before an inner.
+ *
+ * A group that the file does not end goes on to the last part, and an end without a beginning is no
+ * group.
+ * @param score Required.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_group *tb_musicxml_groups(const tb_musicxml_score *score, size_t *count);
+
 /**
  * @brief Find a part by its ID.
  * @param score Required.
@@ -959,7 +999,25 @@ typedef enum tb_musicxml_mark_kind
     /** From here, slashes are drawn in place of notes. */
     TB_MUSICXML_MARK_SLASHES_START,
     /** From here they are not. */
-    TB_MUSICXML_MARK_SLASHES_END
+    TB_MUSICXML_MARK_SLASHES_END,
+    /** How loud to play from here on, in `loudness`. */
+    TB_MUSICXML_MARK_LOUDNESS,
+    /** How loud, as it is printed: `mf`, `sfz`. */
+    TB_MUSICXML_MARK_DYNAMICS,
+    /** An end of a hairpin; its text is `crescendo` or `diminuendo` where it begins. */
+    TB_MUSICXML_MARK_WEDGE,
+    /** The pedal of a piano; its text is what it does: `start`, `change`, `sostenuto`, `stop`. */
+    TB_MUSICXML_MARK_PEDAL,
+    /** An end of a line by which notes are printed `count` notes of the scale from where they are,
+     *  as an 8va is. Its text is which way they are moved: `down` for an 8va, whose notes are
+     *  printed lower than they sound. A note's pitch is what is meant, with no need to add this. */
+    TB_MUSICXML_MARK_OCTAVE_SHIFT,
+    /** An end of dashes, as follow `cresc.` */
+    TB_MUSICXML_MARK_DASHES,
+    /** An end of a bracket over the staff. */
+    TB_MUSICXML_MARK_BRACKET,
+    /** Anything else that is drawn. Its `name` says what: `harp-pedals`, `eyeglasses`, `symbol`. */
+    TB_MUSICXML_MARK_OTHER
 } tb_musicxml_mark_kind;
 
 /**
@@ -973,17 +1031,25 @@ typedef struct tb_musicxml_mark
 {
     tb_musicxml_place place;    /**< Where it is, and its element. */
     tb_musicxml_mark_kind kind; /**< What it says. */
+    tb_text name;               /**< What its element is called, as the format has it: `wedge`. */
     tb_text text;    /**< As printed: words, a rehearsal mark, an ending's text, the number of a
-                          metronome mark; a swing's style. Of SEGNO, CODA, DAL_SEGNO and TO_CODA the
+                          metronome mark; a swing's style; the type of a wedge, a pedal and an
+                          octave shift. Of SEGNO, CODA, DAL_SEGNO and TO_CODA the
                           name that pairs them, empty for a sign that is only drawn. */
     tb_text times;   /**< The times through that it is for, `1, 2`; empty for all, and for an ending
                           whose number the file does not know. See tb_musicxml_mark_is_for(). */
     uint32_t count;  /**< Of REPEAT_END how often in all, 2 when the file does not say; of
-                          MULTIPLE_REST and MEASURE_REPEAT_START how many measures. */
-    bool after_jump; /**< Of REPEAT_END: it is played again after a da capo or a dal segno too. */
-    bool has_stems;  /**< Of SLASHES_START: the slashes show a rhythm. */
-    tb_fraction tempo;          /**< Of TEMPO and METRONOME, quarter notes a minute; 0 when the file
-                                     gives no number. */
+                          MULTIPLE_REST and MEASURE_REPEAT_START how many measures; of
+                          OCTAVE_SHIFT 8 for one octave, 15 for two. */
+    uint32_t number; /**< Of what has two ends, the number that tells it from others at the same
+                          time; 1 when the file gives none. */
+    tb_musicxml_end end; /**< Of what has two ends, which; CONTINUE for what happens between. */
+    bool after_jump;   /**< Of REPEAT_END: it is played again after a da capo or a dal segno too. */
+    bool has_stems;    /**< Of SLASHES_START: the slashes show a rhythm. */
+    tb_fraction tempo; /**< Of TEMPO and METRONOME, quarter notes a minute; 0 when the file
+                            gives no number. */
+    tb_fraction loudness;       /**< Of LOUDNESS, a percentage of a usual forte, which is 90 of the
+                                     127 that a MIDI note may have; it may be over 100. */
     tb_musicxml_note_type beat; /**< Of METRONOME, the note that is counted; of SWING, the note that
                                      is played unevenly: an eighth or a 16th. */
     uint32_t beat_dots;         /**< Of METRONOME, the dots of that note. */

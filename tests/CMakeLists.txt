@@ -246,6 +246,7 @@ set(TB_TEST_CASE_SOURCES
     music/musicxml_attributes_test.c
     music/musicxml_chords_test.c
     music/musicxml_fuzz_test.c
+    music/musicxml_groups_test.c
     music/musicxml_instruments_test.c
     music/musicxml_marks_test.c
     music/musicxml_notes_test.c

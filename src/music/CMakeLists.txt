@@ -3,6 +3,7 @@ set(TB_MUSIC_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_archive.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_attributes.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_chords.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_groups.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_marks.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_instruments.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_notes.c"

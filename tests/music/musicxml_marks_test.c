@@ -240,6 +240,78 @@ TB_TEST(musicxml_marks, places_marks_by_their_offsets)
     tb_arena_destroy(arena);
 }
 
+/* Hairpins, pedals and lines have two ends, each a mark, which a number pairs. */
+TB_TEST(musicxml_marks, reads_dynamics_and_lines)
+{
+    static const char music[] =
+        DIRECTION("<dynamics><mf/><other-dynamics> dolce </other-dynamics>"
+                  "</dynamics>") "<sound dynamics=\"98.5\"/>" DIRECTION("<wedge type=\"crescendo\" "
+                                                                        "number=\"2\"/>")
+            DIRECTION("<pedal type=\"start\"/>") NOTE("1") DIRECTION("<pedal type=\"change\"/>")
+                DIRECTION("<octave-shift type=\"down\"/>") DIRECTION("<dashes type=\"start\"/>")
+                    NOTE("1") DIRECTION("<wedge type=\"stop\" number=\"2\"/>")
+                        DIRECTION("<octave-shift type=\"stop\" size=\"15\"/>")
+                            DIRECTION("<bracket type=\"stop\" line-end=\"down\"/>")
+                                DIRECTION("<eyeglasses/>")
+                                    DIRECTION("<other-direction>Solo</other-direction>");
+    static const struct
+    {
+        tb_musicxml_mark_kind kind;
+        int64_t onset;
+        const char *name;
+        const char *text;
+        tb_musicxml_end end;
+        uint32_t number;
+        uint32_t count;
+    } rows[] = {
+        {TB_MUSICXML_MARK_DYNAMICS, 0, "mf", "mf", TB_MUSICXML_END_NONE, 0, 0},
+        {TB_MUSICXML_MARK_DYNAMICS, 0, "other-dynamics", "dolce", TB_MUSICXML_END_NONE, 0, 0},
+        {TB_MUSICXML_MARK_LOUDNESS, 0, "sound", "", TB_MUSICXML_END_NONE, 0, 0},
+        {TB_MUSICXML_MARK_WEDGE, 0, "wedge", "crescendo", TB_MUSICXML_END_START, 2, 0},
+        {TB_MUSICXML_MARK_PEDAL, 0, "pedal", "start", TB_MUSICXML_END_START, 1, 0},
+        {TB_MUSICXML_MARK_PEDAL, 1, "pedal", "change", TB_MUSICXML_END_CONTINUE, 1, 0},
+        {TB_MUSICXML_MARK_OCTAVE_SHIFT, 1, "octave-shift", "down", TB_MUSICXML_END_START, 1, 8},
+        {TB_MUSICXML_MARK_DASHES, 1, "dashes", "", TB_MUSICXML_END_START, 1, 0},
+        {TB_MUSICXML_MARK_WEDGE, 2, "wedge", "stop", TB_MUSICXML_END_STOP, 2, 0},
+        {TB_MUSICXML_MARK_OCTAVE_SHIFT, 2, "octave-shift", "stop", TB_MUSICXML_END_STOP, 1, 15},
+        {TB_MUSICXML_MARK_BRACKET, 2, "bracket", "", TB_MUSICXML_END_STOP, 1, 0},
+        {TB_MUSICXML_MARK_OTHER, 2, "eyeglasses", "", TB_MUSICXML_END_NONE, 1, 0},
+        {TB_MUSICXML_MARK_OTHER, 2, "other-direction", "Solo", TB_MUSICXML_END_NONE, 1, 0},
+    };
+    tb_arena *const arena = tb_arena_create(0);
+    const tb_musicxml_mark *const marks = read_marks(music, TB_TEST_COUNT_OF(rows), arena);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
+    {
+        TB_TEST_CONTEXT("mark %zu", index);
+        expect_mark(&marks[index], rows[index].kind, rows[index].onset);
+        expect_text(marks[index].name, rows[index].name);
+        expect_text(marks[index].text, rows[index].text);
+        TB_TEST_EXPECT_UINT(marks[index].end, ==, rows[index].end);
+        TB_TEST_EXPECT_UINT(marks[index].number, ==, rows[index].number);
+        TB_TEST_EXPECT_UINT(marks[index].count, ==, rows[index].count);
+    }
+    expect_fraction(marks[2].loudness, 197, 2);
+    tb_arena_destroy(arena);
+}
+
+/* What the schema allows and no number here can hold is an error, and names the attribute. */
+TB_TEST(musicxml_marks, refuses_numbers_beyond_measure)
+{
+    static const char *const music[] = {
+        DIRECTION("<octave-shift type=\"up\" size=\"4294967296\"/>"),
+        "<sound dynamics=\"99999999999999999999999\"/>"};
+    static const char *const names[] = {"size", "dynamics"};
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(music); index++)
+    {
+        tb_arena *const arena = tb_arena_create(0);
+        tb_musicxml_error error = TB_ZERO;
+        TB_TEST_CONTEXT("%s", names[index]);
+        TB_TEST_EXPECT(read_music(music[index], arena, &error) == NULL);
+        TB_TEST_EXPECT_STRING(error.attribute, ==, names[index]);
+        tb_arena_destroy(arena);
+    }
+}
+
 TB_TEST(musicxml_marks, knows_the_times_a_mark_is_for)
 {
     static const struct
@@ -268,14 +340,14 @@ TB_TEST(musicxml_marks, knows_the_times_a_mark_is_for)
 
 TB_TEST(musicxml_marks, names_each_kind)
 {
-    for (int kind = 0; kind <= TB_MUSICXML_MARK_SLASHES_END; kind++)
+    for (int kind = 0; kind <= TB_MUSICXML_MARK_OTHER; kind++)
     {
         const char *const name = tb_musicxml_mark_kind_name((tb_musicxml_mark_kind)kind);
         TB_TEST_CONTEXT("kind %d", kind);
         TB_TEST_EXPECT(!tb_text_equal(tb_text_from_cstr(name), TB_TEXT("unknown kind")));
     }
     TB_TEST_EXPECT_STRING(
-        tb_musicxml_mark_kind_name((tb_musicxml_mark_kind)(TB_MUSICXML_MARK_SLASHES_END + 1)), ==,
+        tb_musicxml_mark_kind_name((tb_musicxml_mark_kind)(TB_MUSICXML_MARK_OTHER + 1)), ==,
         "unknown kind");
     TB_TEST_EXPECT_STRING(tb_musicxml_mark_kind_name(TB_MUSICXML_MARK_DAL_SEGNO), ==, "dal segno");
 }

@@ -1713,6 +1713,7 @@ tb_musicxml_find_event
 tb_musicxml_find_measure
 tb_musicxml_find_note
 tb_musicxml_find_part
+tb_musicxml_groups
 tb_musicxml_info_of
 tb_musicxml_instruments
 tb_musicxml_key_at

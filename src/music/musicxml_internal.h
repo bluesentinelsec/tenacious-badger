@@ -96,6 +96,8 @@ struct tb_musicxml_score
     tb_mx_part *parts;
     size_t *by_id; /* The parts' positions, in the order of their IDs. */
     size_t part_count;
+    tb_musicxml_group *groups;
+    size_t group_count;
     size_t measure_count;
     tb_mx_measure_time *times; /* Of each measure. */
     /* For each node, which of tb_mx_elements it is. NULL but while the score is read. */
@@ -236,6 +238,12 @@ tb_musicxml_result tb_mx_sound_notes(const tb_musicxml_score *score, tb_mx_part 
 void tb_mx_read_tie(const tb_xml_document *document, tb_xml_node node, tb_musicxml_note *note);
 void tb_mx_read_notations(const tb_mx_cursor *cursor, tb_mx_part *part, tb_xml_node node,
                           tb_musicxml_note *note);
+
+/* Read the groups of the parts that `part-list` has. false when there is no more memory. */
+bool tb_mx_read_groups(tb_musicxml_score *score, tb_xml_node list, tb_arena *arena);
+
+/* Which end of a line a `type` is: NONE for one that is no end. */
+tb_musicxml_end tb_mx_end_of(tb_text type);
 
 /* How many signs an element of `notations` is, or has; and how many lyrics a `lyric` has. */
 size_t tb_mx_count_signs(const tb_mx_cursor *cursor, tb_xml_node node);

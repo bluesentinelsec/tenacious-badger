@@ -100,18 +100,29 @@ size_t tb_mx_count_lyrics(const tb_mx_cursor *cursor, tb_xml_node node)
  * Reading.
  * ------------------------------------------------------------------------- */
 
-static tb_musicxml_end tb_mx_read_end(const tb_xml_document *document, tb_xml_node node)
+/* The names that a type may have for what is neither end, of a line or of a pedal. */
+static bool tb_mx_goes_on(tb_text type)
 {
-    const tb_text type = tb_mx_attribute_of(document, node, TB_TEXT("type"));
+    return tb_text_equal(type, TB_TEXT("continue")) || tb_text_equal(type, TB_TEXT("change")) ||
+           tb_text_equal(type, TB_TEXT("discontinue")) || tb_text_equal(type, TB_TEXT("resume"));
+}
+
+tb_musicxml_end tb_mx_end_of(tb_text type)
+{
     if (tb_text_equal(type, TB_TEXT("start")))
     {
         return TB_MUSICXML_END_START;
     }
-    if (tb_text_equal(type, TB_TEXT("continue")))
+    if (tb_text_equal(type, TB_TEXT("stop")))
     {
-        return TB_MUSICXML_END_CONTINUE;
+        return TB_MUSICXML_END_STOP;
     }
-    return tb_text_equal(type, TB_TEXT("stop")) ? TB_MUSICXML_END_STOP : TB_MUSICXML_END_NONE;
+    return tb_mx_goes_on(type) ? TB_MUSICXML_END_CONTINUE : TB_MUSICXML_END_NONE;
+}
+
+static tb_musicxml_end tb_mx_read_end(const tb_xml_document *document, tb_xml_node node)
+{
+    return tb_mx_end_of(tb_mx_attribute_of(document, node, TB_TEXT("type")));
 }
 
 static void tb_mx_add_sign(const tb_musicxml_score *score, tb_mx_part *part, size_t note,

@@ -31,12 +31,23 @@ static const char *const tb_mx_mark_names[] = {
     "beat repeat end",
     "slashes start",
     "slashes end",
+    "loudness",
+    "dynamics",
+    "wedge",
+    "pedal",
+    "octave shift",
+    "dashes",
+    "bracket",
+    "other",
 };
 
 #define TB_MX_MARK_KINDS (sizeof(tb_mx_mark_names) / sizeof(tb_mx_mark_names[0]))
 
 /* How often a repeated section is played when the file does not say. */
 #define TB_MX_USUAL_TIMES 2
+
+/* The size of an octave shift when the file does not say. */
+#define TB_MX_USUAL_SHIFT 8
 
 /* What the marks of an element are read with. */
 typedef struct tb_mx_marker
@@ -58,6 +69,7 @@ typedef struct tb_mx_sound_row
 /* Signs, which are arrived at, before jumps, which leave. */
 static const tb_mx_sound_row tb_mx_sound_rows[] = {
     {"tempo", TB_MUSICXML_MARK_TEMPO, false},
+    {"dynamics", TB_MUSICXML_MARK_LOUDNESS, false},
     {"segno", TB_MUSICXML_MARK_SEGNO, true},
     {"coda", TB_MUSICXML_MARK_CODA, true},
     {"forward-repeat", TB_MUSICXML_MARK_REPEAT_START, false},
@@ -90,11 +102,13 @@ static tb_musicxml_mark *tb_mx_add_mark(const tb_mx_marker *marker, tb_musicxml_
     }
     mark = (tb_musicxml_mark *)marker->marks->items + marker->marks->count - 1;
     mark->kind = kind;
+    mark->name = tb_xml_name(marker->cursor->document, node);
     mark->place.node = node;
     mark->place.onset = onset;
     mark->place.measure = marker->measure;
     mark->place.staff = staff;
     mark->tempo = zero;
+    mark->loudness = zero;
     return mark;
 }
 
@@ -207,7 +221,9 @@ static tb_musicxml_result tb_mx_read_sound(const tb_mx_marker *marker, tb_xml_no
         }
         mark->times = tb_mx_attribute_of(document, node, TB_TEXT("time-only"));
         mark->text = row->is_named ? value : mark->text;
-        if (row->kind == TB_MUSICXML_MARK_TEMPO && !tb_fraction_from_text(value, &mark->tempo))
+        if ((row->kind == TB_MUSICXML_MARK_TEMPO && !tb_fraction_from_text(value, &mark->tempo)) ||
+            (row->kind == TB_MUSICXML_MARK_LOUDNESS &&
+             !tb_fraction_from_text(value, &mark->loudness)))
         {
             result = tb_mx_fail_attribute(cursor, node, name, value);
         }
@@ -261,45 +277,123 @@ static void tb_mx_read_metronome(const tb_mx_marker *marker, tb_xml_node node,
     mark->tempo = number;
 }
 
-/* Read what a `direction-type` has. */
-static void tb_mx_read_drawn(const tb_mx_marker *marker, tb_xml_node node, tb_xml_node sound,
-                             tb_fraction onset, uint32_t staff)
+/* Which mark an element of `direction-type` is. */
+static tb_musicxml_mark_kind tb_mx_drawn_kind(uint16_t element)
+{
+    switch (element)
+    {
+    case TB_MX_E_WORDS:
+        return TB_MUSICXML_MARK_WORDS;
+    case TB_MX_E_REHEARSAL:
+        return TB_MUSICXML_MARK_REHEARSAL;
+    case TB_MX_E_METRONOME:
+        return TB_MUSICXML_MARK_METRONOME;
+    case TB_MX_E_SEGNO:
+        return TB_MUSICXML_MARK_SEGNO;
+    case TB_MX_E_CODA:
+        return TB_MUSICXML_MARK_CODA;
+    case TB_MX_E_WEDGE:
+        return TB_MUSICXML_MARK_WEDGE;
+    case TB_MX_E_PEDAL:
+        return TB_MUSICXML_MARK_PEDAL;
+    case TB_MX_E_OCTAVE_SHIFT:
+        return TB_MUSICXML_MARK_OCTAVE_SHIFT;
+    case TB_MX_E_DASHES:
+        return TB_MUSICXML_MARK_DASHES;
+    case TB_MX_E_BRACKET:
+        return TB_MUSICXML_MARK_BRACKET;
+    default:
+        return TB_MUSICXML_MARK_OTHER;
+    }
+}
+
+/* Read which end of a line a mark is, which line, and what its type says past that. */
+static tb_musicxml_result tb_mx_read_line(const tb_mx_marker *marker, tb_xml_node node,
+                                          tb_musicxml_mark *mark)
+{
+    const tb_mx_cursor *const cursor = marker->cursor;
+    const tb_text type = tb_mx_attribute_of(cursor->document, node, TB_TEXT("type"));
+    tb_musicxml_result result = TB_MUSICXML_OK;
+    mark->number = 1;
+    mark->end = tb_mx_end_of(type);
+    if (mark->kind == TB_MUSICXML_MARK_WEDGE || mark->kind == TB_MUSICXML_MARK_PEDAL ||
+        mark->kind == TB_MUSICXML_MARK_OCTAVE_SHIFT)
+    {
+        mark->text = type;
+        /* Any type but these begins something: a crescendo, a sostenuto, an 8va. */
+        mark->end = mark->end != TB_MUSICXML_END_NONE ? mark->end : TB_MUSICXML_END_START;
+    }
+    if (mark->kind == TB_MUSICXML_MARK_OCTAVE_SHIFT)
+    {
+        mark->count = TB_MX_USUAL_SHIFT;
+        result = tb_mx_read_count_attribute(cursor, node, TB_TEXT("size"), &mark->count);
+    }
+    return result == TB_MUSICXML_OK
+               ? tb_mx_read_count_attribute(cursor, node, TB_TEXT("number"), &mark->number)
+               : result;
+}
+
+/* Read `dynamics`: a mark for each that it has, named as it is printed. */
+static void tb_mx_read_dynamics(const tb_mx_marker *marker, tb_xml_node node, tb_fraction onset,
+                                uint32_t staff)
 {
     const tb_xml_document *const document = marker->cursor->document;
     for (tb_xml_node child = tb_xml_child(document, node, TB_TEXT("")); child != TB_XML_NO_NODE;
          child = tb_xml_next_named(document, child, TB_TEXT("")))
     {
-        const tb_text name = tb_xml_name(document, child);
-        const bool is_segno = tb_text_equal(name, TB_TEXT("segno"));
-        tb_musicxml_mark *mark = NULL;
-        if (tb_text_equal(name, TB_TEXT("words")) || tb_text_equal(name, TB_TEXT("rehearsal")))
+        tb_musicxml_mark *const mark =
+            tb_mx_add_mark(marker, TB_MUSICXML_MARK_DYNAMICS, child, onset, staff);
+        if (mark != NULL)
         {
-            mark =
-                tb_mx_add_mark(marker,
-                               tb_text_equal(name, TB_TEXT("words")) ? TB_MUSICXML_MARK_WORDS
-                                                                     : TB_MUSICXML_MARK_REHEARSAL,
-                               child, onset, staff);
-            if (mark != NULL)
-            {
-                mark->text = tb_mx_trim(tb_xml_text(document, child));
-            }
-        }
-        else if (tb_text_equal(name, TB_TEXT("metronome")))
-        {
-            mark = tb_mx_add_mark(marker, TB_MUSICXML_MARK_METRONOME, child, onset, staff);
-            if (mark != NULL)
-            {
-                tb_mx_read_metronome(marker, child, mark);
-            }
-        }
-        else if ((is_segno || tb_text_equal(name, TB_TEXT("coda"))) &&
-                 (sound == TB_XML_NO_NODE || tb_mx_attribute_of(document, sound, name).length == 0))
-        {
-            /* One that is played as well is a mark once, by the name it is played by. */
-            (void)tb_mx_add_mark(marker, is_segno ? TB_MUSICXML_MARK_SEGNO : TB_MUSICXML_MARK_CODA,
-                                 child, onset, staff);
+            mark->text = marker->cursor->elements[child] == TB_MX_E_OTHER_DYNAMICS
+                             ? tb_mx_trim(tb_xml_text(document, child))
+                             : mark->name;
         }
     }
+}
+
+/* Read what a `direction-type` has. */
+static tb_musicxml_result tb_mx_read_drawn(const tb_mx_marker *marker, tb_xml_node node,
+                                           tb_xml_node sound, tb_fraction onset, uint32_t staff)
+{
+    const tb_xml_document *const document = marker->cursor->document;
+    tb_musicxml_result result = TB_MUSICXML_OK;
+    for (tb_xml_node child = tb_xml_child(document, node, TB_TEXT(""));
+         result == TB_MUSICXML_OK && child != TB_XML_NO_NODE;
+         child = tb_xml_next_named(document, child, TB_TEXT("")))
+    {
+        const uint16_t element = marker->cursor->elements[child];
+        const tb_musicxml_mark_kind kind = tb_mx_drawn_kind(element);
+        const bool is_sign = kind == TB_MUSICXML_MARK_SEGNO || kind == TB_MUSICXML_MARK_CODA;
+        tb_musicxml_mark *mark = NULL;
+        if (element == TB_MX_E_DYNAMICS)
+        {
+            tb_mx_read_dynamics(marker, child, onset, staff);
+            continue;
+        }
+        if (is_sign && sound != TB_XML_NO_NODE &&
+            tb_mx_attribute_of(document, sound, tb_xml_name(document, child)).length > 0)
+        {
+            /* One that is played as well is a mark once, by the name it is played by. */
+            continue;
+        }
+        mark = tb_mx_add_mark(marker, kind, child, onset, staff);
+        if (mark == NULL || is_sign)
+        {
+            continue;
+        }
+        if (kind == TB_MUSICXML_MARK_METRONOME)
+        {
+            tb_mx_read_metronome(marker, child, mark);
+            continue;
+        }
+        mark->text = tb_mx_trim(tb_xml_text(document, child));
+        if (kind != TB_MUSICXML_MARK_WORDS && kind != TB_MUSICXML_MARK_REHEARSAL)
+        {
+            result = tb_mx_read_line(marker, child, mark);
+        }
+    }
+    return result;
 }
 
 static tb_musicxml_result tb_mx_read_direction(const tb_mx_marker *marker, tb_xml_node node)
@@ -321,14 +415,15 @@ static tb_musicxml_result tb_mx_read_direction(const tb_mx_marker *marker, tb_xm
     {
         return result;
     }
-    for (tb_xml_node child = tb_xml_child(document, node, type); child != TB_XML_NO_NODE;
+    for (tb_xml_node child = tb_xml_child(document, node, type);
+         result == TB_MUSICXML_OK && child != TB_XML_NO_NODE;
          child = tb_xml_next_named(document, child, type))
     {
-        tb_mx_read_drawn(marker, child, sound, drawn, staff);
+        result = tb_mx_read_drawn(marker, child, sound, drawn, staff);
     }
-    if (sound == TB_XML_NO_NODE)
+    if (result != TB_MUSICXML_OK || sound == TB_XML_NO_NODE)
     {
-        return TB_MUSICXML_OK;
+        return result;
     }
     /* An offset moves what is drawn, and the sound only where it says so. */
     return tb_mx_read_sound(marker, sound,
