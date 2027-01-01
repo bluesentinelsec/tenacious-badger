@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3347 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3351 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2233,6 +2233,10 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `const tb_musicxml_clef *tb_musicxml_clef_at(score, part, staff, time)`: The clef that holds on a staff at a time
 - `const tb_musicxml_transposition *tb_musicxml_transposition_at(score, part, staff, time)`: The transposition that holds on a staff at a time
 - `bool tb_musicxml_concert_pitch(note, transposition, pitch)`: Spell the pitch that a note sounds as
+- `const tb_musicxml_chord *tb_musicxml_chords(score, part, count)`: The chord symbols of a part, in the order of time
+- `const tb_musicxml_chord *tb_musicxml_chord_at(score, part, time)`: The chord symbol that holds at a time, found by halves
+- `const char *tb_musicxml_chord_kind_name(tb_musicxml_chord_kind kind)`: Name a kind of chord as the format does
+- `bool tb_musicxml_concert_letter(step, alter, transposition, pitch)`: Spell a letter that a transposed part writes
 - `const char *tb_musicxml_result_name(tb_musicxml_result result)`: Name a result
 - `const char *tb_musicxml_fault_name(tb_musicxml_fault fault)`: Name a fault
 

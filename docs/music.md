@@ -4,8 +4,8 @@ MusicXML is how notation programs exchange scores. `badger/musicxml.h` reads ver
 the steps issue [#999](https://github.com/bluesentinelsec/tenacious-badger/issues/999) lists
 ([decision 0067](decisions/0067-musicxml.md)). What exists today reads a score's structure: whether
 it is what the format allows, its parts, its measures, what it says of itself, and its notes in
-exact time, with the keys, time signatures, clefs and transpositions that hold for them, and the
-ties, slurs and tuplets that join them. Chord symbols and repeats come next.
+exact time, with the keys, time signatures, clefs and transpositions that hold for them, the
+ties, slurs and tuplets that join them, and the chord symbols over them. Repeats come next.
 
 ## Reading a score
 
@@ -105,6 +105,40 @@ A concert score's `for-part`, which says how a transposed part is to be made fro
 here. It stays in the document.
 
 A part may have 64 staves. A time signature that does not count in whole numbers is unsupported.
+
+## Chord symbols
+
+`tb_musicxml_chords` gives the chord symbols of a part, in the order of time, and
+`tb_musicxml_chord_at` the one that holds at a time. Nobody need read `G7(b9)/B` letter by letter:
+
+```c
+size_t count = 0;
+const tb_musicxml_chord *chords = tb_musicxml_chords(score, part, &count);
+```
+
+| Field | Of `G7(b9)/B` |
+| --- | --- |
+| `root_step`, `root_alter` | `G`, 0 |
+| `kind` | `TB_MUSICXML_CHORD_DOMINANT` |
+| `degrees` | one: add 9, altered by -1 |
+| `bass_step`, `bass_alter` | `B`, 0 |
+| `tones` | 1, 3, 5, 7 and 9, at 0, 4, 7, 10 and 13 semitones above the root |
+| `place`, `length` | when it begins, and how long it is until the next |
+| `kind_text` | what the file would have printed for the kind: `7` |
+
+- **The tones have the degrees in them.** What is altered takes the place of the kind's own, what is
+  added comes beside it, and what is left out is gone. An altered degree that the kind lacks is
+  added, since programs write the b9 of a `G7` so. Two alterations of one degree are both there, as
+  in `C7alt`. The bass is not among them.
+- **An 11th or a 13th chord has every tone below it**, as the format says, though a player leaves
+  some out.
+- **Chords need no notes.** They may come several to a measure, over rests, or ahead of the beat.
+- **A polychord is a stack**: chords of one place, whose `stack` counts from 0.
+- **Roots are as written.** `tb_musicxml_concert_letter` spells one as it sounds: an alto
+  saxophone's `A7` is a `C7`.
+- **Some kinds have no tones**: `none`, which is `N.C.`, and those that name a use, such as
+  `Neapolitan` and `pedal`. Roman numerals and Nashville numbers are given as they are written, with
+  no root worked out from the key.
 
 ## What a part must be
 
