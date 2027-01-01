@@ -405,7 +405,8 @@ TB_API bool tb_musicxml_written_length(tb_musicxml_note_type type, uint32_t dots
  * @brief How long a note sounds with all the notes it is tied to after it.
  *
  * A note's `duration` is its own. A note with a `tied_from` is not struck
- * again: what is played begins at the first note of a tie and lasts this long.
+ * again: what is played begins at the first note of a tie and lasts this long,
+ * to the end of the last.
  * @param score Required.
  * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
  * @param note A position among the part's tb_musicxml_notes(); anything else is a contract

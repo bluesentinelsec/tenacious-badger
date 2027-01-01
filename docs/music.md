@@ -76,7 +76,7 @@ the notes are in the order of time.
   either side, and `tb_musicxml_tied_length` is how long the whole sounds. To play a part, strike the
   notes without a `tied_from`. A tie goes to a note of the same sound that begins as the first ends:
   in the same voice if it can, in another if not, and whatever the letter, so an A sharp is tied to
-  a B flat.
+  a B flat. A note of a broken chord may be held past the others, into the chord that follows.
 - **A slur** is a curve over notes that are each struck. `tb_musicxml_slurs` gives each one's first
   and last note. No slur is ever a tie.
 - **A tuplet** is a bracket and a number to draw, and `tb_musicxml_tuplets` gives its first and last

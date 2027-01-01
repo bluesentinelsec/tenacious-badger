@@ -147,6 +147,50 @@ TB_TEST(musicxml_spans, ties_grace_notes_and_nothing_further)
     tb_arena_destroy(arena);
 }
 
+/* The notes of a broken chord are each held into the whole one, and sound until its end. */
+TB_TEST(musicxml_spans, ties_a_broken_chord_into_the_whole)
+{
+    static const char music[] = NOTE("C", "1", "1", TIED("start"))
+        NOTE("E", "1", "1", TIED("start")) NOTE("G", "1", "1", TIED("start"))
+            NOTE("C", "4", "1",
+                 TIED("stop")) "<note><chord/><pitch><step>E</step><octave>4</octave></"
+                               "pitch><duration>4</duration>"
+                               "<tie "
+                               "type=\"stop\"/></note><note><chord/><pitch><step>G</"
+                               "step><octave>4</octave>"
+                               "</pitch><duration>4</duration><tie type=\"stop\"/></note>";
+    static const size_t ties[] = {3, 4, 5, NONE, NONE, NONE};
+    tb_arena *const arena = tb_arena_create(0);
+    const tb_musicxml_score *const score = read_score(music, arena);
+    tb_fraction length = TB_FRACTION_ZERO;
+    expect_ties(score, ties, TB_TEST_COUNT_OF(ties));
+    TB_TEST_EXPECT(tb_musicxml_tied_length(score, 0, 0, &length));
+    TB_TEST_EXPECT(length.numerator == 7 && length.denominator == 1);
+    TB_TEST_EXPECT(tb_musicxml_tied_length(score, 0, 2, &length));
+    TB_TEST_EXPECT(length.numerator == 5 && length.denominator == 1);
+    tb_arena_destroy(arena);
+}
+
+/* A tie is not held past its own sound struck again, nor further than the next measure. */
+TB_TEST(musicxml_spans, holds_no_tie_too_far)
+{
+#define NEXT "</measure><measure number=\"2\">"
+    static const char *const rows[] = {
+        NOTE("C", "1", "1", TIED("start")) NOTE("D", "1", "1", "") NOTE("C", "1", "1", "")
+            NOTE("C", "1", "1", TIED("stop")),
+        NOTE("C", "1", "1", TIED("start")) NEXT NOTE("D", "1", "1", "") NEXT NOTE("D", "1", "1", "")
+            NOTE("C", "1", "1", TIED("stop"))};
+#undef NEXT
+    static const size_t ties[] = {NONE, NONE, NONE, NONE};
+    tb_arena *const arena = tb_arena_create(0);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
+    {
+        TB_TEST_CONTEXT("row %zu", index);
+        expect_ties(read_score(rows[index], arena), ties, TB_TEST_COUNT_OF(ties));
+    }
+    tb_arena_destroy(arena);
+}
+
 TB_TEST(musicxml_spans, joins_slurs)
 {
     static const char music[] = NOTE("C", "1", "1", SLUR("1", "start"))

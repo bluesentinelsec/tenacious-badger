@@ -70,23 +70,21 @@ static int tb_mx_nearness(const tb_musicxml_note *one, const tb_musicxml_note *o
     return one->staff == other->staff ? 3 : 2;
 }
 
-/* Find the note that a tie goes to: of the same sound, beginning as the first ends. */
-static size_t tb_mx_find_tied(const tb_musicxml_score *score, const tb_mx_part *part,
-                              size_t position)
+/* Whether a tie from one note may end at another. */
+static bool tb_mx_may_tie(const tb_musicxml_note *from, const tb_musicxml_note *to)
 {
-    const size_t index = (size_t)(part - score->parts);
+    return to->kind == TB_MUSICXML_PITCHED && to->ends_tie &&
+           to->tied_from == TB_MUSICXML_NO_NOTE &&
+           tb_fraction_compare(to->sounding, from->sounding) == 0;
+}
+
+/* Find the note that a tie goes to, beginning as the first ends: of several, the nearest. */
+static size_t tb_mx_find_adjoining(const tb_mx_part *part, size_t position, size_t first,
+                                   tb_fraction end)
+{
     const tb_musicxml_note *const from = &part->notes[position];
-    tb_fraction end = TB_FRACTION_ZERO;
     size_t found = TB_MUSICXML_NO_NOTE;
-    size_t first = 0;
     int nearest = 0;
-    if (!tb_fraction_add(from->onset, from->duration, &end))
-    {
-        return TB_MUSICXML_NO_NOTE;
-    }
-    first = tb_musicxml_find_note(score, index, end);
-    /* A grace note ends where it begins, and is tied to a note after it. */
-    first = first > position ? first : position + 1;
     for (size_t at = first; at < part->note_count && at - first < TB_MX_TIE_REACH; at++)
     {
         const tb_musicxml_note *const note = &part->notes[at];
@@ -95,15 +93,54 @@ static size_t tb_mx_find_tied(const tb_musicxml_score *score, const tb_mx_part *
         {
             break;
         }
-        if (note->kind == TB_MUSICXML_PITCHED && note->ends_tie &&
-            note->tied_from == TB_MUSICXML_NO_NOTE && nearness > nearest &&
-            tb_fraction_compare(note->sounding, from->sounding) == 0)
+        if (nearness > nearest && tb_mx_may_tie(from, note))
         {
             found = at;
             nearest = nearness;
         }
     }
     return found;
+}
+
+/* Find the note that a tie goes to past others, as the notes of a broken chord are each held into
+ * the whole one: the next of the same sound, in this measure or the next, if a tie ends there and
+ * its voice does not rest before. */
+static size_t tb_mx_find_held(const tb_mx_part *part, size_t position, size_t first)
+{
+    const tb_musicxml_note *const from = &part->notes[position];
+    for (size_t at = first; at < part->note_count && at - first < TB_MX_TIE_REACH; at++)
+    {
+        const tb_musicxml_note *const note = &part->notes[at];
+        if (note->measure > from->measure + 1 ||
+            (note->kind == TB_MUSICXML_REST && tb_text_equal(note->voice, from->voice)))
+        {
+            break;
+        }
+        if (note->kind == TB_MUSICXML_PITCHED &&
+            tb_fraction_compare(note->sounding, from->sounding) == 0)
+        {
+            return tb_mx_may_tie(from, note) ? at : TB_MUSICXML_NO_NOTE;
+        }
+    }
+    return TB_MUSICXML_NO_NOTE;
+}
+
+static size_t tb_mx_find_tied(const tb_musicxml_score *score, const tb_mx_part *part,
+                              size_t position)
+{
+    const tb_musicxml_note *const from = &part->notes[position];
+    tb_fraction end = TB_FRACTION_ZERO;
+    size_t found = TB_MUSICXML_NO_NOTE;
+    size_t first = 0;
+    if (!tb_fraction_add(from->onset, from->duration, &end))
+    {
+        return TB_MUSICXML_NO_NOTE;
+    }
+    first = tb_musicxml_find_note(score, (size_t)(part - score->parts), end);
+    /* A grace note ends where it begins, and is tied to a note after it. */
+    first = first > position ? first : position + 1;
+    found = tb_mx_find_adjoining(part, position, first, end);
+    return found != TB_MUSICXML_NO_NOTE ? found : tb_mx_find_held(part, position, first);
 }
 
 static void tb_mx_join_ties(const tb_musicxml_score *score, tb_mx_part *part)
@@ -126,20 +163,18 @@ bool tb_musicxml_tied_length(const tb_musicxml_score *score, size_t part, size_t
                              tb_fraction *length)
 {
     const tb_musicxml_note *notes = NULL;
-    tb_fraction sum = TB_FRACTION_ZERO;
+    size_t last = note;
+    tb_fraction gap = TB_FRACTION_ZERO;
     TB_ASSERT(score != NULL && length != NULL && part < score->part_count);
     TB_ASSERT(note < score->parts[part].note_count);
     notes = score->parts[part].notes;
     /* A tie goes only to a later note, so this ends. */
-    for (size_t at = note; at != TB_MUSICXML_NO_NOTE; at = notes[at].tied_to)
+    while (notes[last].tied_to != TB_MUSICXML_NO_NOTE)
     {
-        if (!tb_fraction_add(sum, notes[at].duration, &sum))
-        {
-            return false;
-        }
+        last = notes[last].tied_to;
     }
-    *length = sum;
-    return true;
+    return tb_fraction_subtract(notes[last].onset, notes[note].onset, &gap) &&
+           tb_fraction_add(gap, notes[last].duration, length);
 }
 
 /* -------------------------------------------------------------------------
