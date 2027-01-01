@@ -49,37 +49,51 @@ typedef struct tb_mx_checker
  * ------------------------------------------------------------------------- */
 
 /* Say which part and measure a node is in: the nearest of each that holds it, or it itself. */
-static void tb_mx_place(tb_mx_checker *checker, tb_xml_node node)
+static void tb_mx_place(tb_musicxml_error *error, const tb_xml_document *document, tb_xml_node node)
 {
-    tb_musicxml_error *const error = &checker->error;
-    for (; node != TB_XML_NO_NODE; node = tb_xml_parent(checker->document, node))
+    for (; node != TB_XML_NO_NODE; node = tb_xml_parent(document, node))
     {
-        const tb_text name = tb_xml_name(checker->document, node);
+        const tb_text name = tb_xml_name(document, node);
         tb_text value = TB_ZERO;
         if (error->part[0] == '\0' && tb_text_equal(name, TB_TEXT("part")) &&
-            tb_xml_find_attribute(checker->document, node, TB_TEXT("id"), &value))
+            tb_xml_find_attribute(document, node, TB_TEXT("id"), &value))
         {
             tb_mx_copy(error->part, sizeof(error->part), value);
         }
         if (error->measure[0] == '\0' && tb_text_equal(name, TB_TEXT("measure")) &&
-            tb_xml_find_attribute(checker->document, node, TB_TEXT("number"), &value))
+            tb_xml_find_attribute(document, node, TB_TEXT("number"), &value))
         {
             tb_mx_copy(error->measure, sizeof(error->measure), value);
         }
     }
 }
 
-/* Keep what is wrong with a node. What was expected is the caller's to add. */
-static tb_musicxml_result tb_mx_fail(tb_mx_checker *checker, tb_musicxml_result result,
-                                     tb_musicxml_fault fault, tb_xml_node node, const char *reason)
+tb_musicxml_result tb_mx_fail_at(tb_musicxml_error *error, const tb_xml_document *document,
+                                 tb_musicxml_result result, tb_musicxml_fault fault,
+                                 tb_xml_node node, const char *reason)
 {
-    tb_musicxml_error *const error = &checker->error;
     error->result = result;
     error->fault = fault;
     error->reason = reason;
-    error->offset = tb_xml_locate(checker->document, node, &error->line, &error->column);
-    tb_mx_copy(error->element, sizeof(error->element), tb_xml_name(checker->document, node));
-    tb_mx_place(checker, node);
+    error->offset = tb_xml_locate(document, node, &error->line, &error->column);
+    tb_mx_copy(error->element, sizeof(error->element), tb_xml_name(document, node));
+    tb_mx_place(error, document, node);
+    return result;
+}
+
+static tb_musicxml_result tb_mx_fail(tb_mx_checker *checker, tb_musicxml_result result,
+                                     tb_musicxml_fault fault, tb_xml_node node, const char *reason)
+{
+    return tb_mx_fail_at(&checker->error, checker->document, result, fault, node, reason);
+}
+
+tb_musicxml_result tb_mx_fail_file(tb_musicxml_error *error, tb_musicxml_result result,
+                                   tb_musicxml_fault fault, const char *reason)
+{
+    memset(error, 0, sizeof(*error));
+    error->result = result;
+    error->fault = fault;
+    error->reason = reason;
     return result;
 }
 
@@ -94,11 +108,8 @@ static tb_musicxml_result tb_mx_fail_attribute(tb_mx_checker *checker, tb_musicx
 
 static tb_musicxml_result tb_mx_fail_memory(tb_mx_checker *checker)
 {
-    memset(&checker->error, 0, sizeof(checker->error));
-    checker->error.result = TB_MUSICXML_NO_MEMORY;
-    checker->error.fault = TB_MUSICXML_FAULT_MEMORY;
-    checker->error.reason = "there is no more memory";
-    return TB_MUSICXML_NO_MEMORY;
+    return tb_mx_fail_file(&checker->error, TB_MUSICXML_NO_MEMORY, TB_MUSICXML_FAULT_MEMORY,
+                           "there is no more memory");
 }
 
 /* Say which elements may come where a frame is. */
@@ -652,7 +663,8 @@ tb_musicxml_result tb_musicxml_validate(const tb_xml_document *document,
 
 const char *tb_musicxml_result_name(tb_musicxml_result result)
 {
-    static const char *const names[] = {"ok", "no memory", "invalid score", "unsupported"};
+    static const char *const names[] = {"ok", "no memory", "invalid score", "unsupported",
+                                        "too large"};
     const size_t index = (size_t)result;
     return index < sizeof(names) / sizeof(names[0]) ? names[index] : "unknown result";
 }
@@ -674,7 +686,16 @@ const char *tb_musicxml_fault_name(tb_musicxml_fault fault)
                                         "duplicate-id",
                                         "unknown-id",
                                         "divided-value",
-                                        "instance-type"};
+                                        "instance-type",
+                                        "encoding",
+                                        "markup",
+                                        "truncated",
+                                        "limit",
+                                        "archive",
+                                        "container",
+                                        "part-reference",
+                                        "duplicate-part",
+                                        "part-length"};
     const size_t index = (size_t)fault;
     return index < sizeof(names) / sizeof(names[0]) ? names[index] : "unknown fault";
 }
