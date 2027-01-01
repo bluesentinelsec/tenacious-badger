@@ -99,6 +99,11 @@ TB_API void tb_dsp_scale(float *samples, float gain, size_t count);
  * @param samples Changed. @param by Read. @param count Frames. */
 TB_API void tb_dsp_multiply(float *samples, const float *by, size_t count);
 
+/** @brief The sum of the products of two signals: what a filter with a list of weights is made of.
+ * @param left Read. @param right Read. @param count How many of each.
+ * @return The sum, of four running side by side, so that it is the same on every processor. */
+TB_API float tb_dsp_dot(const float *left, const float *right, size_t count);
+
 /** @brief The greatest distance from silence. @param samples Read. @param count Frames.
  * @return 0 for none; samples that are not numbers are passed over. */
 TB_API float tb_dsp_peak(const float *samples, size_t count);

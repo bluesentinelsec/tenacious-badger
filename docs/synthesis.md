@@ -34,3 +34,22 @@ What holds for all of them:
 - **Waves are rounded.** A sawtooth or a square drawn sample by sample holds tones that are not its
   own. These round each step over four samples. At 48 kHz, what is left below 10 kHz is at least
   74 dB under a wave of up to 4.4 kHz.
+
+## Rates
+
+[`badger/resampler.h`](../include/badger/resampler.h) changes how fast a signal is read.
+
+- **A resampler** finds what a signal is between its samples. `tb_resampler_render` reads one at any
+  speed, which is how a sampler plays a note other than the one recorded, and takes out what the
+  speed cannot hold. It is a table that any number of voices share. `tb_sound_resample` does it to a
+  whole sound.
+- **An oversampler** takes a signal to 2, 4 or 8 times its rate and back. A distortion makes new
+  tones, and those above half the rate would be heard as others: made at a higher rate, they are
+  filtered out instead. It makes the signal late by a whole number of frames, which
+  `tb_oversampler_latency` tells.
+
+| Quality | Samples about a place | A 440 Hz tone is off by | For |
+| --- | --- | --- | --- |
+| Fast | 16 | less than 0.4% | many voices at once |
+| Good | 32 | less than 0.03% | music and instruments |
+| Best | 64 | less than 0.01% | files |

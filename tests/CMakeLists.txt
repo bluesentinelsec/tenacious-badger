@@ -193,6 +193,7 @@ set(TB_TEST_CASE_SOURCES
     audio/dsp_test.c
     audio/mixer_stream_test.c
     audio/mixer_test.c
+    audio/resampler_test.c
     media/bitmap_bmp_test.c
     media/bitmap_jpeg_test.c
     ${TB_JPEG_DATA_SOURCE}

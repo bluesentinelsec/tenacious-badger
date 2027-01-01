@@ -710,6 +710,7 @@ tb_dsp_beat_frequency
 tb_dsp_clean
 tb_dsp_clear
 tb_dsp_decibels
+tb_dsp_dot
 tb_dsp_gain
 tb_dsp_mix
 tb_dsp_mix_channel
@@ -1805,6 +1806,11 @@ tb_options_menu_update
 tb_orientation_name
 tb_orientation_of
 tb_oscillator_render
+tb_oversampler_down
+tb_oversampler_factor
+tb_oversampler_init
+tb_oversampler_latency
+tb_oversampler_up
 tb_pack_write
 tb_pack_write_file
 tb_package_add
@@ -2083,6 +2089,11 @@ tb_renderer_upscalers
 tb_renderer_viewport
 tb_renderer_viewport_policy
 tb_renderer_wait_for_input
+tb_resampler_at
+tb_resampler_create
+tb_resampler_destroy
+tb_resampler_reach
+tb_resampler_render
 tb_rhi_acceleration_create
 tb_rhi_acceleration_destroy
 tb_rhi_acceleration_index

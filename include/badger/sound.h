@@ -383,13 +383,14 @@ TB_API tb_sound_result tb_sound_convert_channels(tb_sound *sound, uint32_t chann
 
 /**
  * @brief Play the sound at another rate, keeping its pitch and its length in
- * time, by linear interpolation between neighbouring frames.
+ * time, through a filter that lets nothing fold back (badger/resampler.h).
  *
  * The new frame count is the old one times `sample_rate`, divided by the old
  * rate and rounded up; frame `i` is taken at `i * old / new` frames of the
- * original. Loops are scaled to the new rate. Linear interpolation is cheap
- * and leaves some aliasing when the rate falls; a filtered resampler is
- * planned.
+ * original. Loops are scaled to the new rate. What the lower of the two rates
+ * cannot hold is taken out, and with it the last tenth or so of what it could.
+ * A step that the sound holds overshoots a little, as any filter's does, and an
+ * integer format clips what passes its range. S32 keeps its top 24 bits.
  * @param sound Required. @param sample_rate 1 to #TB_SOUND_MAX_RATE.
  * @return OK; INVALID for a rate out of range; TOO_LARGE when the new
  * samples would not fit, leaving the sound as it was.

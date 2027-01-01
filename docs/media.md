@@ -707,7 +707,7 @@ is the largest magnitude of any sample.
 | --- | --- |
 | `tb_sound_convert_format` | Stores the samples in another format, by the rules of [values](#samples) |
 | `tb_sound_convert_channels` | One to many copies the one at full gain into each; many to one is their mean, a gain of 1/n each, which cannot clip; otherwise the channels both counts have are kept, new ones are silent, and the rest are dropped |
-| `tb_sound_resample` | Plays at another rate, keeping pitch and length, by linear interpolation |
+| `tb_sound_resample` | Plays at another rate, keeping pitch and length, through a filter that lets nothing fold back |
 | `tb_sound_apply_gain` | Multiplies every sample, clamping the integer formats |
 | `tb_sound_fade` | Multiplies a range by a gain that moves in a straight line from its first frame to its last |
 | `tb_sound_normalize` | Scales the largest magnitude to a peak, and returns the gain |
@@ -720,10 +720,9 @@ the last `n` frames `tb_sound_fade(sound, frames - n, n, 1.0f, 0.0f)`.
 
 **Resampling.** The new frame count is the old one times the new rate over
 the old, rounded up, so no time is lost. Frame `i` is taken at
-`i * old / new` frames of the original, between the two frames around it;
-the last frame has no neighbour after it and is held. Linear interpolation
-is cheap and leaves some aliasing when the rate falls; a filtered resampler
-is planned.
+`i * old / new` frames of the original, by a filter over the 64 frames
+about it ([synthesis](synthesis.md#rates)). What the lower rate cannot
+hold is taken out instead of being heard as another tone.
 
 Every change goes through one codec of a sample, so each treats every
 format alike. That is simple and exact, not fast: a mixer's paths for its

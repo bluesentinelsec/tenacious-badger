@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3397 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3408 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2156,7 +2156,7 @@ A sound in memory: frames of PCM samples at one rate, with their format, their c
 - `void tb_sound_clear_loops(tb_sound *sound)`: Remove every loop
 - `tb_sound_result tb_sound_convert_format(tb_sound *sound, tb_sound_format format)`: Store the samples in another format
 - `tb_sound_result tb_sound_convert_channels(sound, channels, channel_mask)`: Give the sound another number of channels
-- `tb_sound_result tb_sound_resample(tb_sound *sound, uint32_t sample_rate)`: Play the sound at another rate, keeping its pitch and its length in time, by linear interpolation between...
+- `tb_sound_result tb_sound_resample(tb_sound *sound, uint32_t sample_rate)`: Play the sound at another rate, keeping its pitch and its length in time, through a filter that lets nothing...
 - `void tb_sound_apply_gain(tb_sound *sound, float gain)`: Multiply every sample by a gain, clamping the integer formats
 - `void tb_sound_fade(tb_sound *sound, size_t first, size_t count, float from_gain, float to_gain)`: Multiply a range of frames by a gain that moves in a straight line from `from_gain`, at the first frame
 - `float tb_sound_normalize(tb_sound *sound, float peak)`: Scale every sample so the largest magnitude is `peak`
@@ -4278,6 +4278,7 @@ Signal processing, a block of samples at a time: oscillators, noise, envelopes, 
 - `void tb_dsp_mix(float *to, const float *from, float gain, size_t count)`: Add a signal to another, at a gain
 - `void tb_dsp_scale(float *samples, float gain, size_t count)`: Scale a signal
 - `void tb_dsp_multiply(float *samples, const float *by, size_t count)`: Multiply a signal by another
+- `float tb_dsp_dot(const float *left, const float *right, size_t count)`: The sum of the products of two signals
 - `float tb_dsp_peak(const float *samples, size_t count)`: The greatest distance from silence
 - `size_t tb_dsp_clean(float *samples, size_t count)`: Make what is not finite silence
 - `void tb_dsp_mix_channel(frames, channels, channel, from, gain, count)`: Put a signal of one channel in a channel of interleaved frames, adding to what is there
@@ -4359,6 +4360,21 @@ Regular expressions over UTF-8 text, matched in time linear in the text, whateve
 - `bool tb_regex_next(tb_regex_iterator *iterator, tb_regex_span *groups, size_t group_count)`: The next match
 - `tb_regex_result tb_regex_replace(output, matcher, input, replacement, limit, count, error)`: Append a text to a builder with its matches replaced
 - `bool tb_regex_search(regex, input, groups, group_count)`: Find the leftmost match, without a matcher of the caller's
+
+### `badger/resampler.h`
+
+Read a signal between its samples, at any speed, and work on one at a multiple of its rate.
+
+- `tb_resampler *tb_resampler_create(tb_resampler_quality quality, const tb_allocator *allocator)`: Make a resampler
+- `void tb_resampler_destroy(tb_resampler *resampler)`: Release a resampler
+- `size_t tb_resampler_reach(const tb_resampler *resampler, double step)`: How many samples on each side of a place it reads
+- `float tb_resampler_at(resampler, samples, count, position, step)`: What a signal is at a place
+- `void tb_resampler_render(resampler, from, length, position, step, samples, count)`: Read a signal at a speed
+- `void tb_oversampler_init(tb_oversampler *oversampler, unsigned factor)`: Make an oversampler that holds silence
+- `unsigned tb_oversampler_factor(const tb_oversampler *oversampler)`: What it multiplies the rate by
+- `size_t tb_oversampler_latency(const tb_oversampler *oversampler)`: How late a signal is after going up and down again
+- `void tb_oversampler_up(oversampler, from, samples, count)`: Take a signal up
+- `void tb_oversampler_down(oversampler, from, samples, count)`: Bring a signal down, without what its rate cannot hold
 
 ### `badger/rhi_native.h`
 

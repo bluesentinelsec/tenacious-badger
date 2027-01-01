@@ -5,6 +5,7 @@
 #include "badger/sound.h"
 
 #include "badger/assert.h"
+#include "badger/resampler.h"
 #include "badger/size.h"
 #include "sound_internal.h"
 
@@ -13,6 +14,9 @@
 
 /* The largest frame there is: 32 channels of 4 bytes. */
 #define MOST_FRAME_BYTES (TB_SOUND_MAX_CHANNELS * 4u)
+
+/* The fastest a resampler reads: a rate that falls further lets some of a sound fold back. */
+#define SOUND_MOST_STEP 64.0
 
 tb_sound_result tb_sound_convert_format(tb_sound *sound, tb_sound_format format)
 {
@@ -145,6 +149,45 @@ static void resample_loops(tb_sound *sound, uint32_t from, uint32_t to)
     }
 }
 
+/* Each channel read at the new rate. Its first and last samples are held beyond its ends, so that a
+ * sound that does not begin at silence keeps its level there. */
+static void resample_channels(const tb_sound *sound, const tb_sound_spec *spec, size_t new_frames,
+                              unsigned char *resampled)
+{
+    const tb_allocator *const allocator = &sound->allocator;
+    const uint32_t from = sound->spec.sample_rate;
+    const double step = (double)from / (double)spec->sample_rate;
+    const size_t sample_size = tb_sound_format_size(spec->format);
+    const size_t frame_size = sample_size * spec->channels;
+    const double most_step = step < SOUND_MOST_STEP ? step : SOUND_MOST_STEP;
+    tb_resampler *const resampler = tb_resampler_create(TB_RESAMPLER_BEST, allocator);
+    const size_t edge = tb_resampler_reach(resampler, most_step) + 1;
+    const size_t length = sound->frame_count + 2 * edge;
+    float *const samples = TB_ALLOCATOR_NEW_ARRAY(allocator, float, length);
+    for (uint32_t channel = 0; channel < spec->channels; channel++)
+    {
+        for (size_t index = 0; index < length; index++)
+        {
+            const size_t inside = index < edge ? 0 : index - edge;
+            const size_t frame = inside < sound->frame_count ? inside : sound->frame_count - 1;
+            samples[index] = (float)tb_sound_load(
+                spec->format, sound->samples + frame * sound->frame_size + channel * sample_size);
+        }
+        for (size_t frame = 0; frame < new_frames; frame++)
+        {
+            /* Frame `frame` lies at `frame * from / sample_rate` of the original. */
+            const uint64_t position = (uint64_t)frame * from;
+            const double at = (double)(position / spec->sample_rate) +
+                              (double)(position % spec->sample_rate) / (double)spec->sample_rate;
+            tb_sound_store(
+                spec->format, resampled + frame * frame_size + channel * sample_size,
+                (double)tb_resampler_at(resampler, samples, length, at + (double)edge, most_step));
+        }
+    }
+    tb_allocator_free(allocator, samples, length * sizeof(float), TB_ALIGN_OF(float));
+    tb_resampler_destroy(resampler);
+}
+
 tb_sound_result tb_sound_resample(tb_sound *sound, uint32_t sample_rate)
 {
     tb_sound_spec spec = TB_ZERO;
@@ -172,27 +215,10 @@ tb_sound_result tb_sound_resample(tb_sound *sound, uint32_t sample_rate)
     {
         return TB_SOUND_TOO_LARGE;
     }
-    const size_t sample_size = tb_sound_format_size(spec.format);
     unsigned char *const resampled = tb_sound_allocate(sound, size);
-    unsigned char *target = resampled;
-
-    for (uint64_t frame = 0; frame < new_frames; frame++)
+    if (new_frames > 0)
     {
-        /* Frame `frame` lies at `frame * from / sample_rate` of the original. */
-        const uint64_t position = frame * from;
-        const size_t before = (size_t)(position / sample_rate);
-        const size_t after = before + 1 < sound->frame_count ? before + 1 : before;
-        const double fraction = (double)(position % sample_rate) / (double)sample_rate;
-        const unsigned char *const left = sound->samples + before * sound->frame_size;
-        const unsigned char *const right = sound->samples + after * sound->frame_size;
-
-        for (uint32_t channel = 0; channel < spec.channels; channel++)
-        {
-            const double a = tb_sound_load(spec.format, left + channel * sample_size);
-            const double b = tb_sound_load(spec.format, right + channel * sample_size);
-            tb_sound_store(spec.format, target, a + (b - a) * fraction);
-            target += sample_size;
-        }
+        resample_channels(sound, &spec, (size_t)new_frames, resampled);
     }
     tb_sound_adopt(sound, &spec, resampled, size, (size_t)new_frames);
     resample_loops(sound, from, sample_rate);

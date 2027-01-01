@@ -5,6 +5,7 @@
 #include "badger/sound.h"
 #include "badger/test.h"
 
+#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -139,32 +140,64 @@ TB_TEST(media_sound_edit, channels_mix_by_the_documented_gains)
     tb_sound_destroy(sound);
 }
 
-/* Doubling the rate puts a frame halfway between each two; the last
- * stands still, having no neighbour after it. */
-TB_TEST(media_sound_edit, resampling_interpolates_between_neighbours)
+/* A tone is the same tone at another rate, and a level stays level up to both ends. */
+TB_TEST(media_sound_edit, resampling_keeps_what_is_heard)
 {
-    const float values[4] = {0.0f, 1000.0f / 32768.0f, 2000.0f / 32768.0f, 3000.0f / 32768.0f};
-    tb_sound *const sound = make_mono(TB_SOUND_FORMAT_S16, 24000, values, 4);
-    const tb_sound_loop loop = {.start = 2, .end = 4};
-    const int16_t up[8] = {0, 500, 1000, 1500, 2000, 2500, 3000, 3000};
-    const int16_t down[4] = {0, 1000, 2000, 3000};
+    static float values[24000];
+    const tb_sound_loop loop = {.start = 2400, .end = 4800};
     tb_sound_loop moved = {0};
-    size_t length = 0;
-
+    for (size_t frame = 0; frame < TB_TEST_COUNT_OF(values); frame++)
+    {
+        values[frame] = (float)(0.5 * sin(6.283185307179586 * 1000.0 * (double)frame / 24000.0));
+    }
+    tb_sound *const sound = make_mono(TB_SOUND_FORMAT_S24, 24000, values, 24000);
     TB_TEST_REQUIRE_UINT(tb_sound_add_loop(sound, &loop), ==, TB_SOUND_OK);
     TB_TEST_REQUIRE_UINT(tb_sound_resample(sound, 48000), ==, TB_SOUND_OK);
-    TB_TEST_REQUIRE_UINT(tb_sound_frame_count(sound), ==, 8);
-    TB_TEST_EXPECT_BYTES(tb_sound_samples(sound, &length), up, sizeof(up));
+    TB_TEST_REQUIRE_UINT(tb_sound_frame_count(sound), ==, 48000);
+    for (size_t frame = 100; frame < 47900; frame++)
+    {
+        const double right = 0.5 * sin(6.283185307179586 * 1000.0 * (double)frame / 48000.0);
+        TB_TEST_REQUIRE(fabs((double)tb_sound_get_sample(sound, frame, 0) - right) < 5e-5);
+    }
     tb_sound_get_loop(sound, 0, &moved);
-    TB_TEST_EXPECT_UINT(moved.start, ==, 4);
-    TB_TEST_EXPECT_UINT(moved.end, ==, 8);
-    TB_TEST_EXPECT_FLOAT(tb_sound_duration(sound), ==, 4.0 / 24000.0);
-
-    TB_TEST_REQUIRE_UINT(tb_sound_resample(sound, 24000), ==, TB_SOUND_OK);
-    TB_TEST_EXPECT_BYTES(tb_sound_samples(sound, &length), down, sizeof(down));
-    TB_TEST_EXPECT_UINT(tb_sound_resample(sound, 24000), ==, TB_SOUND_OK);
+    TB_TEST_EXPECT_UINT(moved.start, ==, 4800);
+    TB_TEST_EXPECT_UINT(moved.end, ==, 9600);
+    TB_TEST_EXPECT_FLOAT(tb_sound_duration(sound), ==, 1.0);
+    TB_TEST_EXPECT_UINT(tb_sound_resample(sound, 48000), ==, TB_SOUND_OK);
     TB_TEST_EXPECT_UINT(tb_sound_resample(sound, 0), ==, TB_SOUND_INVALID);
     TB_TEST_EXPECT_UINT(tb_sound_resample(sound, TB_SOUND_MAX_RATE + 1), ==, TB_SOUND_INVALID);
+    tb_sound_destroy(sound);
+
+    for (size_t frame = 0; frame < 100; frame++)
+    {
+        values[frame] = 0.25f;
+    }
+    tb_sound *const level = make_mono(TB_SOUND_FORMAT_S16, 44100, values, 100);
+    TB_TEST_REQUIRE_UINT(tb_sound_resample(level, 48000), ==, TB_SOUND_OK);
+    for (size_t frame = 0; frame < tb_sound_frame_count(level); frame++)
+    {
+        TB_TEST_REQUIRE_FLOAT(tb_sound_get_sample(level, frame, 0), ==, 0.25f);
+    }
+    tb_sound_destroy(level);
+}
+
+/* A tone that the lower rate cannot hold is taken out, and does not come back as another. */
+TB_TEST(media_sound_edit, a_falling_rate_lets_nothing_fold_back)
+{
+    static float values[9600];
+    double most = 0.0;
+    for (size_t frame = 0; frame < TB_TEST_COUNT_OF(values); frame++)
+    {
+        values[frame] = (float)sin(6.283185307179586 * 15000.0 * (double)frame / 48000.0);
+    }
+    tb_sound *const sound = make_mono(TB_SOUND_FORMAT_F32, 48000, values, 9600);
+    TB_TEST_REQUIRE_UINT(tb_sound_resample(sound, 22050), ==, TB_SOUND_OK);
+    for (size_t frame = 100; frame < tb_sound_frame_count(sound) - 100; frame++)
+    {
+        const double size = fabs((double)tb_sound_get_sample(sound, frame, 0));
+        most = size > most ? size : most;
+    }
+    TB_TEST_EXPECT(most < 1e-4);
     tb_sound_destroy(sound);
 }
 
