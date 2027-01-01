@@ -106,7 +106,7 @@ TB_TEST(musicxml_instruments, refuses_one_that_is_not_of_the_part)
     TB_TEST_EXPECT_STRING(error.element, ==, "instrument");
     TB_TEST_EXPECT_STRING(error.attribute, ==, "id");
     TB_TEST_EXPECT_STRING(error.value, ==, "X");
-    TB_TEST_EXPECT_STRING(tb_musicxml_fault_name(error.fault), ==, "instrument reference");
+    TB_TEST_EXPECT_STRING(tb_musicxml_fault_name(error.fault), ==, "instrument-reference");
     tb_arena_destroy(arena);
 }
 
