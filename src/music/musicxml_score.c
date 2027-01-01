@@ -254,28 +254,34 @@ static tb_musicxml_result tb_mx_read_timewise(tb_musicxml_score *score, tb_arena
              child != TB_XML_NO_NODE; child = tb_xml_next_named(document, child, TB_TEXT("part")))
         {
             tb_mx_part *part = NULL;
+            tb_xml_node *measures = NULL;
             const tb_musicxml_result result = tb_mx_refer(score, child, count, &index, error);
             if (result != TB_MUSICXML_OK)
             {
                 return result;
             }
             part = &score->parts[index];
-            if (part->measures == NULL && measure > 0)
+            measures = part->measures;
+            if (measures == NULL && measure > 0)
             {
                 return tb_mx_fail_part(
                     score, TB_MUSICXML_UNSUPPORTED, TB_MUSICXML_FAULT_PART_LENGTH, child,
                     "a part that is not in every measure is not supported", error);
             }
-            if (part->measures == NULL && tb_mx_begin_part(score, part, arena) == NULL)
+            if (measures == NULL)
+            {
+                measures = tb_mx_begin_part(score, part, arena);
+            }
+            if (measures == NULL)
             {
                 return tb_mx_fail_memory_of(error);
             }
-            if (part->measures[measure] != TB_XML_NO_NODE)
+            if (measures[measure] != TB_XML_NO_NODE)
             {
                 return tb_mx_fail_part(score, TB_MUSICXML_INVALID, TB_MUSICXML_FAULT_DUPLICATE_PART,
                                        child, "the part is in the measure twice", error);
             }
-            part->measures[measure] = child;
+            measures[measure] = child;
             count++;
         }
         if (measure == 0)
