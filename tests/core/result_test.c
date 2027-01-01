@@ -19,6 +19,7 @@
 #include "badger/test.h"
 #include "badger/vfs.h"
 #include "badger/virtual_memory.h"
+#include "badger/xml.h"
 #include "badger/zip.h"
 
 #include <stddef.h>
@@ -100,6 +101,11 @@ static const char *name_of_vm(int result)
     return tb_vm_result_name((tb_vm_result)result);
 }
 
+static const char *name_of_xml(int result)
+{
+    return tb_xml_result_name((tb_xml_result)result);
+}
+
 static const char *name_of_zip(int result)
 {
     return tb_zip_result_name((tb_zip_result)result);
@@ -128,6 +134,7 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"tar", name_of_tar, TB_TAR_OUTPUT_FAILED},
         {"vfs", name_of_vfs, TB_VFS_INPUT_FAILED},
         {"vm", name_of_vm, TB_VM_OS_ERROR},
+        {"xml", name_of_xml, TB_XML_UNSUPPORTED},
         {"zip", name_of_zip, TB_ZIP_OUTPUT_FAILED},
     };
 

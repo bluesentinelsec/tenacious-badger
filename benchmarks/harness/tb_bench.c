@@ -97,6 +97,7 @@ static const tb_bench_module tb_bench_modules[] = {
     {"time", tb_bench_time, false},
     {"utf8", tb_bench_utf8, false},
     {"vm", tb_bench_vm, false},
+    {"xml", tb_bench_xml, false},
     {"xp", tb_bench_xp, false},
     {"ap", tb_bench_ap, false},
     {"decimal", tb_bench_decimal, false},

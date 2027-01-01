@@ -110,3 +110,68 @@ the texts it leaves to the parser:
 
 `tb_bench json` times the reader, the document, and the writer on an asset
 manifest.
+
+## XML
+
+`badger/xml.h` reads XML 1.0 (fifth edition), which MusicXML and many formats
+that tools exchange are written in. As with JSON, there are two ways in:
+
+- **A reader** (`tb_xml_reader_create`, `tb_xml_reader_next`) walks a UTF-8
+  text and reports each tag, text, comment, instruction, DOCTYPE and
+  declaration as an event. Its texts point into the text it reads, references
+  and all, and `tb_xml_unescape` decodes them.
+- **A document** (`tb_xml_parse`) takes the bytes of a file, in UTF-8 or
+  UTF-16, with a byte order mark or without, and holds them as nodes in an
+  arena of the caller's.
+
+```c
+const tb_xml_document *document = NULL;
+tb_xml_error error = {0};
+
+if (tb_xml_parse(bytes, length, NULL, arena, &document, &error) != TB_XML_OK)
+{
+    complain("%zu:%zu: %s (%s)", error.line, error.column, error.reason, error.name);
+}
+```
+
+### Nodes
+
+A node is a number, `tb_xml_node`, given in the order nodes begin in the
+text: the same file with the same flags has the same numbers, and a number
+finds its node at once. `tb_xml_child` and `tb_xml_next_named` walk the
+elements of a name, `tb_xml_text` is the text of an element that holds
+nothing else, and `tb_xml_find_attribute` reads an attribute. Asking about
+`TB_XML_NO_NODE` gives an empty text, so an element that is not there needs no
+check of its own. `tb_xml_locate` says at which line and column a node began,
+for a caller that reports what is wrong with what a document means.
+
+White space between elements, comments and instructions are left out, and
+`TB_XML_KEEP_SPACE` and `TB_XML_KEEP_COMMENTS` keep them. White space that is
+an element's only content is always kept. Names are as written: a prefix is a
+part of a name, and namespaces are not resolved.
+
+### What is refused
+
+A file is untrusted, and nothing it names is ever opened:
+
+- **Not well-formed** is `TB_XML_MALFORMED`, and a file that ends early is
+  `TB_XML_TRUNCATED`. Both say what is wrong, at which line and column, and
+  which element, attribute or entity it is about.
+- **No entities.** The five that XML predefines and references to characters
+  are read. A DOCTYPE with declarations of its own is
+  `TB_XML_UNSUPPORTED`, so no file can declare an entity that names another
+  file or expands without end. An external subset is reported and not read.
+- **Not read here** is `TB_XML_UNSUPPORTED` as well: XML 1.1, UTF-32, and any
+  encoding that is neither UTF-8 nor UTF-16.
+- **Bytes that are not what they claim** are `TB_XML_BAD_ENCODING`: broken
+  UTF-8 or UTF-16, or a declaration that names the other of the two.
+- **Limits** on length (256 MiB), depth (256) and an element's attributes
+  (256) each have a result of their own. Nothing recurses.
+
+### Running out of memory
+
+It is a result, `TB_XML_NO_MEMORY`, in every function that allocates, and
+never ends the process. A mark taken before `tb_xml_parse` and rewound after
+it releases what a failed parse left in the arena.
+
+XML is not written yet (#1001).
