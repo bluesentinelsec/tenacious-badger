@@ -1983,3 +1983,9 @@ menus, a button, keys of its own and light and dark. The game that it made befor
 `badger new --type game`
 ([the kinds](https://github.com/bluesentinelsec/tenacious-badger/blob/main/docs/projects.md#the-kinds)).
 The manifest of either says `app`, and a project that is made already does not change.
+
+`badger test` chooses among the tests of a project in C or C++: `--list`, `--exact`, `--skip`,
+`--failed`, `--fail-fast`, `--repeat`, `--jobs`, and `--junit` for a report that CI systems read
+([choosing tests](https://github.com/bluesentinelsec/tenacious-badger/blob/main/docs/projects.md#choosing-tests)).
+**Breaking:** `tb_project_test()` takes a `tb_project_test_options` for the text it took: write
+`&(tb_project_test_options){.run = text}` for `text`.
