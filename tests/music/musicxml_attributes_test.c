@@ -203,17 +203,16 @@ TB_TEST(musicxml_attributes, reads_clefs)
 /* A change holds for its staff from its time on, wherever in the file it is written. */
 TB_TEST(musicxml_attributes, finds_what_holds_at_a_time)
 {
-    static const char music[] = ATTRIBUTES("<key><fifths>1</fifths></key>") NOTE("C", "0", "4", "4",
-                                                                                 "1")
-        ATTRIBUTES("<key number=\"1\"><fifths>4</fifths></key>") "<backup><duration>2</duration></"
-                                                                 "backup>" ATTRIBUTES(
-                                                                     "<key "
-                                                                     "number=\"2\"><fifths>2</"
-                                                                     "fifths></key>")
-                                                                     NOTE("C", "0", "3", "2", "2")
-                                                                         NEXT_MEASURE NOTE("C", "0",
-                                                                                           "4", "4",
-                                                                                           "1");
+    static const char music[] =
+        ATTRIBUTES("<key><fifths>1</fifths></key>") NOTE("C", "0", "4", "4", "1") ATTRIBUTES(
+            "<key number=\"1\"><fifths>4</fifths></key>") "<backup><duration>2</duration></"
+                                                          "backup>" ATTRIBUTES(
+                                                              "<key "
+                                                              "number=\"2\"><fifths>2</"
+                                                              "fifths></key>")
+                                                              NOTE("C", "0", "3", "2", "2")
+                                                                  NEXT_MEASURE NOTE("C", "0", "4",
+                                                                                    "4", "1");
     tb_arena *const arena = tb_arena_create(0);
     const tb_musicxml_score *const score = read_score(music, arena);
     size_t count = 0;
