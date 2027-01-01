@@ -49,7 +49,7 @@ out/dist/Weather-Report-0.1.0-windows-x64.json          the dist manifest, for b
 | --- | --- |
 | Windows | An `.exe` with version resources from the manifest (company, description, version, copyright, product name), its icon (the manifest's `icon` PNG, or badger's own when there is none), and a signature from the user's self-signed identity, as AGENTS.md describes for badger's own binaries |
 | macOS | A plain Mach-O executable, not a `.app` bundle, signed ad hoc, which Apple silicon requires; it needs macOS 13 or later |
-| Linux | An ELF that is static except for the C library (it needs only `libc.so.6` and `libm.so.6`), so it runs on any distribution whose glibc is as new as the build machine's or newer |
+| Linux | An ELF that is static except for the C library (it needs only `libc.so.6` and `libm.so.6`), so it runs on any distribution with glibc 2.34 or newer |
 
 ## 2. What the program carries
 

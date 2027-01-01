@@ -269,6 +269,83 @@ static bool tb_build_elf_symbols(tb_build_image *image)
     return false;
 }
 
+/* The number of "GLIBC_2.34" after its "GLIBC_2.", at a place; 0 for another name. */
+static uint32_t tb_build_glibc_minor(tb_build_image *image, uint64_t at)
+{
+    static const char prefix[] = "GLIBC_2.";
+    uint32_t minor = 0;
+
+    for (size_t index = 0; index < sizeof(prefix) - 1; index++)
+    {
+        if (tb_build_number(image, at + index, 1) != (uint64_t)prefix[index])
+        {
+            return 0;
+        }
+    }
+    at += sizeof(prefix) - 1;
+    for (uint64_t digit = tb_build_number(image, at, 1);
+         digit >= '0' && digit <= '9' && minor < 1000; digit = tb_build_number(image, at, 1))
+    {
+        minor = 10 * minor + (uint32_t)(digit - '0');
+        at++;
+    }
+    return minor;
+}
+
+/* The newest version among those a section of needed versions names, whose names are at
+ * `names`. Each library has an entry, and each of its versions one after that. */
+static uint32_t tb_build_elf_newest(tb_build_image *image, uint64_t section, uint64_t names)
+{
+    const uint64_t libraries = tb_build_number(image, section + 44, 4);
+    uint64_t library = tb_build_number(image, section + 24, 8);
+    uint32_t newest = 0;
+
+    for (uint64_t index = 0; image->good && index < libraries; index++)
+    {
+        const uint64_t count = tb_build_number(image, library + 2, 2);
+        uint64_t version = library + tb_build_number(image, library + 8, 4);
+        for (uint64_t each = 0; image->good && each < count; each++)
+        {
+            const uint32_t minor =
+                tb_build_glibc_minor(image, names + tb_build_number(image, version + 8, 4));
+            newest = minor > newest ? minor : newest;
+            version += tb_build_number(image, version + 12, 4);
+        }
+        library += tb_build_number(image, library + 12, 4);
+    }
+    return newest;
+}
+
+bool tb_build_read_glibc(const uint8_t *bytes, size_t size, uint32_t *minor)
+{
+    tb_build_image image = {bytes, size, true};
+    uint32_t newest = 0;
+
+    *minor = 0;
+    if (tb_build_number(&image, 0, 4) != 0x464C457Fu)
+    {
+        return image.good;
+    }
+    const uint64_t sections = tb_build_number(&image, 40, 8);
+    const uint64_t count = tb_build_number(&image, 60, 2);
+    if (tb_build_number(&image, 4, 2) != 0x0102u)
+    {
+        image.good = false;
+    }
+    for (uint64_t index = 0; image.good && index < count; index++)
+    {
+        const uint64_t section = sections + 64 * index;
+        /* SHT_GNU_verneed, which says which section has its names. */
+        if (tb_build_number(&image, section + 4, 4) == 0x6FFFFFFEu)
+        {
+            const uint64_t strings = sections + 64 * tb_build_number(&image, section + 40, 4);
+            newest = tb_build_elf_newest(&image, section, tb_build_number(&image, strings + 24, 8));
+        }
+    }
+    *minor = image.good ? newest : 0;
+    return image.good;
+}
+
 /* ---------------------------------------------------------------------------
  * macOS: the library commands of a 64-bit Mach-O file.
  * ------------------------------------------------------------------------- */

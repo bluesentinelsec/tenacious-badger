@@ -485,7 +485,11 @@ the function, and the platform. Joining a thread twice does the same in a
 build without assertions.
 
 On Linux the thread functions must be part of the C library, as they are from
-glibc 2.34 on; the build links no separate thread library.
+glibc 2.34 on; the build links no separate thread library. That is the oldest
+glibc a program made with the engine starts on, whatever it was built on:
+`src/platform/linux/math_versions.c` binds the math functions that have a newer
+version to the one each began with, and `tools/check_glibc.py` checks the built
+programs.
 
 ### Semaphores
 

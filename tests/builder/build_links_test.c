@@ -147,6 +147,67 @@ TB_TEST(build_links, a_macos_program_names_its_libraries)
     expect_links(make_macos, names, TB_TEST_COUNT_OF(names));
 }
 
+/* A section of needed versions, and the names of its versions: one library with two of
+ * glibc's, and one with a version of its own. */
+static void put_versions(uint8_t *image, const char *older, const char *newer)
+{
+    put(image, 40, 832, 8);
+    put(image, 60, 2, 2);
+    put(image, 832 + 4, 0x6FFFFFFE, 4);
+    put(image, 832 + 24, 640, 8);
+    put(image, 832 + 40, 1, 4);
+    put(image, 832 + 44, 2, 4);
+    put(image, 832 + 64 + 4, 3, 4);
+    put(image, 832 + 64 + 24, 768, 8);
+    put(image, 640 + 2, 2, 2);
+    put(image, 640 + 8, 16, 4);
+    put(image, 640 + 12, 48, 4);
+    put(image, 656 + 8, 1, 4);
+    put(image, 656 + 12, 16, 4);
+    put(image, 672 + 8, 20, 4);
+    put(image, 688 + 2, 1, 2);
+    put(image, 688 + 8, 16, 4);
+    put(image, 704 + 8, 40, 4);
+    put_text(image, 768 + 1, newer);
+    put_text(image, 768 + 20, older);
+    put_text(image, 768 + 40, "GCC_3.0");
+}
+
+TB_TEST(build_links, a_linux_program_needs_the_newest_glibc_of_its_functions)
+{
+    uint8_t image[IMAGE_SIZE] = {0};
+    uint32_t minor = 1;
+
+    make_linux(image);
+    TB_TEST_EXPECT(tb_build_read_glibc(image, sizeof(image), &minor));
+    TB_TEST_EXPECT_UINT(minor, ==, 0);
+    put_versions(image, "GLIBC_2.2.5", "GLIBC_2.34");
+    TB_TEST_EXPECT(tb_build_read_glibc(image, sizeof(image), &minor));
+    TB_TEST_EXPECT_UINT(minor, ==, 34);
+    put_versions(image, "GLIBC_2.35", "GLIBC_2.4");
+    TB_TEST_EXPECT(tb_build_read_glibc(image, sizeof(image), &minor));
+    TB_TEST_EXPECT_UINT(minor, ==, 35);
+    for (size_t size = 1; size < sizeof(image); size += 7)
+    {
+        /* A block of exactly this size, past which a sanitizer sees a read. */
+        uint8_t *const cut = (uint8_t *)tb_malloc(size);
+        memcpy(cut, image, size);
+        TB_TEST_EXPECT(!tb_build_read_glibc(cut, size, &minor));
+        TB_TEST_EXPECT_UINT(minor, ==, 0);
+        tb_free(cut);
+    }
+}
+
+TB_TEST(build_links, another_systems_program_needs_no_glibc)
+{
+    uint8_t image[IMAGE_SIZE] = {0};
+    uint32_t minor = 1;
+
+    make_windows(image);
+    TB_TEST_EXPECT(tb_build_read_glibc(image, sizeof(image), &minor));
+    TB_TEST_EXPECT_UINT(minor, ==, 0);
+}
+
 /* Whether a program is seen to have symbols. */
 static bool has_symbols(const uint8_t *image)
 {
