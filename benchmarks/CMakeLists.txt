@@ -76,6 +76,7 @@ add_executable(tb_bench
     scale/vfs_scale.c
     serialize/json_bench.c
     serialize/xml_bench.c
+    music/musicxml_bench.c
     vfs/vfs_bench.c
     platform/atomic_bench.c
     platform/native_bench.c
