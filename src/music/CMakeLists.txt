@@ -5,6 +5,7 @@ set(TB_MUSIC_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_chords.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_marks.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_notes.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_order.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_schema.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_score.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_spans.c"

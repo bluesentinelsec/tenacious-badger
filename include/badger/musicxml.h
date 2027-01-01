@@ -91,7 +91,8 @@ typedef enum tb_musicxml_fault
     TB_MUSICXML_FAULT_PART_LENGTH,    /**< Parts do not have the same measures. */
     TB_MUSICXML_FAULT_CHORD,          /**< A note joins a chord where there is none to join. */
     TB_MUSICXML_FAULT_POSITION,       /**< Time goes back to before the measure began. */
-    TB_MUSICXML_FAULT_RANGE           /**< A number is beyond what can be held. */
+    TB_MUSICXML_FAULT_RANGE,          /**< A number is beyond what can be held. */
+    TB_MUSICXML_FAULT_REPEAT          /**< A repeat, an ending or a jump leads nowhere. */
 } tb_musicxml_fault;
 
 /** @brief Room for a name or a value in an error, with its terminator. */
@@ -830,6 +831,66 @@ TB_API bool tb_musicxml_mark_is_for(const tb_musicxml_mark *mark, uint32_t time)
  * @return A string with static storage duration; never NULL.
  */
 TB_API const char *tb_musicxml_mark_kind_name(tb_musicxml_mark_kind kind);
+
+/* -------------------------------------------------------------------------
+ * The order a score is played in.
+ * ------------------------------------------------------------------------- */
+
+/** @brief Music that is played straight on, from one place in the score to another. */
+typedef struct tb_musicxml_passage
+{
+    tb_fraction start;  /**< Where it begins in the score as written, in quarter notes. */
+    tb_fraction end;    /**< Where it ends in the score as written. */
+    tb_fraction played; /**< When it begins as the score is played, in quarter notes. */
+    uint32_t time;      /**< Which time its music is played, from 1: the verse that is sung. */
+} tb_musicxml_passage;
+
+/** @brief A score in the order it is played in. */
+typedef struct tb_musicxml_order
+{
+    const tb_musicxml_passage *passages; /**< One after another. NULL when nothing is played. */
+    size_t passage_count;                /**< How many there are. */
+    tb_fraction length;                  /**< How long all of them last, in quarter notes. */
+} tb_musicxml_order;
+
+/** @brief The most stretches of music between two marks that an order may play, one after another.
+ * More are TB_MUSICXML_TOO_LARGE: repeats within repeats can ask for any number. */
+#define TB_MUSICXML_MOST_PLAYED ((size_t)1 << 20)
+
+/**
+ * @brief Follow a score's repeats, endings and jumps, for the order it is played in.
+ *
+ * The score does not change: its notes stay as written, and the order says which
+ * of them come when. It follows the marks of every part (tb_musicxml_marks()):
+ * - A repeat goes back to the start of its own, the nearest that no other repeat
+ *   has taken; without one, to the end of the repeat before, or the beginning.
+ * - An ending is played the times it is for. One whose number the file does not
+ *   know is for the time of its place: the second for the second.
+ * - A da capo or a dal segno is taken the first time it is come to, and a to
+ *   coda or a fine once one has been, unless they say which times they are for.
+ * - After a da capo or a dal segno, a repeat that was played before is played
+ *   once, with its last ending, unless it says otherwise.
+ * @param score Required.
+ * @param allocator Where memory to work in comes from until the call returns, or NULL for the heap.
+ * @param arena Required; what the order is kept in. As it was when the call fails.
+ * @param[out] order Required; empty on failure.
+ * @param[out] error Optional; what is wrong; result OK and reason "" when nothing is.
+ * @return OK; INVALID with #TB_MUSICXML_FAULT_REPEAT when an ending lacks its start or its end, or
+ * a jump its sign; TOO_LARGE; or NO_MEMORY.
+ */
+TB_API tb_musicxml_result tb_musicxml_unfold(const tb_musicxml_score *score,
+                                             const tb_allocator *allocator, tb_arena *arena,
+                                             tb_musicxml_order *order, tb_musicxml_error *error);
+
+/**
+ * @brief Find what is played at a time, by halves.
+ * @param order Required.
+ * @param played Quarter notes from when the playing began.
+ * @param[out] written Optional; the time in the score as written; unchanged when there is none.
+ * @return The passage it is in, the order's; NULL before the first and from the end on.
+ */
+TB_API const tb_musicxml_passage *tb_musicxml_passage_at(const tb_musicxml_order *order,
+                                                         tb_fraction played, tb_fraction *written);
 
 /**
  * @brief Name a result, for a log or a message: "invalid score", "unsupported".

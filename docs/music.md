@@ -5,8 +5,8 @@ the steps issue [#999](https://github.com/bluesentinelsec/tenacious-badger/issue
 ([decision 0067](decisions/0067-musicxml.md)). What exists today reads a score's structure: whether
 it is what the format allows, its parts, its measures, what it says of itself, and its notes in
 exact time, with the keys, time signatures, clefs and transpositions that hold for them, the
-ties, slurs and tuplets that join them, the chord symbols over them, and the marks that say where to go and how fast. The order
-a score is played in comes next.
+ties, slurs and tuplets that join them, the chord symbols over them, the marks that say where to go and how fast, and
+the order the score is played in.
 
 ## Reading a score
 
@@ -161,6 +161,37 @@ const tb_musicxml_chord *chords = tb_musicxml_chords(score, part, &count);
   one.
 - **A note has its own**: `has_fermata`, and the `notehead` it is drawn with, such as the `slash` of
   a written rhythm.
+
+## The order a score is played in
+
+A score is kept as it is written. `tb_musicxml_unfold` follows its repeats, endings and jumps, and
+says in which order the music is played, as passages that are each played straight on:
+
+```c
+tb_musicxml_order order = {0};
+if (tb_musicxml_unfold(score, NULL, arena, &order, &error) == TB_MUSICXML_OK)
+{
+    tb_fraction written = {0};
+    const tb_musicxml_passage *passage = tb_musicxml_passage_at(&order, played, &written);
+}
+```
+
+A passage has the time it is `played`, where in the score it has its `start` and `end`, and which
+`time` its music comes round: the verse that is sung to it. Notes, chords and keys are found by the
+written time, as ever.
+
+- **A repeat** goes back to the nearest start that no other has taken, so repeats may be inside
+  repeats. One without a start goes back to the end of the repeat before, or to the beginning.
+- **An ending** is played the times its number says. A first ending alone leads, the second time, to
+  the music after it.
+- **A da capo or a dal segno** is taken once, when the repeats before it are done. What was repeated
+  before is then played once, with its last ending, unless the file says otherwise.
+- **To coda and fine** count only after that. Any jump may say which times it is for instead.
+- **The marks of all parts count**, each once: one part may have the jumps of all.
+
+**An order that leads nowhere is refused, and the score is not.** An ending without its end, or a dal
+segno without a segno, is `TB_MUSICXML_FAULT_REPEAT` from `tb_musicxml_unfold`, with its measure.
+Everything else of such a score can still be read.
 
 ## What a part must be
 

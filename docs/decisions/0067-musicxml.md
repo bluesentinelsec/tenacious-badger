@@ -16,7 +16,12 @@ to, in five milestones ([#999](https://github.com/bluesentinelsec/tenacious-badg
   never called invalid.
 - **Presentation never stops a parse.** What a score says of fonts, colors and positions is checked
   and, where nothing uses it, left alone.
-- **The written score and the order it is played in are both kept.**
+- **The written score and the order it is played in are both kept.** The order is worked out when it
+  is asked for, so that a repeat that makes no sense never stops a score from being read.
+- **A repeat without a start goes back to the end of the one before it**, or to the beginning, as
+  players read it. Words such as `D.C. al Fine` are drawn and never guessed at: a jump is what the
+  file marks as one.
+- **A chord symbol is given as its parts and its tones.** No program needs to read `G7(b9)`.
 - **A tie or a slur without its other end is kept, and is no error.** Repeats and endings make them
   in right scores. The note says so, and a program may ask for more.
 - **Parts have the same measures.** A score whose parts differ in how many they have is
