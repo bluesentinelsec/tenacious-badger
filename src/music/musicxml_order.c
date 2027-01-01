@@ -270,7 +270,7 @@ static size_t tb_mx_add_section(tb_mx_plan *plan, size_t end)
     return added;
 }
 
-/* The last time that an ending is for, and whether it is for the first. */
+/* The last time that an ending is for; 0 when its number is not known. */
 static uint32_t tb_mx_last_time(tb_text times)
 {
     uint64_t last = 0;
@@ -299,6 +299,8 @@ static tb_musicxml_result tb_mx_begin_ending(tb_mx_plan *plan, const tb_mx_step 
     tb_mx_ending *const ending = &plan->endings[plan->ending_count];
     tb_mx_section *section = NULL;
     uint32_t last = tb_mx_last_time(mark->times);
+    /* Room was made for as many as there are marks. */
+    TB_ASSERT(plan->endings != NULL && plan->ending_count < plan->room);
     if (before != NULL && before->end == TB_MX_NOWHERE)
     {
         return tb_mx_fail_step(plan, mark, "the ending begins before the last one has ended");
