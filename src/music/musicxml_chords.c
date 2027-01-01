@@ -77,6 +77,34 @@ static bool tb_mx_begins_chord(uint16_t element)
     return element == TB_MX_E_ROOT || element == TB_MX_E_NUMERAL || element == TB_MX_E_FUNCTION;
 }
 
+/* How many notes a `frame` has. */
+static size_t tb_mx_count_diagram_notes(const tb_musicxml_score *score, tb_xml_node frame)
+{
+    const tb_text name = TB_TEXT("frame-note");
+    size_t count = 0;
+    for (tb_xml_node node = tb_xml_child(score->document, frame, name); node != TB_XML_NO_NODE;
+         node = tb_xml_next_named(score->document, node, name))
+    {
+        count++;
+    }
+    return count;
+}
+
+/* Make room for the diagrams of a part that are counted. */
+static bool tb_mx_make_diagrams(const tb_mx_counts *counts, tb_mx_part *part, tb_arena *arena)
+{
+    if (counts->diagrams == 0)
+    {
+        return true;
+    }
+    part->diagrams = (tb_musicxml_diagram *)tb_arena_try_calloc(
+        arena, counts->diagrams, sizeof(tb_musicxml_diagram), TB_ALIGN_OF(tb_musicxml_diagram));
+    part->diagram_notes = (tb_musicxml_diagram_note *)tb_arena_try_calloc(
+        arena, counts->diagram_notes, sizeof(tb_musicxml_diagram_note),
+        TB_ALIGN_OF(tb_musicxml_diagram_note));
+    return part->diagrams != NULL && part->diagram_notes != NULL;
+}
+
 void tb_mx_count_harmony(const tb_musicxml_score *score, tb_xml_node node, tb_mx_counts *counts)
 {
     for (tb_xml_node child = tb_xml_child(score->document, node, TB_TEXT(""));
@@ -84,6 +112,11 @@ void tb_mx_count_harmony(const tb_musicxml_score *score, tb_xml_node node, tb_mx
     {
         counts->chords += tb_mx_begins_chord(score->elements[child]) ? 1 : 0;
         counts->degrees += score->elements[child] == TB_MX_E_DEGREE ? 1 : 0;
+        if (score->elements[child] == TB_MX_E_FRAME)
+        {
+            counts->diagrams++;
+            counts->diagram_notes += tb_mx_count_diagram_notes(score, child);
+        }
     }
 }
 
@@ -105,7 +138,8 @@ bool tb_mx_make_chords(const tb_mx_counts *counts, tb_mx_part *part, tb_arena *a
         TB_ALIGN_OF(tb_musicxml_tone));
     return tb_mx_make_changes(&part->chords, chords, sizeof(tb_musicxml_chord),
                               TB_ALIGN_OF(tb_musicxml_chord), arena) &&
-           part->tones != NULL && (degrees == 0 || part->degrees != NULL);
+           part->tones != NULL && (degrees == 0 || part->degrees != NULL) &&
+           tb_mx_make_diagrams(counts, part, arena);
 }
 
 /* -------------------------------------------------------------------------
@@ -378,6 +412,58 @@ static tb_musicxml_result tb_mx_read_harmony_place(const tb_mx_cursor *cursor, t
     return result;
 }
 
+static tb_musicxml_result tb_mx_read_diagram_note(const tb_mx_cursor *cursor, tb_xml_node node,
+                                                  tb_musicxml_diagram_note *note)
+{
+    const tb_xml_document *const document = cursor->document;
+    const tb_xml_node barre = tb_xml_child(document, node, TB_TEXT("barre"));
+    const tb_musicxml_result result =
+        tb_mx_read_count(cursor, tb_xml_child(document, node, TB_TEXT("string")), &note->string);
+    note->finger = tb_mx_child_text(document, node, TB_TEXT("fingering"));
+    if (barre != TB_XML_NO_NODE)
+    {
+        note->barre = tb_mx_end_of(tb_mx_attribute_of(document, barre, TB_TEXT("type")));
+    }
+    return result == TB_MUSICXML_OK
+               ? tb_mx_read_count(cursor, tb_xml_child(document, node, TB_TEXT("fret")),
+                                  &note->fret)
+               : result;
+}
+
+/* Read a `frame`. */
+static tb_musicxml_result tb_mx_read_diagram(const tb_mx_cursor *cursor, tb_mx_part *part,
+                                             tb_xml_node node, tb_musicxml_diagram *diagram)
+{
+    const tb_xml_document *const document = cursor->document;
+    const tb_text name = TB_TEXT("frame-note");
+    const tb_xml_node first = tb_xml_child(document, node, TB_TEXT("first-fret"));
+    tb_musicxml_result result = tb_mx_read_count(
+        cursor, tb_xml_child(document, node, TB_TEXT("frame-strings")), &diagram->strings);
+    diagram->node = node;
+    diagram->first_fret = 1;
+    diagram->unplayed = tb_mx_attribute_of(document, node, TB_TEXT("unplayed"));
+    diagram->notes = part->diagram_notes + part->diagram_note_count;
+    if (result == TB_MUSICXML_OK)
+    {
+        result = tb_mx_read_count(cursor, tb_xml_child(document, node, TB_TEXT("frame-frets")),
+                                  &diagram->frets);
+    }
+    if (result == TB_MUSICXML_OK && first != TB_XML_NO_NODE)
+    {
+        result = tb_mx_read_count(cursor, first, &diagram->first_fret);
+    }
+    for (tb_xml_node child = tb_xml_child(document, node, name);
+         result == TB_MUSICXML_OK && child != TB_XML_NO_NODE;
+         child = tb_xml_next_named(document, child, name))
+    {
+        result =
+            tb_mx_read_diagram_note(cursor, child, &part->diagram_notes[part->diagram_note_count]);
+        part->diagram_note_count++;
+        diagram->note_count++;
+    }
+    return result;
+}
+
 tb_musicxml_result tb_mx_read_harmony(const tb_mx_cursor *cursor, tb_mx_part *part,
                                       tb_xml_node node, size_t measure)
 {
@@ -385,8 +471,16 @@ tb_musicxml_result tb_mx_read_harmony(const tb_mx_cursor *cursor, tb_mx_part *pa
     tb_musicxml_place place = TB_ZERO;
     const bool is_alternate =
         tb_text_equal(tb_mx_attribute_of(document, node, TB_TEXT("type")), TB_TEXT("alternate"));
+    const tb_xml_node frame = tb_xml_child(document, node, TB_TEXT("frame"));
+    tb_musicxml_diagram *diagram = NULL;
     uint32_t stack = 0;
     tb_musicxml_result result = tb_mx_read_harmony_place(cursor, node, measure, &place);
+    if (result == TB_MUSICXML_OK && frame != TB_XML_NO_NODE)
+    {
+        diagram = &part->diagrams[part->diagram_count];
+        part->diagram_count++;
+        result = tb_mx_read_diagram(cursor, part, frame, diagram);
+    }
     for (tb_xml_node child = tb_xml_child(document, node, TB_TEXT(""));
          result == TB_MUSICXML_OK && child != TB_XML_NO_NODE;
          child = tb_xml_next_named(document, child, TB_TEXT("")))
@@ -400,6 +494,7 @@ tb_musicxml_result tb_mx_read_harmony(const tb_mx_cursor *cursor, tb_mx_part *pa
             /* Until they are sorted: it tells the chords of a stack apart. */
             chord->place.node = child;
             chord->is_alternate = is_alternate;
+            chord->diagram = diagram;
             chord->stack = stack;
             stack++;
             result = tb_mx_read_chord(cursor, part, child, chord);

@@ -267,6 +267,7 @@ static tb_musicxml_result tb_mx_read_note(tb_mx_cursor *cursor, tb_mx_part *part
 {
     const tb_fraction zero = TB_FRACTION_ZERO;
     note->node = node;
+    note->times = tb_mx_attribute_of(cursor->document, node, TB_TEXT("time-only"));
     note->alter = zero;
     note->sounding = zero;
     note->onset = zero;

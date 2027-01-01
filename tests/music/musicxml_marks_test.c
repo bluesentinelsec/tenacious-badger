@@ -312,7 +312,7 @@ TB_TEST(musicxml_marks, refuses_numbers_beyond_measure)
     }
 }
 
-TB_TEST(musicxml_marks, knows_the_times_a_mark_is_for)
+TB_TEST(musicxml_marks, knows_the_times_that_something_is_for)
 {
     static const struct
     {
@@ -331,10 +331,9 @@ TB_TEST(musicxml_marks, knows_the_times_a_mark_is_for)
                 {"99999999999999999999999", 7, false}};
     for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
     {
-        tb_musicxml_mark mark = TB_ZERO;
-        mark.times = tb_text_from_cstr(rows[index].times);
+        const tb_text times = tb_text_from_cstr(rows[index].times);
         TB_TEST_CONTEXT("%s for %u", rows[index].times, (unsigned)rows[index].time);
-        TB_TEST_EXPECT(tb_musicxml_mark_is_for(&mark, rows[index].time) == rows[index].is_for);
+        TB_TEST_EXPECT(tb_musicxml_is_for(times, rows[index].time) == rows[index].is_for);
     }
 }
 

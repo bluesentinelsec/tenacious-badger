@@ -313,10 +313,14 @@ typedef struct tb_musicxml_note
     tb_musicxml_tremolo tremolo; /**< How it is repeated. */
     uint32_t tremolo_marks;      /**< Strokes through its stem, 0 to 8: 3 repeats it in 32nds. */
     bool has_fermata;            /**< It is held: a fermata is over it, or under it. */
+    tb_text times;               /**< The times through that it is played, `1, 2`; empty for all.
+                                      See tb_musicxml_is_for(). */
     bool begins_tie;             /**< The file says that a tie begins here. */
     bool ends_tie;               /**< The file says that a tie ends here. */
-    size_t tied_to;              /**< The note that its tie goes to, or #TB_MUSICXML_NO_NOTE. */
-    size_t tied_from;            /**< The note whose tie comes to it, or #TB_MUSICXML_NO_NOTE. */
+    tb_text begin_tie_times; /**< The times that the tie which begins here does; empty for all. */
+    tb_text end_tie_times;   /**< The times that the tie which ends here does; empty for all. */
+    size_t tied_to;          /**< The note that its tie goes to, or #TB_MUSICXML_NO_NOTE. */
+    size_t tied_from;        /**< The note whose tie comes to it, or #TB_MUSICXML_NO_NOTE. */
 } tb_musicxml_note;
 
 /**
@@ -454,6 +458,14 @@ TB_API void tb_musicxml_measure_at(const tb_musicxml_score *score, size_t part, 
  */
 TB_API const tb_musicxml_note *tb_musicxml_notes(const tb_musicxml_score *score, size_t part,
                                                  size_t *count);
+
+/** @brief Whether what is for some times through the music only is for one of them.
+ *
+ * Repeats, notes, ties, lyrics, tempos and jumps may each be for some times.
+ * @param times Whole numbers between commas, `1, 2`, as a score has them; empty for all times.
+ * @param time Which time, from 1: that of a tb_musicxml_passage or a tb_musicxml_event.
+ * @return true when `times` have that one, or are empty. */
+TB_API bool tb_musicxml_is_for(tb_text times, uint32_t time);
 
 /**
  * @brief Find the first note of a part that begins at a time or after it, by binary search.
@@ -876,6 +888,29 @@ typedef struct tb_musicxml_tone
 /** @brief The most degrees a chord symbol may have. More are TB_MUSICXML_TOO_LARGE. */
 #define TB_MUSICXML_MOST_DEGREES ((size_t)64)
 
+/** @brief Where a finger of a chord diagram is. */
+typedef struct tb_musicxml_diagram_note
+{
+    uint32_t string; /**< The string it is on, from 1, the highest in pitch. */
+    uint32_t fret;   /**< The fret it is at, counted on the instrument; 0 for an open string. */
+    tb_text finger;  /**< The finger, as `3`; empty when the file does not say. */
+    tb_musicxml_end
+        barre; /**< Which end of a barre: it begins at the lowest string that it covers. */
+} tb_musicxml_diagram_note;
+
+/** @brief How a chord is fingered on a fretted instrument: the grid over a chord symbol. */
+typedef struct tb_musicxml_diagram
+{
+    uint32_t strings;    /**< How many strings are drawn. */
+    uint32_t frets;      /**< How many frets are drawn. */
+    uint32_t first_fret; /**< The fret at the top: 1 when the file does not say. */
+    tb_text unplayed;    /**< What is over a string that has no note, as `x`; empty for nothing, or
+                              when the file does not say. */
+    const tb_musicxml_diagram_note *notes; /**< In the order of the file. The score's. */
+    size_t note_count;                     /**< How many there are, one at the least. */
+    tb_xml_node node;                      /**< Its `frame` element. */
+} tb_musicxml_diagram;
+
 /**
  * @brief A chord symbol, as it is above a lead sheet's staff.
  *
@@ -906,6 +941,8 @@ typedef struct tb_musicxml_chord
                                             The score's. */
     size_t tone_count; /**< How many there are; 0 for NONE and for the kinds that are named for a
                             use and not for tones, from NEAPOLITAN to PEDAL, and TRISTAN. */
+    const tb_musicxml_diagram *diagram; /**< How it is fingered, or NULL. Chords of one stack have
+                                             the same one. The score's. */
 } tb_musicxml_chord;
 
 /** @brief The chord symbols of a part, in the order of time.
@@ -1037,7 +1074,7 @@ typedef struct tb_musicxml_mark
                           octave shift. Of SEGNO, CODA, DAL_SEGNO and TO_CODA the
                           name that pairs them, empty for a sign that is only drawn. */
     tb_text times;   /**< The times through that it is for, `1, 2`; empty for all, and for an ending
-                          whose number the file does not know. See tb_musicxml_mark_is_for(). */
+                          whose number the file does not know. See tb_musicxml_is_for(). */
     uint32_t count;  /**< Of REPEAT_END how often in all, 2 when the file does not say; of
                           MULTIPLE_REST and MEASURE_REPEAT_START how many measures; of
                           OCTAVE_SHIFT 8 for one octave, 15 for two. */
@@ -1064,12 +1101,6 @@ typedef struct tb_musicxml_mark
  * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
 TB_API const tb_musicxml_mark *tb_musicxml_marks(const tb_musicxml_score *score, size_t part,
                                                  size_t *count);
-
-/** @brief Whether a mark is for a time through the music.
- * @param mark Required.
- * @param time Which time, from 1.
- * @return true when its `times` have that one, or are empty. */
-TB_API bool tb_musicxml_mark_is_for(const tb_musicxml_mark *mark, uint32_t time);
 
 /**
  * @brief Name a kind of mark, for a log or a message: "repeat start".

@@ -405,3 +405,70 @@ TB_TEST(musicxml_chords, tells_what_is_beyond_it)
     TB_TEST_EXPECT_UINT(error.fault, ==, TB_MUSICXML_FAULT_RANGE);
     tb_arena_destroy(arena);
 }
+
+/* A barre of F over six strings, drawn from the third fret of a guitar on. */
+TB_TEST(musicxml_chords, tells_how_a_chord_is_fingered)
+{
+    static const char music[] = "<harmony>" ROOT("G") KIND("major") ROOT("C")
+        KIND("minor") "<frame "
+                      "unplayed=\"x\"><frame-strings>6</frame-strings><frame-frets>5</frame-frets>"
+                      "<first-fret>3</first-fret><frame-note><string>6</string><fret>3</fret>"
+                      "<fingering>1</fingering><barre type=\"start\"/></frame-note><frame-note>"
+                      "<string>1</string><fret>3</fret><barre "
+                      "type=\"stop\"/></frame-note></frame></harmony>"
+                      "<harmony>" ROOT("E")
+                          KIND("minor") "<frame><frame-strings>6</frame-strings>"
+                                        "<frame-frets>4</frame-frets><frame-note><string>5</"
+                                        "string><fret>0</fret></frame-note>"
+                                        "</frame></harmony>" CHORD("A", "minor");
+    tb_arena *const arena = tb_arena_create(0);
+    size_t count = 0;
+    const tb_musicxml_chord *const chords = tb_musicxml_chords(read_score(music, arena), 0, &count);
+    const tb_musicxml_diagram *diagram = NULL;
+    TB_TEST_REQUIRE_UINT(count, ==, 4);
+    diagram = chords[0].diagram;
+    TB_TEST_REQUIRE(diagram != NULL && chords[2].diagram != NULL);
+    TB_TEST_EXPECT(chords[1].diagram == diagram && chords[3].diagram == NULL);
+    TB_TEST_EXPECT_UINT(diagram->strings, ==, 6);
+    TB_TEST_EXPECT_UINT(diagram->frets, ==, 5);
+    TB_TEST_EXPECT_UINT(diagram->first_fret, ==, 3);
+    TB_TEST_EXPECT(tb_text_equal(diagram->unplayed, TB_TEXT("x")));
+    TB_TEST_REQUIRE_UINT(diagram->note_count, ==, 2);
+    TB_TEST_EXPECT_UINT(diagram->notes[0].string, ==, 6);
+    TB_TEST_EXPECT_UINT(diagram->notes[0].fret, ==, 3);
+    TB_TEST_EXPECT(tb_text_equal(diagram->notes[0].finger, TB_TEXT("1")));
+    TB_TEST_EXPECT_UINT(diagram->notes[0].barre, ==, TB_MUSICXML_END_START);
+    TB_TEST_EXPECT_UINT(diagram->notes[1].finger.length, ==, 0);
+    TB_TEST_EXPECT_UINT(diagram->notes[1].barre, ==, TB_MUSICXML_END_STOP);
+    diagram = chords[2].diagram;
+    TB_TEST_EXPECT_UINT(diagram->first_fret, ==, 1);
+    TB_TEST_REQUIRE_UINT(diagram->note_count, ==, 1);
+    TB_TEST_EXPECT_UINT(diagram->notes[0].string, ==, 5);
+    TB_TEST_EXPECT_UINT(diagram->notes[0].fret, ==, 0);
+    TB_TEST_EXPECT_UINT(diagram->notes[0].barre, ==, TB_MUSICXML_END_NONE);
+    tb_arena_destroy(arena);
+}
+
+/* Each number of a diagram may be beyond what can be held, and the error says where. */
+TB_TEST(musicxml_chords, refuses_a_diagram_beyond_measure)
+{
+    static const char *const names[] = {"frame-strings", "frame-frets", "first-fret", "fret"};
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
+    {
+        char music[1024] = {0};
+        tb_arena *const arena = tb_arena_create(0);
+        tb_musicxml_error error = TB_ZERO;
+        (void)tb_fmt_buffer(music, sizeof(music),
+                            "<harmony>" ROOT("G")
+                                KIND("major") "<frame><frame-strings>%s</frame-strings>"
+                                              "<frame-frets>%s</frame-frets><first-fret>%s</"
+                                              "first-fret><frame-note><string>1</string>"
+                                              "<fret>%s</fret></frame-note></frame></harmony>",
+                            index == 0 ? "99999999999" : "6", index == 1 ? "99999999999" : "4",
+                            index == 2 ? "99999999999" : "2", index == 3 ? "99999999999" : "3");
+        TB_TEST_CONTEXT("%s", names[index]);
+        TB_TEST_EXPECT(read_music(music, arena, &error) == NULL);
+        TB_TEST_EXPECT_STRING(error.element, ==, names[index]);
+        tb_arena_destroy(arena);
+    }
+}

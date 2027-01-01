@@ -159,6 +159,8 @@ const tb_musicxml_chord *chords = tb_musicxml_chords(score, part, &count);
 - **An 11th or a 13th chord has every tone below it**, as the format says, though a player leaves
   some out.
 - **Chords need no notes.** They may come several to a measure, over rests, or ahead of the beat.
+- **A diagram** is how a chord is fingered on a guitar: `diagram` has the grid and a note for each
+  string that is played, with its fret, its finger and the ends of a barre.
 - **A polychord is a stack**: chords of one place, whose `stack` counts from 0.
 - **Roots are as written.** `tb_musicxml_concert_letter` spells one as it sounds: an alto
   saxophone's `A7` is a `C7`.
@@ -188,8 +190,8 @@ const tb_musicxml_chord *chords = tb_musicxml_chords(score, part, &count);
 - **A line has two ends**, and a mark is one of them: `end` says which. The ends of one line have
   the same kind and the same `number`, which tells it from others that are drawn at the same time.
 - **Notes under an 8va have the pitch that is meant.** The line is for who prints them lower.
-- **A mark may be for some times through only**: `tb_musicxml_mark_is_for` says whether it is for
-  one.
+- **A mark may be for some times through only**, which are its `times`. So may a note, a tie and a
+  lyric, and `tb_musicxml_is_for` says of any of them whether it is for one.
 - **A note has its own**: `has_fermata`, and the `notehead` it is drawn with, such as the `slash` of
   a written rhythm.
 
@@ -250,6 +252,8 @@ the place in the score, for a cursor that follows the music.
 - **Tempo** is what the file says to play at, or the number of a metronome mark. It is 120 where
   there is neither, or what `tb_musicxml_playing` says.
 - **Ties** are one event, into a second ending too. A note that a repeat comes back to is struck.
+- **What is for some times through only** is played those times: a note of the second verse, a tie
+  that the last time alone has.
 - **Swing** moves what begins or ends on the off-beat, a quarter as much as an eighth, so that an
   anticipated note stays with the others. Tuplets and shorter notes are left alone, and
   `is_straight` turns it off.
