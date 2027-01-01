@@ -1955,3 +1955,17 @@ is the rule, and takes the place of `tb_name_suggest()`, which is gone.
 The engine installs nothing of its own where it is built inside another project (`TB_INSTALL_SDK`,
 off there), so a package that `badger package` makes holds the project alone. A project that
 installs the engine's headers and libraries too sets it to `ON` before it adds the engine.
+
+A project in C or C++ says how its files ship, in `project.json`: `"directories"` under
+`"build"` names those besides `data`, `"data": "archive"` puts them in one `.bpk` file beside the
+program in place of inside it, and `"obfuscate": true` hides them by a password from
+`BADGER_PACKAGE_PASSWORD`, or by a key that is made once. `badger build` and `badger package`
+take `--data`, `--obfuscate`, `--password-file` and the rest for one build. A debug build has
+none of them: it reads the directories themselves, so that a file that changes needs no build
+([its files](https://github.com/bluesentinelsec/tenacious-badger/blob/main/docs/projects.md#its-files)).
+`badger pack` packs any directories into one such file. A program without the application runner
+mounts its files with `tb_vfs_mount_carried()`, and `badger/pack.h` packs from C.
+
+Of the C API, `tb_build_options` has its data and key fields in one structure, `files`, which
+`tb_project_build_options` and `tb_project_package_options` have too: write `options.files.password`
+for `options.password`. A key that is given asks for obfuscation by itself.

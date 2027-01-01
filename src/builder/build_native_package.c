@@ -524,7 +524,9 @@ int tb_project_package(const tb_project_package_options *options, char **archive
                                             .verbose = options->verbose,
                                             .console = options->console,
                                             .color = options->color,
-                                            .engine = options->engine};
+                                            .engine = options->engine,
+                                            .files = options->files};
+    native.packages = true;
     const bool good = tb_build_native_run(&native, &build) &&
                       tb_build_package_native(&native, !options->no_check);
     if (good)
@@ -544,7 +546,8 @@ int tb_project_package(const tb_project_package_options *options, char **archive
     {
         *archive = good ? tb_str_dup(NULL, native.session.archive) : NULL;
     }
+    const int code = good ? TB_BUILD_EXIT_SUCCESS : native.failure;
     tb_build_flush(&native.session);
     tb_build_native_release(&native);
-    return good ? TB_BUILD_EXIT_SUCCESS : TB_BUILD_EXIT_FAILURE;
+    return code;
 }

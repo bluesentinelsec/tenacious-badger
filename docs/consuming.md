@@ -154,14 +154,24 @@ A game of one scene in the host's shell gives it to `tb_host_play()` instead
 
 A name found in the archive is the archive's, and any other is looked for
 beside the executable. A program without the runner mounts the archive on a
-VFS of its own with `tb_vfs_mount_archive_memory()`, as
+VFS of its own with `tb_vfs_mount_carried()`, as
 [`examples/carried_files`](../examples/carried_files) does.
+
+The program is written the same however its files ship, which these say:
+
+- **`KEY_FILE FILE`**, or `PASSWORD_FILE FILE`, obfuscates the package, by the key that
+  [`tb_add_package_key()`](packages.md#the-key) makes of the same, and compiles it in.
+- **`BESIDE FILE`** writes the package as `FILE` beside the program, and carries nothing inside
+  it. The target's property `BADGER_PACKAGE` has the path to `install()`.
+- **`LIVE`** packs no directory of `FILES`. The program reads each where it is, so that a file
+  that changes is seen without a build: for development, on the machine that built it.
 
 The files are packed by `badger-pack`, which the SDK carries in `bin/`, and
 which a build with the engine in its tree makes when it is needed. It runs
 while a program is built, and is not shipped with one. Images that are
 compressed already are kept as they are; the rest is compressed. The same
-files make the same package on every machine. A program can carry 2 GiB.
+files make the same package on every machine, unless it is obfuscated: each of those has a salt
+of its own. A program can carry 2 GiB.
 
 ## Testing your program
 

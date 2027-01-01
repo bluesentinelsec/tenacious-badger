@@ -768,3 +768,42 @@ TB_TEST(codec_package, contract_violations_are_assertions)
         TB_TEST_EXPECT_TRAP(package_contract, &choice, "assertion failed");
     }
 }
+
+/* The key that a password gives is that of tb_add_package_key() in CMake, so that a package
+ * made by one is read by the other. */
+TB_TEST(codec_package, a_password_gives_the_key_that_cmake_gives)
+{
+    /* The SHA-256 of "Tenacious Badger package key v1:swordfish". */
+    static const char expected[] =
+        "b2ec44849d588ede5e8f31a446be433f2636ae7f00aa9153ac652bd3206cbf80";
+    uint8_t from_password[TB_PACKAGE_KEY_SIZE] = {0};
+    uint8_t from_hex[TB_PACKAGE_KEY_SIZE] = {0};
+
+    tb_package_key_from_password("swordfish", from_password);
+    TB_TEST_REQUIRE(tb_package_key_from_hex(expected, sizeof(expected) - 1, from_hex));
+    TB_TEST_EXPECT(memcmp(from_password, from_hex, sizeof(from_hex)) == 0);
+}
+
+TB_TEST(codec_package, a_key_file_is_64_hexadecimal_digits_and_nothing_else)
+{
+    static const char lower[] = "00ff102030405060708090a0b0c0d0e0f0112233445566778899aabbccddeeff";
+    static const char upper[] =
+        "00FF102030405060708090A0B0C0D0E0F0112233445566778899AABBCCDDEEFF\r\n";
+    static const char *const wrong[] = {
+        "", "00ff", "00ff102030405060708090a0b0c0d0e0f0112233445566778899aabbccddeegg",
+        "00ff102030405060708090a0b0c0d0e0f0112233445566778899aabbccddeeff00"};
+    uint8_t first[TB_PACKAGE_KEY_SIZE] = {0};
+    uint8_t second[TB_PACKAGE_KEY_SIZE] = {0};
+
+    TB_TEST_REQUIRE(tb_package_key_from_hex(lower, sizeof(lower) - 1, first));
+    TB_TEST_REQUIRE(tb_package_key_from_hex(upper, sizeof(upper) - 1, second));
+    TB_TEST_EXPECT_UINT(first[1], ==, 0xff);
+    TB_TEST_EXPECT(memcmp(first, second, sizeof(first)) == 0);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(wrong); index++)
+    {
+        TB_TEST_CONTEXT("%s", wrong[index]);
+        TB_TEST_EXPECT(!tb_package_key_from_hex(wrong[index], tb_str_length(wrong[index]), second));
+    }
+    /* One that is refused leaves the key as it was. */
+    TB_TEST_EXPECT(memcmp(first, second, sizeof(first)) == 0);
+}

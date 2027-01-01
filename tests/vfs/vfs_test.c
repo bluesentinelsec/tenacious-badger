@@ -1,6 +1,7 @@
 /* The virtual file system: names it refuses; directories on disk, read live;
- * packages, ZIP, and TAR archives from files and from memory; priorities and
- * mount points; a source of one's own; and many threads reading at once. */
+ * packages, ZIP, and TAR archives from files and from memory; what a program
+ * carries, wherever it is; priorities and mount points; a source of one's own; and many threads
+ * reading at once. */
 #include "badger/arena.h"
 #include "badger/assert.h"
 #include "badger/fmt.h"
@@ -478,6 +479,123 @@ TB_TEST(vfs, an_archive_file_mounts_and_stays_open)
     tb_str_free(NULL, path);
     tb_vfs_destroy(vfs);
     scratch_remove(&place, made, TB_TEST_COUNT_OF(made));
+}
+
+/* -------------------------------------------------------------------------
+ * The files that belong to a program, wherever they are.
+ * ------------------------------------------------------------------------- */
+
+static void give_game_key(uint8_t key[32])
+{
+    memcpy(key, game_key, sizeof(game_key));
+}
+
+TB_TEST(vfs, what_a_program_carries_mounts_from_each_place_it_can_be)
+{
+    static scratch place;
+    static const char *const made[] = {"rock.txt"};
+    tb_vfs *const vfs = tb_vfs_create(NULL);
+    tb_stream buffer = {0};
+    size_t length = 0;
+    const unsigned char *const bytes =
+        make_archive(ARCHIVE_OBFUSCATED_PACKAGE, files, TB_TEST_COUNT_OF(files), &buffer, &length);
+    scratch_open(&place);
+    scratch_write(&place, "rock.txt", "a rock being drawn\n");
+    const tb_vfs_live_directory live[] = {{"textures", place.root}, {"", place.root}};
+    tb_vfs_archive carried = {.bytes = bytes, .size = length, .key_function = give_game_key};
+
+    /* Inside the program, by a key that a function gives, and by one that is given. */
+    TB_TEST_REQUIRE_UINT(tb_vfs_mount_carried(vfs, "", 0, &carried, 0, NULL, 0), ==, TB_VFS_OK);
+    expect_samples(vfs, "");
+    carried.key_function = NULL;
+    carried.key = game_key;
+    TB_TEST_REQUIRE_UINT(tb_vfs_mount_carried(vfs, "given", 5, &carried, 0, NULL, 0), ==,
+                         TB_VFS_OK);
+    expect_samples(vfs, "given/");
+
+    /* A directory read live is over what is packed, and beneath the point of both. */
+    carried.directories = live;
+    carried.directory_count = 1;
+    TB_TEST_REQUIRE_UINT(tb_vfs_mount_carried(vfs, "live", 4, &carried, 0, NULL, 0), ==, TB_VFS_OK);
+    expect_text(vfs, "live/textures/rock.txt", "a rock being drawn\n");
+    expect_text(vfs, "live/readme.txt", "read me\n");
+    carried.directory_count = 2;
+    TB_TEST_REQUIRE_UINT(tb_vfs_mount_carried(vfs, "both", 4, &carried, 0, NULL, 0), ==, TB_VFS_OK);
+    expect_text(vfs, "both/rock.txt", "a rock being drawn\n");
+
+    /* A program that carries nothing yet. */
+    const tb_vfs_archive nothing = {0};
+    TB_TEST_EXPECT_UINT(tb_vfs_mount_carried(vfs, "", 0, &nothing, 0, NULL, 0), ==, TB_VFS_OK);
+    tb_vfs_destroy(vfs);
+    (void)tb_stream_close(&buffer);
+    scratch_remove(&place, made, TB_TEST_COUNT_OF(made));
+}
+
+TB_TEST(vfs, what_a_program_carries_says_what_cannot_be_read)
+{
+    static const char damaged[] = "no archive";
+    static scratch place;
+    tb_vfs *const vfs = tb_vfs_create(NULL);
+    char problem[512] = {0};
+    char *missing = NULL;
+    const tb_vfs_archive inside = {.bytes = damaged, .size = sizeof(damaged)};
+    const tb_vfs_archive beside = {.file = "badger-carried-by-no-test.bpk"};
+
+    TB_TEST_EXPECT_UINT(tb_vfs_mount_carried(vfs, "", 0, &inside, 0, problem, sizeof(problem)), ==,
+                        TB_VFS_MALFORMED);
+    TB_TEST_EXPECT(tb_str_find(problem, 0, TB_STR_END, "damaged") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT_UINT(tb_vfs_mount_carried(vfs, "", 0, &beside, 0, problem, sizeof(problem)), ==,
+                        TB_VFS_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_starts_with(problem, "badger-carried-by-no-test.bpk is missing"));
+    scratch_open(&place);
+    missing = scratch_path(&place, "art");
+    const tb_vfs_live_directory live = {"art", missing};
+    const tb_vfs_archive gone = {.directories = &live, .directory_count = 1};
+    TB_TEST_EXPECT_UINT(tb_vfs_mount_carried(vfs, "", 0, &gone, 0, problem, sizeof(problem)), ==,
+                        TB_VFS_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_starts_with(problem, missing));
+    /* Without anywhere to say it, the result says it. */
+    TB_TEST_EXPECT_UINT(tb_vfs_mount_carried(vfs, "", 0, &gone, 0, NULL, 0), ==, TB_VFS_NOT_FOUND);
+    tb_str_free(NULL, missing);
+    tb_vfs_destroy(vfs);
+    scratch_remove(&place, NULL, 0);
+}
+
+/* The package beside this very program, by a name that no other test gives a file. */
+TB_TEST(vfs, a_package_beside_the_program_is_found_there)
+{
+    static const char name[] = "vfs-test-beside.bpk";
+    static char directory[32768] = {0};
+    size_t required = 0;
+    size_t length = 0;
+    tb_stream buffer = {0};
+    tb_path_result joined = TB_PATH_OK;
+    tb_vfs *const vfs = tb_vfs_create(NULL);
+    char problem[512] = {0};
+    const unsigned char *const bytes =
+        make_archive(ARCHIVE_OBFUSCATED_PACKAGE, files, TB_TEST_COUNT_OF(files), &buffer, &length);
+    const tb_vfs_archive beside = {.key = game_key, .file = name};
+    const tb_vfs_archive keyless = {.file = name};
+
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_get_location(TB_FS_EXECUTABLE, directory, sizeof(directory), &required), ==,
+        TB_FS_OK);
+    char *const path = tb_path_join_new(
+        NULL, tb_fs_native_style(), TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+        TB_LITERAL(tb_path_view){name, sizeof(name) - 1}, &joined);
+    TB_TEST_REQUIRE_POINTER(path, !=, NULL);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, bytes, length), ==,
+        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_vfs_mount_carried(vfs, "", 0, &keyless, 0, problem, sizeof(problem)), ==,
+                        TB_VFS_KEY_REQUIRED);
+    TB_TEST_EXPECT(tb_str_starts_with(problem, name));
+    TB_TEST_REQUIRE_UINT(tb_vfs_mount_carried(vfs, "", 0, &beside, 0, NULL, 0), ==, TB_VFS_OK);
+    expect_samples(vfs, "");
+    tb_vfs_destroy(vfs);
+    (void)tb_stream_close(&buffer);
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
+    tb_str_free(NULL, path);
 }
 
 /* -------------------------------------------------------------------------

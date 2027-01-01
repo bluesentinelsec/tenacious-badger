@@ -141,11 +141,85 @@ static bool tb_build_read_manifest(tb_build_session *session, tb_project *loaded
         tb_build_strings_push(&project->features, tb_project_feature(loaded, index));
     }
     tb_build_strings_sort(&project->features);
+    tb_data_node *const directories = tb_data_find(root, "build.directories");
+    for (size_t index = 0; directories != NULL && index < tb_data_count(directories); index++)
+    {
+        tb_build_strings_push(&project->directories,
+                              tb_data_string(tb_data_at(directories, index), NULL));
+    }
     const char *data = tb_data_string(tb_data_find(root, "build.data"), NULL);
     project->data = tb_str_equal(data, "archive") ? TB_BUILD_DATA_ARCHIVE : TB_BUILD_DATA_EMBED;
     const tb_data_node *obfuscate = tb_data_find(root, "build.obfuscate");
     project->obfuscate = obfuscate != NULL && tb_data_bool(obfuscate);
     return true;
+}
+
+/* Whether a name is a directory's beneath the project, as badger_project() reads one: parts
+ * between single slashes, none of them `.` or `..`, and nothing that CMake reads otherwise. */
+static bool tb_build_is_directory_name(const char *name)
+{
+    size_t start = 0;
+    if (tb_str_find_any(name, 0, TB_STR_END, "\\:;=") != TB_STR_NOT_FOUND)
+    {
+        return false;
+    }
+    for (size_t index = 0;; index++)
+    {
+        if (name[index] != '/' && name[index] != '\0')
+        {
+            continue;
+        }
+        const size_t length = index - start;
+        if (length == 0 || (length == 1 && name[start] == '.') ||
+            (length == 2 && name[start] == '.' && name[start + 1] == '.'))
+        {
+            return false;
+        }
+        if (name[index] == '\0')
+        {
+            return true;
+        }
+        start = index + 1;
+    }
+}
+
+/* The directory that a manifest names unless it says otherwise, which a project may not have
+ * yet. */
+#define TB_BUILD_DATA_DIRECTORY "data"
+
+/* Checks the directories whose files the program carries, which are there to be read.
+ * False, said. */
+static bool tb_build_check_directories(const tb_build_session *session)
+{
+    const tb_build_strings *const directories = &session->project.directories;
+    bool good = true;
+
+    for (size_t index = 0; index < directories->count; index++)
+    {
+        const char *const name = directories->items[index];
+        if (!tb_build_is_directory_name(name))
+        {
+            tb_build_error(session,
+                           "project.json:1:1: error: \"directories\" under \"build\" names "
+                           "directories of the project, such as \"data\" or \"art/levels\", and "
+                           "\"%s\" is none [data]\n",
+                           name);
+            good = false;
+            continue;
+        }
+        char *const path = tb_build_join(session->directory, name);
+        if (!tb_build_is_directory(path) && !tb_str_equal(name, TB_BUILD_DATA_DIRECTORY))
+        {
+            tb_build_error(session,
+                           "project.json:1:1: error: the project has no directory %s, which "
+                           "\"directories\" under \"build\" names: make it, or take it out "
+                           "[data]\n",
+                           name);
+            good = false;
+        }
+        tb_str_free(NULL, path);
+    }
+    return good;
 }
 
 /* Checks what shipping needs of the manifest; false, said. */
@@ -212,7 +286,8 @@ bool tb_build_load_project(tb_build_session *session)
         tb_build_say_manifest(session, diagnostics);
         goto done;
     }
-    good = tb_build_read_manifest(session, loaded) && tb_build_check_manifest(session);
+    good = tb_build_read_manifest(session, loaded) && tb_build_check_manifest(session) &&
+           (!session->native || tb_build_check_directories(session));
 done:
     tb_project_destroy(loaded);
     tb_data_diagnostics_destroy(diagnostics);
@@ -244,6 +319,7 @@ void tb_build_project_release(tb_build_project *project)
         tb_str_free(NULL, *owned[index]);
     }
     tb_build_strings_release(&project->features);
+    tb_build_strings_release(&project->directories);
     tb_build_strings_release(&project->linux_categories);
     *project = TB_LITERAL(tb_build_project){0};
 }

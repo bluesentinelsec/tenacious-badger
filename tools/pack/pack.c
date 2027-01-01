@@ -7,7 +7,7 @@
  * the order of their names, and nothing of when or where is written.
  *
  * cmake/BadgerFiles.cmake runs it (docs/consuming.md). */
-#include "badger/array.h"
+#include "badger/pack.h"
 #include "badger/cli.h"
 #include "badger/crash.h"
 #include "badger/file.h"
@@ -17,41 +17,40 @@
 #include "badger/package.h"
 #include "badger/path.h"
 #include "badger/process.h"
-#include "badger/sort.h"
 #include "badger/str.h"
 #include "badger/stream.h"
+#include "badger/text_builder.h"
 #include "badger/version.h"
 
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define PACK_MOST_ENTRIES 4096
 /* Bytes of one file, at most: what an object file's 32-bit sizes leave room for. */
 #define PACK_MOST_BYTES ((size_t)1 << 31)
-#define PACK_NAME_CAPACITY 1024
-#define PACK_LEVEL 9
+#define PACK_MOST_LIVE 256
+/* Bytes of a key file, at most: its digits, and a line's end or a few. */
+#define PACK_KEY_FILE_BYTES 256
 
-static const char *pack_entries[PACK_MOST_ENTRIES] = {0};
+static const char *pack_texts[PACK_MOST_ENTRIES] = {0};
+static char *pack_names[PACK_MOST_ENTRIES] = {0};
+static tb_pack_entry pack_entries[PACK_MOST_ENTRIES] = {{NULL, NULL}};
 static size_t pack_entry_count = 0;
 static const char *pack_output = NULL;
 static const char *pack_source = NULL;
 static const char *pack_object = NULL;
 static const char *pack_symbol = NULL;
+static const char *pack_key_file = NULL;
+static const char *pack_key_function = NULL;
+static const char *pack_beside = NULL;
+static const char *pack_live[PACK_MOST_LIVE] = {0};
+static size_t pack_live_count = 0;
 static const char *const pack_machines[] = {"x64", "arm64"};
 /* IMAGE_FILE_MACHINE_AMD64 and _ARM64. */
 static const uint16_t pack_machine_codes[] = {0x8664u, 0xAA64u};
 static size_t pack_machine = 0;
-
-/* What is compressed already: deflating it again saves next to nothing, and
- * costs each load an inflation. */
-static const char *const pack_compressed[] = {".png", ".jpg", ".jpeg", ".zip", ".gz", ".bpk"};
-
-/* A file to pack; both texts are the list's own. */
-typedef struct pack_file
-{
-    char *name; /* in the package */
-    char *path; /* on disk */
-} pack_file;
 
 static tb_path_view pack_view(const char *path)
 {
@@ -65,189 +64,83 @@ static bool pack_fail(const char *what, const char *detail)
 }
 
 /* ---------------------------------------------------------------------------
- * The files.
+ * The command line's lists.
  * ------------------------------------------------------------------------- */
 
-static bool pack_collect(tb_array *files, const char *name, const char *path);
-
-/* Everything in a directory, under its name in the package. */
-static bool pack_collect_directory(tb_array *files, const char *name, const char *path)
-{
-    tb_directory directory = {0};
-    char child[PACK_NAME_CAPACITY] = {0};
-    size_t required = 0;
-    tb_fs_result next = tb_directory_open(pack_view(path), &directory);
-    bool good = next == TB_FS_OK;
-
-    while (good)
-    {
-        next = tb_directory_next(&directory, child, sizeof(child), &required);
-        if (next != TB_FS_OK)
-        {
-            break;
-        }
-        char *const inside =
-            name[0] == '\0' ? tb_str_dup(NULL, child) : tb_fmt_string(NULL, "%s/%s", name, child);
-        char *const beneath = tb_fmt_string(NULL, "%s/%s", path, child);
-        good = pack_collect(files, inside, beneath);
-        tb_str_free(NULL, inside);
-        tb_str_free(NULL, beneath);
-    }
-    (void)tb_directory_close(&directory);
-    if (good && next != TB_FS_END)
-    {
-        return pack_fail(path, tb_fs_result_name(next));
-    }
-    return good || pack_fail(path, "its files could not be packed");
-}
-
-/* A file, or everything in a directory. */
-static bool pack_collect(tb_array *files, const char *name, const char *path)
-{
-    tb_fs_info info = TB_ZERO;
-    const tb_fs_result found = tb_fs_query(pack_view(path), &info);
-
-    if (found != TB_FS_OK)
-    {
-        return pack_fail(path, tb_fs_result_name(found));
-    }
-    if (info.kind == TB_FS_DIRECTORY)
-    {
-        return pack_collect_directory(files, name, path);
-    }
-    if (info.kind != TB_FS_REGULAR)
-    {
-        return pack_fail(path, "neither a file nor a directory");
-    }
-    const pack_file file = {.name = tb_str_dup(NULL, name), .path = tb_str_dup(NULL, path)};
-    (void)tb_array_push(files, &file);
-    return true;
-}
-
-static int pack_compare(const void *left, const void *right, void *context)
-{
-    (void)context;
-    return tb_str_compare(((const pack_file *)left)->name, ((const pack_file *)right)->name);
-}
-
-/* Each NAME=PATH of the command line. */
-static bool pack_list(tb_array *files)
+/* Each NAME=PATH of the files, split: the names are pack_names, for pack_release(). False,
+ * said, for one with no `=`. */
+static bool pack_split(void)
 {
     for (size_t index = 0; index < pack_entry_count; index++)
     {
-        const char *const entry = pack_entries[index];
-        const size_t equals = tb_str_find_char(entry, 0, TB_STR_END, '=');
+        const char *const text = pack_texts[index];
+        const size_t equals = tb_str_find_char(text, 0, TB_STR_END, '=');
         if (equals == TB_STR_NOT_FOUND)
         {
-            return pack_fail(entry, "expected NAME=PATH");
+            return pack_fail(text, "expected NAME=PATH");
         }
-        char *const name = tb_str_sub(NULL, entry, 0, equals);
-        const bool good = pack_collect(files, name, entry + equals + 1);
-        tb_str_free(NULL, name);
-        if (!good)
-        {
-            return false;
-        }
+        pack_names[index] = tb_str_sub(NULL, text, 0, equals);
+        pack_entries[index].name = pack_names[index];
+        pack_entries[index].path = text + equals + 1;
     }
-    if (tb_array_length(files) == 0 && pack_entry_count > 0)
-    {
-        return pack_fail("nothing to pack", "no file was found");
-    }
-    tb_sort(tb_array_data(files), tb_array_length(files), sizeof(pack_file), pack_compare, NULL);
     return true;
 }
 
-static void pack_release(tb_array *files)
+static void pack_release(void)
 {
-    for (size_t index = 0; index < tb_array_length(files); index++)
+    for (size_t index = 0; index < pack_entry_count; index++)
     {
-        pack_file *const file = (pack_file *)tb_array_at(files, index);
-        tb_str_free(NULL, file->name);
-        tb_str_free(NULL, file->path);
+        tb_str_free(NULL, pack_names[index]);
+        pack_names[index] = NULL;
     }
-    tb_array_destroy(files);
 }
 
-/* ---------------------------------------------------------------------------
- * The package.
- * ------------------------------------------------------------------------- */
-
-static int pack_level(const char *name)
+/* The key that a key file holds. False, said. */
+static bool pack_read_key(uint8_t key[TB_PACKAGE_KEY_SIZE])
 {
-    for (size_t index = 0; index < TB_CLI_COUNT_OF(pack_compressed); index++)
-    {
-        if (tb_str_ends_with(name, pack_compressed[index]))
-        {
-            return 0;
-        }
-    }
-    return PACK_LEVEL;
-}
-
-static bool pack_write_package(const tb_array *files, tb_stream *package)
-{
-    tb_package_writer *writer = NULL;
-    tb_package_result result = tb_package_writer_create(package, NULL, NULL, &writer);
-
-    for (size_t index = 0; result == TB_PACKAGE_OK && index < tb_array_length(files); index++)
-    {
-        const pack_file *const file = (const pack_file *)tb_array_at(files, index);
-        tb_fs_buffer bytes = {0};
-        const tb_fs_result read =
-            tb_fs_read_file(pack_view(file->path), NULL, PACK_MOST_BYTES, &bytes);
-        if (read != TB_FS_OK)
-        {
-            tb_package_writer_destroy(writer);
-            return pack_fail(file->path, tb_fs_result_name(read));
-        }
-        result = tb_package_add(writer, file->name, tb_str_length(file->name), bytes.data,
-                                bytes.length, pack_level(file->name));
-        tb_fs_buffer_free(&bytes);
-        if (result != TB_PACKAGE_OK)
-        {
-            (void)pack_fail(file->name, tb_package_result_name(result));
-        }
-    }
-    if (result == TB_PACKAGE_OK)
-    {
-        result = tb_package_writer_finish(writer);
-    }
-    tb_package_writer_destroy(writer);
-    return result == TB_PACKAGE_OK;
+    tb_fs_buffer text = {0};
+    const tb_fs_result read =
+        tb_fs_read_file(pack_view(pack_key_file), NULL, PACK_KEY_FILE_BYTES, &text);
+    const bool good =
+        read == TB_FS_OK && tb_package_key_from_hex((const char *)text.data, text.length, key);
+    tb_fs_buffer_free(&text);
+    return good || pack_fail(pack_key_file, "not a key file, of 64 hexadecimal digits");
 }
 
 /* ---------------------------------------------------------------------------
  * What a program is built with.
  * ------------------------------------------------------------------------- */
 
-/* A path within a string of assembly within a string of C: each layer takes a
- * backslash for a quote and for a backslash. */
-static char *pack_escape(const char *path)
+/* Text within a string of C, `layers` deep: 2 for a string of assembly in one of C. Each
+ * takes a backslash for a quote and for a backslash. The caller frees. */
+static char *pack_escape(const char *text, int layers)
 {
-    const size_t length = tb_str_length(path);
-    char *const escaped = (char *)tb_calloc(length * 4 + 1, 1);
-    size_t used = 0;
-
-    for (size_t index = 0; index < length; index++)
+    char *escaped = tb_str_dup(NULL, text);
+    for (int layer = 0; layer < layers; layer++)
     {
-        if (path[index] == '\\' || path[index] == '"')
+        tb_text_builder built = {0};
+        tb_text_builder_init(&built, NULL);
+        for (size_t index = 0; escaped[index] != '\0'; index++)
         {
-            memcpy(escaped + used, "\\\\\\", 3);
-            used += 3;
+            if (escaped[index] == '\\' || escaped[index] == '"')
+            {
+                tb_text_builder_append_byte(&built, '\\');
+            }
+            tb_text_builder_append_byte(&built, escaped[index]);
         }
-        escaped[used] = path[index];
-        used++;
+        tb_str_free(NULL, escaped);
+        escaped = tb_text_builder_finish_cstr(&built, NULL);
     }
     return escaped;
 }
 
-/* The C source: the archive, and, where no object file holds its bytes, the
- * assembler's own directive that takes them from the package. */
-static bool pack_write_source(size_t size)
+/* The assembler's own directive, which takes the bytes from the package, where no object
+ * file holds them. */
+static void pack_write_bytes(tb_text_builder *source)
 {
-    char *const path = pack_escape(pack_output);
-    char *const carried = tb_fmt_string(
-        NULL,
+    char *const path = pack_escape(pack_output, 2);
+    tb_text_builder_append_format(
+        source,
         "#if defined(__APPLE__)\n"
         "__asm__(\".pushsection __TEXT,__const\\n.private_extern _%s_bytes\\n\"\n"
         "        \".globl _%s_bytes\\n.p2align 4\\n_%s_bytes:\\n\"\n"
@@ -258,21 +151,81 @@ static bool pack_write_source(size_t size)
         "        \".incbin \\\"%s\\\"\\n.popsection\\n\");\n"
         "#endif\n\n",
         pack_symbol, pack_symbol, pack_symbol, path, pack_symbol, pack_symbol, pack_symbol, path);
-    char *const text =
-        tb_fmt_string(NULL,
-                      "/* Written by badger-pack. Not edited by hand. */\n"
-                      "#include \"badger/vfs.h\"\n\n"
-                      "extern const unsigned char %s_bytes[];\n"
-                      "extern const tb_vfs_archive %s;\n\n"
-                      "%s"
-                      "const tb_vfs_archive %s = {.bytes = %s_bytes, .size = %zu};\n",
-                      pack_symbol, pack_symbol, pack_object != NULL ? "" : carried, pack_symbol,
-                      pack_symbol, size);
-    const tb_fs_result result = tb_fs_write_file(pack_view(pack_source), text, tb_str_length(text));
+    tb_str_free(NULL, path);
+}
 
+/* The directories that the program reads where they are. */
+static void pack_write_live(tb_text_builder *source)
+{
+    tb_text_builder_append_format(
+        source, "static const tb_vfs_live_directory %s_directories[] = {\n", pack_symbol);
+    for (size_t index = 0; index < pack_live_count; index++)
+    {
+        const size_t equals = tb_str_find_char(pack_live[index], 0, TB_STR_END, '=');
+        char *const name = tb_str_sub(NULL, pack_live[index], 0, equals);
+        char *const name_escaped = pack_escape(name, 1);
+        char *const path_escaped = pack_escape(pack_live[index] + equals + 1, 1);
+        tb_text_builder_append_format(source, "    {\"%s\", \"%s\"},\n", name_escaped,
+                                      path_escaped);
+        tb_str_free(NULL, path_escaped);
+        tb_str_free(NULL, name_escaped);
+        tb_str_free(NULL, name);
+    }
+    tb_text_builder_append_format(source, "};\n\n");
+}
+
+/* The C source: the archive, and what its parts need. */
+static bool pack_write_source(size_t size)
+{
+    tb_text_builder source = {0};
+
+    tb_text_builder_init(&source, NULL);
+    tb_text_builder_append_format(&source, "/* Written by badger-pack. Not edited by hand. */\n"
+                                           "#include \"badger/vfs.h\"\n\n");
+    if (pack_key_function != NULL)
+    {
+        tb_text_builder_append_format(&source, "void %s(uint8_t key[32]);\n", pack_key_function);
+    }
+    if (pack_beside == NULL)
+    {
+        tb_text_builder_append_format(&source, "extern const unsigned char %s_bytes[];\n",
+                                      pack_symbol);
+    }
+    tb_text_builder_append_format(&source, "extern const tb_vfs_archive %s;\n\n", pack_symbol);
+    if (pack_beside == NULL && pack_object == NULL)
+    {
+        pack_write_bytes(&source);
+    }
+    if (pack_live_count > 0)
+    {
+        pack_write_live(&source);
+    }
+    tb_text_builder_append_format(&source, "const tb_vfs_archive %s = {\n", pack_symbol);
+    if (pack_beside == NULL)
+    {
+        tb_text_builder_append_format(&source, "    .bytes = %s_bytes,\n    .size = %zu,\n",
+                                      pack_symbol, size);
+    }
+    else
+    {
+        char *const beside = pack_escape(pack_beside, 1);
+        tb_text_builder_append_format(&source, "    .file = \"%s\",\n", beside);
+        tb_str_free(NULL, beside);
+    }
+    if (pack_key_function != NULL)
+    {
+        tb_text_builder_append_format(&source, "    .key_function = %s,\n", pack_key_function);
+    }
+    if (pack_live_count > 0)
+    {
+        tb_text_builder_append_format(
+            &source, "    .directories = %s_directories,\n    .directory_count = %zu,\n",
+            pack_symbol, pack_live_count);
+    }
+    tb_text_builder_append_format(&source, "};\n");
+    char *const text = tb_text_builder_finish_cstr(&source, NULL);
+    const tb_fs_result result = tb_fs_write_file(pack_view(pack_source), text, tb_str_length(text));
     tb_str_free(NULL, text);
-    tb_str_free(NULL, carried);
-    tb_free(path);
     return result == TB_FS_OK || pack_fail(pack_source, tb_fs_result_name(result));
 }
 
@@ -330,24 +283,28 @@ static bool pack_write_object(const unsigned char *bytes, size_t size)
     return result == TB_FS_OK || pack_fail(pack_object, tb_fs_result_name(result));
 }
 
-static bool pack_write(const tb_array *files)
+static bool pack_write(const tb_pack_options *options)
 {
     tb_fs_result result = TB_ZERO;
     tb_stream package = {0};
+    tb_pack_report report = {0};
     size_t size = 0;
     const unsigned char *bytes = NULL;
     bool good = false;
 
     tb_stream_open_buffer(NULL, &package);
-    if (!pack_write_package(files, &package))
+    if (!tb_pack_write(options, &package, &report))
     {
+        (void)tb_fmt_print_error("badger-pack: error: %s\n", report.problem);
         goto cleanup;
     }
     bytes = tb_stream_buffer_bytes(&package, &size);
     if (size > PACK_MOST_BYTES)
     {
+        /* coverage-off: a package of 2 GiB is more than a test writes */
         (void)pack_fail(pack_output, "over 2 GiB, more than a program can carry");
         goto cleanup;
+        /* coverage-on */
     }
     result = tb_fs_write_file(pack_view(pack_output), bytes, size);
     if (result != TB_FS_OK)
@@ -359,31 +316,56 @@ static bool pack_write(const tb_array *files)
            (pack_source == NULL || pack_write_source(size));
     if (good)
     {
-        (void)tb_fmt_print("Packed %zu files into %zu bytes\n", tb_array_length(files), size);
+        (void)tb_fmt_print("Packed %zu files into %zu bytes\n", report.files, size);
     }
 cleanup:
     (void)tb_stream_close(&package);
     return good;
 }
 
+/* What the options ask together that no one of them can check. False, said. */
+static bool pack_check(void)
+{
+    if ((pack_source != NULL || pack_object != NULL) && pack_symbol == NULL)
+    {
+        return pack_fail("--source and --object", "they need --symbol");
+    }
+    if ((pack_key_file != NULL) != (pack_key_function != NULL) && pack_source != NULL)
+    {
+        return pack_fail("--key-file and --key-function", "a program needs both, or neither");
+    }
+    if (pack_beside != NULL && pack_object != NULL)
+    {
+        return pack_fail("--beside", "--object holds the bytes in the program");
+    }
+    for (size_t index = 0; index < pack_live_count; index++)
+    {
+        if (tb_str_find_char(pack_live[index], 0, TB_STR_END, '=') == TB_STR_NOT_FOUND)
+        {
+            return pack_fail(pack_live[index], "expected NAME=PATH");
+        }
+    }
+    return true;
+}
+
 static int pack_main(const tb_cli_outcome *outcome, void *context)
 {
-    tb_array *const files = TB_ARRAY_CREATE(NULL, pack_file);
-    int status = EXIT_FAILURE;
+    uint8_t key[TB_PACKAGE_KEY_SIZE] = {0};
+    tb_pack_options options = {0};
 
     (void)outcome;
     (void)context;
-    if ((pack_source != NULL || pack_object != NULL) && pack_symbol == NULL)
+    if (!pack_check())
     {
-        (void)pack_fail("--source and --object", "they need --symbol");
-        status = TB_CLI_EXIT_USAGE;
+        return TB_CLI_EXIT_USAGE;
     }
-    else if (pack_list(files) && pack_write(files))
-    {
-        status = EXIT_SUCCESS;
-    }
-    pack_release(files);
-    return status;
+    options.entries = pack_entries;
+    options.entry_count = pack_entry_count;
+    options.key = pack_key_file != NULL ? key : NULL;
+    const bool good =
+        pack_split() && (pack_key_file == NULL || pack_read_key(key)) && pack_write(&options);
+    pack_release();
+    return good ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 static const tb_cli_option pack_options[] = {
@@ -391,7 +373,7 @@ static const tb_cli_option pack_options[] = {
      .help = "A file, and its name in the package; or a directory, whose files are packed under "
              "NAME, or at the package's root where NAME is empty: =assets. With none, the package "
              "is empty.",
-     .texts = pack_entries,
+     .texts = pack_texts,
      .capacity = PACK_MOST_ENTRIES,
      .count = &pack_entry_count},
     {.long_name = "output",
@@ -417,6 +399,25 @@ static const tb_cli_option pack_options[] = {
      .name = "SYMBOL",
      .help = "The archive's name in C.",
      .text = &pack_symbol},
+    {.long_name = "key-file",
+     .name = "FILE",
+     .help = "Obfuscate the package with the key in this file, 64 hexadecimal digits.",
+     .text = &pack_key_file},
+    {.long_name = "key-function",
+     .name = "FUNCTION",
+     .help = "The function by which the program gives that key, as tb_add_package_key() in CMake "
+             "writes it.",
+     .text = &pack_key_function},
+    {.long_name = "beside",
+     .name = "NAME",
+     .help = "The package is a file of this name beside the program, and not in it.",
+     .text = &pack_beside},
+    {.long_name = "live",
+     .name = "NAME=PATH",
+     .help = "A directory that the program reads where it is, not packed.",
+     .texts = pack_live,
+     .capacity = PACK_MOST_LIVE,
+     .count = &pack_live_count},
 };
 
 static const tb_cli_command pack_program = {

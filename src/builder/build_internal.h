@@ -56,6 +56,7 @@ typedef struct tb_build_project
     char *linux_metadata_license;
     tb_build_strings linux_categories;
     tb_build_strings features;
+    tb_build_strings directories; /* What `build.directories` names. */
     tb_build_data data;
     bool obfuscate;
 } tb_build_project;
@@ -265,10 +266,17 @@ void tb_build_project_release(tb_build_project *project);
  * the folder that ships. False, said. */
 bool tb_build_make_package(tb_build_session *session);
 
-/* Resolves where the data goes and the key the package is obfuscated with
- * (build_key.c), into the session's `key` and `key_file`. An exit code:
+/* Resolves where the data goes, whether it is obfuscated and with which key
+ * (build_key.c), into the session's `obfuscate` and `key`. An exit code:
  * TB_BUILD_EXIT_SUCCESS, or another, said. */
 int tb_build_resolve_key(tb_build_session *session);
+
+/* Writes the session's key as a key file, unless it is there. False, said. */
+bool tb_build_write_key(tb_build_session *session, const char *path);
+
+/* Writes the key where the runner of a tool in Ruby reads it to compile it in, into the
+ * session's `key_file`. Nothing where the data is not obfuscated. False, said. */
+bool tb_build_hand_key_to_runner(tb_build_session *session);
 
 /* Finds the runtime's source, and builds the runtime into the cache unless
  * it is there (build_runtime.c). False, said. */

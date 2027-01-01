@@ -160,12 +160,12 @@ expect(status == 0 and not kept.exists(), 'another badger builds it anew', out, 
 
 # What is wrong before a build.
 for arguments, status_wanted, said in [
-        (['build', '--data', 'archive'], 2, 'takes --debug or --release, and --engine'),
+        (['build', '--out', 'elsewhere'], 2, 'for a tool in Ruby'),
         (['build', '--engine', './nowhere'], 1, 'nor a directory that has one'),
         (['build', '--debug', '--release'], 2, 'give one of them'),
         (['run', '--debug', '--release'], 2, 'give one of them'),
         (['test', '--debug', '--release'], 2, 'give one of them'),
-        (['package', '--obfuscate'], 2, 'obfuscate'),
+        (['package', '--out', 'elsewhere'], 2, 'out'),
         (['test', '--json'], 2, '--json is not implemented')]:
     status, out, err = run(moved, *arguments)
     expect(status == status_wanted and said in err, ' '.join(arguments), status, out, err)

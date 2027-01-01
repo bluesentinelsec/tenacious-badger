@@ -22,6 +22,7 @@ int tb_host_command_package(const tb_command_call *call)
     bool debug = false;
     bool release = false;
     const char *engine = NULL;
+    tb_host_files_given given = {0};
     const tb_cli_option options[] = {
         {.long_name = "no-check",
          .help = "Do not unpack the archive and run its program with --version: for a program "
@@ -34,6 +35,12 @@ int tb_host_command_package(const tb_command_call *call)
         {.long_name = "release",
          .help = "Package the release build, which has no symbols. The default.",
          .flag = &release},
+        tb_host_files_option(&given, TB_HOST_FILES_DATA),
+        tb_host_files_option(&given, TB_HOST_FILES_OBFUSCATE),
+        tb_host_files_option(&given, TB_HOST_FILES_KEY_FILE),
+        tb_host_files_option(&given, TB_HOST_FILES_PASSWORD),
+        tb_host_files_option(&given, TB_HOST_FILES_PASSWORD_FILE),
+        tb_host_files_option(&given, TB_HOST_FILES_RANDOM_KEY),
         tb_host_engine_option(&engine),
     };
     const tb_cli_command command = {
@@ -41,14 +48,16 @@ int tb_host_command_package(const tb_command_call *call)
         .description =
             "Package the project in the current directory for people to download: its program, "
             "built for release, signed, with its icon, licenses and a README, or its library with "
-            "its headers, in one archive for the system badger runs on. The archive is unpacked "
-            "and "
+            "its headers, in one archive for the system badger runs on. The program has its files "
+            "inside it, or beside it, as the manifest's \"build\" or these options say. The "
+            "archive is unpacked and "
             "its program run, or its library loaded, and the archive's path is written. Results go "
             "in out/dist. A tool in Ruby takes the options "
             "of badger build instead.\n\n",
         .epilog = "Examples:\n\n"
                   "  badger package\n"
                   "  badger package --debug\n"
+                  "  badger package --data archive --password-file password.txt\n"
                   "  badger -C games/star-road package\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
@@ -73,13 +82,15 @@ int tb_host_command_package(const tb_command_call *call)
     {
         return TB_BUILD_EXIT_USAGE;
     }
+    const tb_build_files files = tb_host_take_files(call, &given);
     tb_command_flush(call);
     const tb_project_package_options package = {.directory = directory,
                                                 .no_check = no_check,
                                                 .verbose = call->style->verbosity > 0,
                                                 .color = call->style->color,
                                                 .engine = engine,
-                                                .debug = debug};
+                                                .debug = debug,
+                                                .files = files};
     const int code = tb_project_package(&package, &archive);
     if (code == TB_BUILD_EXIT_SUCCESS)
     {

@@ -79,7 +79,7 @@ Every argument is a named flag (decision 0014).
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--data embed\|archive`, `-d` | the manifest's `build.data`, or `embed` | Where the data goes |
-| `--obfuscate` | the manifest's `build.obfuscate`, or off | Obfuscate the package with ChaCha20. This deters casual extraction; it is not security. |
+| `--obfuscate` | the manifest's `build.obfuscate`, or off; on where a key is given | Obfuscate the package with ChaCha20. This deters casual extraction; it is not security. |
 | `--key-file PATH` | `.badger/package.key`, made once | The key, as 64 hexadecimal digits. It is made when it is missing. |
 | `--password TEXT` | none | Make the key from a password: the SHA-256 of a fixed label and the password, as `tb_add_package_key` makes it. The password is never compiled in. This flag warns that a shell may keep it in its history. |
 | `--password-file PATH` | none | Make the key from the first line of a file |
@@ -98,8 +98,8 @@ The manifest holds the project's defaults, and the flags override them:
 `--password`, `--password-file` and `--random-key`. With none of them, the
 key is made from `BADGER_PACKAGE_PASSWORD` when that variable is set, and
 otherwise read from `.badger/package.key`, which is made once. `badger new`'s
-`.gitignore` already ignores `.badger/`. Giving a key without obfuscation is
-a usage error.
+`.gitignore` already ignores `.badger/`. A key that is given asks for
+obfuscation by itself.
 
 **How the key is hidden.** The key is compiled in as `tb_add_package_key`
 compiles one ([packages](packages.md#the-key)): three parts in arrays of

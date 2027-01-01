@@ -65,10 +65,16 @@ typedef struct tb_project_build_options
      * goes in a directory of its own, such as `out/debug-0.14.0`, and leaves the
      * project's builds as they were. */
     const char *engine;
+    /** How the files of the project's `build.directories` ship with it. Unless something here
+     * says how, a build to debug has none of them: its program reads the directories
+     * themselves, so that a file that changes is seen without a build. The program is the
+     * same for either (tb_vfs_mount_carried(), badger/vfs.h). */
+    tb_build_files files;
 } tb_project_build_options;
 
 /** @brief Options with every field at its default. */
-#define TB_PROJECT_BUILD_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO, NULL}
+#define TB_PROJECT_BUILD_OPTIONS_INIT                                                              \
+    {NULL, false, false, NULL, TB_COLOR_AUTO, NULL, TB_BUILD_FILES_INIT}
 
 /**
  * @brief Build a project's program and its tests.
@@ -85,7 +91,8 @@ typedef struct tb_project_build_options
  * @param[out] program Optional: receives the path of the program that was built,
  * absolute, owned by the caller, who releases it with tb_str_free(); NULL when
  * the build failed.
- * @return #TB_BUILD_EXIT_SUCCESS, or #TB_BUILD_EXIT_FAILURE, said.
+ * @return #TB_BUILD_EXIT_SUCCESS; or, said, #TB_BUILD_EXIT_USAGE for more than one key, or
+ * #TB_BUILD_EXIT_FAILURE for anything else.
  * @par Threading Stage-owned by the calling thread for the build.
  */
 TB_API int tb_project_build(const tb_project_build_options *options, char **program);
@@ -167,10 +174,14 @@ typedef struct tb_project_package_options
     /** Package the debug build, with what a debugger reads: for a tester, or to find what
      * goes wrong on another machine. Otherwise the release build, which has none of it. */
     bool debug;
+    /** How the project's files ship: as its manifest says, unless this does. A package has
+     * them with it in a debug build too. */
+    tb_build_files files;
 } tb_project_package_options;
 
 /** @brief Options with every field at its default. */
-#define TB_PROJECT_PACKAGE_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO, NULL, false}
+#define TB_PROJECT_PACKAGE_OPTIONS_INIT                                                            \
+    {NULL, false, false, NULL, TB_COLOR_AUTO, NULL, false, TB_BUILD_FILES_INIT}
 
 /**
  * @brief Package a project's program for people to download and run on systems like
@@ -197,7 +208,8 @@ typedef struct tb_project_package_options
  * @param options Required; `options->directory` is required.
  * @param[out] archive Optional: receives the archive's path, absolute, owned by the
  * caller, who releases it with tb_str_free(); NULL when it failed.
- * @return #TB_BUILD_EXIT_SUCCESS, or #TB_BUILD_EXIT_FAILURE, said.
+ * @return #TB_BUILD_EXIT_SUCCESS; or, said, #TB_BUILD_EXIT_USAGE for more than one key, or
+ * #TB_BUILD_EXIT_FAILURE for anything else.
  * @par Threading Stage-owned by the calling thread until it returns.
  */
 TB_API int tb_project_package(const tb_project_package_options *options, char **archive);

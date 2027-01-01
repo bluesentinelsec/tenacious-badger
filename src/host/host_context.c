@@ -134,9 +134,7 @@ void tb_host_context_begin(tb_host_context *context, const tb_host_entry *entry)
     if (context->desc.archive != NULL)
     {
         /* The host has read it already, and says why when it cannot. */
-        const tb_vfs_archive *const archive = context->desc.archive;
-        (void)tb_vfs_mount_archive_memory(context->files, "", 0, archive->bytes, archive->size,
-                                          archive->key, 0);
+        (void)tb_vfs_mount_carried(context->files, "", 0, context->desc.archive, 0, NULL, 0);
     }
     if (entry->source_files != NULL && entry->source_files[0] != '\0')
     {

@@ -117,17 +117,39 @@ typedef struct tb_vfs_source
 } tb_vfs_source;
 
 /**
- * @brief An archive a program carries inside it, so that the program is one
- * file. `badger_target_files()` in CMake (docs/consuming.md) packs files and
- * defines one; a program hands it to the application runner
- * (tb_app_desc::archive), or mounts it itself with
- * tb_vfs_mount_archive_memory().
+ * @brief Writes a package's key where it is asked to: what tb_add_package_key() in CMake
+ * compiles into a program, which holds the key in parts and nowhere whole.
+ * @param[out] key Receives the TB_PACKAGE_KEY_SIZE (badger/package.h) bytes of the key.
+ */
+typedef void tb_vfs_key_function(uint8_t key[32]);
+
+/** @brief A directory that a program reads where it is, in place of a packed copy. */
+typedef struct tb_vfs_live_directory
+{
+    const char *name; /**< The name its files are under, or "" for the root. */
+    const char *path; /**< Its absolute path, in UTF-8. */
+} tb_vfs_live_directory;
+
+/**
+ * @brief The files that belong to a program, wherever they are: packed inside
+ * it, so that the program is one file; packed in a file beside it; or, while it is
+ * developed, in the directories they are written in. `badger_target_files()` in CMake
+ * (docs/consuming.md) packs files and defines one, and a program is written the same for
+ * all three. It hands this to the application runner (tb_app_desc::archive), or mounts
+ * it itself with tb_vfs_mount_carried(). Zero-initialize; every part is optional.
  */
 typedef struct tb_vfs_archive
 {
     const void *bytes;  /**< The archive, which lasts as long as what it is given to. */
-    size_t size;        /**< Bytes of `bytes`. */
+    size_t size;        /**< Bytes of `bytes`; 0 for nothing inside the program. */
     const uint8_t *key; /**< As tb_vfs_mount_archive_file()'s; NULL for none. */
+    /** What gives the key when `key` is NULL; NULL for none. */
+    tb_vfs_key_function *key_function;
+    /** The name of an archive in the program's own directory, or in the Resources of its
+     * bundle on macOS; NULL for none. The key is its key too. */
+    const char *file;
+    const tb_vfs_live_directory *directories; /**< Directories read live. */
+    size_t directory_count;                   /**< Number of `directories`. */
 } tb_vfs_archive;
 
 /* -------------------------------------------------------------------------
@@ -211,6 +233,25 @@ TB_API tb_vfs_result tb_vfs_mount_archive_file(tb_vfs *vfs, const char *point, s
 TB_API tb_vfs_result tb_vfs_mount_archive_memory(tb_vfs *vfs, const char *point,
                                                  size_t point_length, const void *bytes,
                                                  size_t length, const uint8_t *key, int priority);
+
+/**
+ * @brief Mount the files that belong to a program, wherever its build put them: what is
+ * inside it, then the file beside it, then the directories read live, each over the last.
+ *
+ * It is the productivity layer over tb_vfs_mount_archive_memory(),
+ * tb_vfs_mount_archive_file() and tb_vfs_mount_directory(), one of which mounts each part.
+ * @param vfs Required. @param point As tb_vfs_mount(). @param point_length Bytes of `point`.
+ * @param archive Required; its bytes are borrowed until the VFS is destroyed.
+ * @param priority As tb_vfs_mount().
+ * @param[out] problem Optional: receives, on failure, a sentence for the program's user
+ * that names what could not be read and says what to do; cut to fit.
+ * @param capacity Bytes of `problem`.
+ * @return OK, or the first part's failure, as the function that mounts it gives it. What
+ * was mounted before it stays mounted.
+ */
+TB_API tb_vfs_result tb_vfs_mount_carried(tb_vfs *vfs, const char *point, size_t point_length,
+                                          const tb_vfs_archive *archive, int priority,
+                                          char *problem, size_t capacity);
 
 /**
  * @brief Open a file for reading, from the mount of highest priority that has it.
