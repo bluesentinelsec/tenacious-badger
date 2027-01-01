@@ -330,7 +330,8 @@ taken as it is; without one, its manifest's `license` is named, with a warning.
 
 - **On Linux it runs where glibc is 2.34 or newer**, whatever it was built on: Ubuntu 22.04,
   Debian 12, Fedora 35, Red Hat 9, SteamOS and what came after. A program that calls a newer function
-  of the C library needs more, and its `README.txt` says which glibc it does.
+  of the C library needs more, as one in C++ that calls `strtol` or `sscanf` needs 2.38. Its
+  `README.txt` says which glibc it does.
 - **It has no symbols.** The release build is optimized, stripped, and says nothing of its
   source; one that has debug symbols, which only options of the project's own can give it, is
   not packaged.
