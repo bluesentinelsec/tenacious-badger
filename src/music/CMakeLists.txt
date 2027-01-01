@@ -1,0 +1,8 @@
+# Music: MusicXML scores.
+set(TB_MUSIC_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_schema.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_tables.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/musicxml_value.c"
+    CACHE INTERNAL "Music sources")
+target_sources(badger PRIVATE ${TB_MUSIC_SOURCES})
+target_sources(badger_static PRIVATE ${TB_MUSIC_SOURCES})

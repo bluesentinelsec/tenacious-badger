@@ -377,3 +377,29 @@ TB_TEST(serialize_xml, a_reader_without_memory_says_so_and_leaks_nothing)
     TB_TEST_EXPECT_UINT(allowed, >, 5);
     TB_TEST_EXPECT_STRING(tb_counting_allocator_violation(&counting), ==, "none");
 }
+
+TB_TEST(serialize_xml_reader, tells_names_from_other_texts)
+{
+    static const char *const names[] = {"a",     "_",         ":",        "xlink:href",
+                                        "a-1.b", "\xC3\xA9t", "e\xCC\x81"};
+    static const char *const tokens[] = {"1", "-a", ".5", "\xC2\xB7"};
+    static const char *const neither[] = {"", " a", "a b", "a,", "\xE2\x99\xAD", "a\xFF"};
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
+    {
+        TB_TEST_CONTEXT("\"%s\"", names[index]);
+        TB_TEST_EXPECT(tb_xml_is_name(tb_text_from_cstr(names[index])));
+        TB_TEST_EXPECT(tb_xml_is_name_token(tb_text_from_cstr(names[index])));
+    }
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(tokens); index++)
+    {
+        TB_TEST_CONTEXT("\"%s\"", tokens[index]);
+        TB_TEST_EXPECT(!tb_xml_is_name(tb_text_from_cstr(tokens[index])));
+        TB_TEST_EXPECT(tb_xml_is_name_token(tb_text_from_cstr(tokens[index])));
+    }
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(neither); index++)
+    {
+        TB_TEST_CONTEXT("\"%s\"", neither[index]);
+        TB_TEST_EXPECT(!tb_xml_is_name(tb_text_from_cstr(neither[index])));
+        TB_TEST_EXPECT(!tb_xml_is_name_token(tb_text_from_cstr(neither[index])));
+    }
+}

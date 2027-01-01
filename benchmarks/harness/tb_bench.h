@@ -356,6 +356,8 @@ void tb_bench_png(tb_bench *bench);
 void tb_bench_json(tb_bench *bench);
 /** @brief Benchmarks of reading XML with badger/xml.h. */
 void tb_bench_xml(tb_bench *bench);
+/** @brief Benchmarks of checking a score with badger/musicxml.h. */
+void tb_bench_musicxml(tb_bench *bench);
 /** @brief Benchmarks of badger/xp.h. */
 void tb_bench_xp(tb_bench *bench);
 /** @brief Benchmarks of badger/gui.h: its updates over the scenes of the GUI

@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3310 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3315 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -19,6 +19,7 @@ it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ru
 - [Drawing](#drawing): frames in 2D and 3D, from the canvas down to the render hardware interface
 - [GUI](#gui): widgets in a grid, retained or immediate
 - [Sound](#sound): a file played in a call, and the mixer, sounds and devices beneath
+- [Music](#music): scores in MusicXML
 - [Files and data](#files-and-data): files, paths, streams, archives, JSON, XML and the data model
 - [Saved games](#saved-games): slots that survive a crash, and saves as documents
 - [Background work](#background-work): jobs, threads, and being told to stop
@@ -2199,6 +2200,18 @@ Audio output devices: the speakers and headphones a game plays through, listed, 
 - `bool tb_audio_device_next_event(tb_audio_device *device, tb_audio_device_event *event)`: Take the next thing that happened to the device
 - `const char *tb_audio_device_result_name(tb_audio_device_result result)`: Name a result
 
+## Music
+
+Scores in MusicXML.
+
+### `badger/musicxml.h`
+
+MusicXML 4.0: whether a score is what the format's schema allows, and what is wrong with one that is not.
+
+- `tb_musicxml_result tb_musicxml_validate(document, allocator, error)`: Hold a document to the schema of MusicXML 4.0
+- `const char *tb_musicxml_result_name(tb_musicxml_result result)`: Name a result
+- `const char *tb_musicxml_fault_name(tb_musicxml_fault fault)`: Name a fault
+
 ## Files and data
 
 Files, paths, streams, archives, JSON, XML and the data model.
@@ -2377,6 +2390,8 @@ JSON (RFC 8259): a reader that reports values as it parses, a document tree buil
 XML 1.0 (fifth edition): a reader that reports markup as it parses, and a document built from it in an arena.
 
 - `void tb_xml_locate_in(tb_text text, size_t offset, size_t *line, size_t *column)`: The line and the column of a place in a text
+- `bool tb_xml_is_name(tb_text text)`: Whether a text is a name as XML has them
+- `bool tb_xml_is_name_token(tb_text text)`: Whether a text is a name token (`NMTOKEN`)
 - `tb_xml_result tb_xml_decode(bytes, length, max_length, arena, text, encoding, error)`: Make UTF-8 of a file's bytes
 - `tb_xml_result tb_xml_reader_create(text, options, allocator, reader)`: Create a reader of a UTF-8 text
 - `void tb_xml_reader_destroy(tb_xml_reader *reader)`: Release a reader

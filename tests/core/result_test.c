@@ -10,6 +10,7 @@
 #include "badger/json.h"
 #include "badger/library.h"
 #include "badger/log.h"
+#include "badger/musicxml.h"
 #include "badger/package.h"
 #include "badger/path.h"
 #include "badger/str.h"
@@ -101,6 +102,11 @@ static const char *name_of_vm(int result)
     return tb_vm_result_name((tb_vm_result)result);
 }
 
+static const char *name_of_musicxml(int result)
+{
+    return tb_musicxml_result_name((tb_musicxml_result)result);
+}
+
 static const char *name_of_xml(int result)
 {
     return tb_xml_result_name((tb_xml_result)result);
@@ -127,6 +133,7 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"json", name_of_json, TB_JSON_OUTPUT_FAILED},
         {"library", name_of_library, TB_LIBRARY_NO_MEMORY},
         {"log", name_of_log, TB_LOG_OS_ERROR},
+        {"musicxml", name_of_musicxml, TB_MUSICXML_UNSUPPORTED},
         {"package", name_of_package, TB_PACKAGE_OUTPUT_FAILED},
         {"path", name_of_path, TB_PATH_TOO_LARGE},
         {"stream", name_of_stream, TB_STREAM_OS_ERROR},
