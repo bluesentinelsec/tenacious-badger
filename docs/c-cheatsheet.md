@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3335 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3344 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2221,6 +2221,15 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `size_t tb_musicxml_find_note(const tb_musicxml_score *score, size_t part, tb_fraction time)`: Find the first note of a part that begins at a time or after it, by binary search
 - `bool tb_musicxml_find_measure(const tb_musicxml_score *score, tb_fraction time, size_t *index)`: Find the measure a time is in, by binary search
 - `bool tb_musicxml_written_length(tb_musicxml_note_type type, uint32_t dots, tb_fraction *length)`: How long a written note is, before a tuplet changes it
+- `const tb_musicxml_key *tb_musicxml_keys(score, part, count)`: The key signatures of a part, in the order of time
+- `const tb_musicxml_time *tb_musicxml_times(score, part, count)`: The time signatures of a part, in the order of time
+- `const tb_musicxml_clef *tb_musicxml_clefs(score, part, count)`: The clefs of a part, in the order of time, without those drawn in addition to another
+- `const tb_musicxml_transposition *tb_musicxml_transpositions(score, part, count)`: The transpositions of a part, in the order of time
+- `const tb_musicxml_key *tb_musicxml_key_at(score, part, staff, time)`: The key signature that holds on a staff at a time
+- `const tb_musicxml_time *tb_musicxml_time_at(score, part, staff, time)`: The time signature that holds on a staff at a time
+- `const tb_musicxml_clef *tb_musicxml_clef_at(score, part, staff, time)`: The clef that holds on a staff at a time
+- `const tb_musicxml_transposition *tb_musicxml_transposition_at(score, part, staff, time)`: The transposition that holds on a staff at a time
+- `bool tb_musicxml_concert_pitch(note, transposition, pitch)`: Spell the pitch that a note sounds as
 - `const char *tb_musicxml_result_name(tb_musicxml_result result)`: Name a result
 - `const char *tb_musicxml_fault_name(tb_musicxml_fault fault)`: Name a fault
 

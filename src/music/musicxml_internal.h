@@ -50,6 +50,14 @@ typedef struct tb_mx_measure_time
     tb_fraction length;
 } tb_mx_measure_time;
 
+/* Changes of one kind in a part, in the order of time once the score is read: structures that each
+ * begin with a tb_musicxml_place. */
+typedef struct tb_mx_changes
+{
+    void *items;
+    size_t count;
+} tb_mx_changes;
+
 /* The music of one part. */
 typedef struct tb_mx_part
 {
@@ -58,6 +66,10 @@ typedef struct tb_mx_part
     tb_musicxml_note *notes;
     size_t note_count;
     size_t *first_notes; /* For each measure, its first note; and then the count of notes. */
+    tb_mx_changes keys;  /* Of tb_musicxml_key. */
+    tb_mx_changes times; /* Of tb_musicxml_time. */
+    tb_mx_changes clefs; /* Of tb_musicxml_clef. */
+    tb_mx_changes transpositions; /* Of tb_musicxml_transposition. */
 } tb_mx_part;
 
 struct tb_musicxml_score
@@ -79,6 +91,50 @@ tb_text tb_mx_child_text(const tb_xml_document *document, tb_xml_node node, tb_t
 
 /* Say that there is no more memory. */
 tb_musicxml_result tb_mx_fail_memory_of(tb_musicxml_error *error);
+
+/* What a measure is read with. */
+typedef struct tb_mx_cursor
+{
+    const tb_xml_document *document;
+    tb_musicxml_error *error;
+    tb_fraction quarter; /* How long one division is. It lasts from measure to measure. */
+    tb_fraction now;     /* From the start of the measure. */
+    tb_fraction reached; /* The furthest that anything in the measure goes. */
+    const tb_musicxml_note *before; /* What a chord's next note joins, or NULL. */
+} tb_mx_cursor;
+
+/* Say what is wrong with a value. */
+tb_musicxml_result tb_mx_fail_value(const tb_mx_cursor *cursor, tb_musicxml_result result,
+                                    tb_musicxml_fault fault, tb_xml_node node, tb_text value,
+                                    const char *reason);
+
+/* Say that a number is beyond what can be held. */
+tb_musicxml_result tb_mx_fail_range(const tb_mx_cursor *cursor, tb_xml_node node, tb_text value);
+
+/* Read the number in an element, which the schema found to be one. */
+tb_musicxml_result tb_mx_read_exact(const tb_mx_cursor *cursor, tb_xml_node node,
+                                    tb_fraction *number);
+
+/* Read the whole number in an element, which the schema found to be zero or above. */
+tb_musicxml_result tb_mx_read_count(const tb_mx_cursor *cursor, tb_xml_node node, uint32_t *count);
+
+/* Make room for the changes of a part's attributes. false when there is no more memory. */
+bool tb_mx_make_attributes(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena);
+
+/* Read an `attributes` element, each of its changes at the cursor. */
+tb_musicxml_result tb_mx_read_attributes(tb_mx_cursor *cursor, tb_mx_part *part, tb_xml_node node,
+                                         size_t measure);
+
+/* Give each measure that no part has music in the length its time signature says. */
+void tb_mx_fill_empty_measures(tb_musicxml_score *score);
+
+/* Put the changes of a part in the time of the score, and in its order. false when that is beyond
+ * what can be held. */
+bool tb_mx_place_attributes(const tb_musicxml_score *score, tb_mx_part *part);
+
+/* Find what each note of a part sounds as, once all are in the order of time. */
+tb_musicxml_result tb_mx_sound_notes(const tb_musicxml_score *score, tb_mx_part *part,
+                                     tb_musicxml_error *error);
 
 /* Read the notes of every part, whose measures are found, and when each measure begins. */
 tb_musicxml_result tb_mx_read_notes(tb_musicxml_score *score, tb_arena *arena,

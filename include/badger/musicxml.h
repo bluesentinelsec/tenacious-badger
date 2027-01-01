@@ -193,7 +193,8 @@ typedef struct tb_musicxml_measure
                              score. */
     tb_fraction start;  /**< When it begins, in quarter notes from the start of the score. */
     tb_fraction length; /**< How long it lasts: as far as the music of any part in it goes,
-                             whatever the time signature says; 0 when no part has music. */
+                             whatever the time signature says. Where no part has music, what the
+                             signature says; 0 without one. */
     size_t first_note;  /**< Its first note among tb_musicxml_notes(). */
     size_t note_count;  /**< How many of them are its. */
 } tb_musicxml_measure;
@@ -246,16 +247,19 @@ typedef struct tb_musicxml_note
     bool is_grace;              /**< A grace note: it has no time of its own, and lasts 0. */
     bool is_cue;                /**< A cue: to be read and not played. */
     bool is_measure_rest;       /**< A rest said to fill its measure. */
-    char step;          /**< The pitch's letter as written, `A` to `G`. Of a rest or a note without
-                             pitch, where it is drawn, or 0 when the file does not say. */
-    int octave;         /**< The octave as written, 0 to 9: 4 begins at middle C. */
-    tb_fraction alter;  /**< Semitones the letter is altered by: -1 flat, 1/2 a quarter tone up. */
-    tb_fraction onset;  /**< When it begins, from the start of the score. */
-    tb_fraction offset; /**< When it begins, from the start of its measure. */
-    tb_fraction duration;       /**< How long it lasts. */
-    size_t measure;             /**< The position of its measure. */
-    tb_text voice;              /**< Its voice: `1` when the file does not say. */
-    uint32_t staff;             /**< Its staff in the part, from 1, the uppermost. */
+    char step;         /**< The pitch's letter as written, `A` to `G`. Of a rest or a note without
+                            pitch, where it is drawn, or 0 when the file does not say. */
+    int octave;        /**< The octave as written, 0 to 9: 4 begins at middle C. */
+    tb_fraction alter; /**< Semitones the letter is altered by: -1 flat, 1/2 a quarter tone up. */
+    tb_fraction sounding; /**< What sounds, in semitones as MIDI counts them, 60 at middle C: the
+                               pitch as written, moved as its part's transposition says. 0 without
+                               a pitch. */
+    tb_fraction onset;    /**< When it begins, from the start of the score. */
+    tb_fraction offset;   /**< When it begins, from the start of its measure. */
+    tb_fraction duration; /**< How long it lasts. */
+    size_t measure;       /**< The position of its measure. */
+    tb_text voice;        /**< Its voice: `1` when the file does not say. */
+    uint32_t staff;       /**< Its staff in the part, from 1, the uppermost. */
     tb_musicxml_note_type type; /**< What it is written as. */
     uint32_t dots;              /**< How many dots it is written with. */
     uint32_t actual_notes;      /**< In a tuplet, how many notes come in the time of */
@@ -374,6 +378,156 @@ TB_API bool tb_musicxml_find_measure(const tb_musicxml_score *score, tb_fraction
  */
 TB_API bool tb_musicxml_written_length(tb_musicxml_note_type type, uint32_t dots,
                                        tb_fraction *length);
+
+/* -------------------------------------------------------------------------
+ * Keys, time signatures, clefs and transpositions.
+ *
+ * Each is a change that holds from its time on, until the next for its staff.
+ * ------------------------------------------------------------------------- */
+
+/** @brief The most staves a part may have. A staff beyond it is TB_MUSICXML_TOO_LARGE. */
+#define TB_MUSICXML_MOST_STAVES ((uint32_t)64)
+
+/** @brief Where in a part something changes. */
+typedef struct tb_musicxml_place
+{
+    tb_fraction onset; /**< When, in quarter notes from the start of the score. */
+    size_t measure;    /**< The position of its measure. */
+    uint32_t staff;    /**< The staff it is for, from 1; 0 when it is for all of the part's. */
+    tb_xml_node node;  /**< Its element, which holds all else the file says of it. */
+} tb_musicxml_place;
+
+/** @brief A key signature. */
+typedef struct tb_musicxml_key
+{
+    tb_musicxml_place place; /**< Where it begins to hold. */
+    bool is_traditional;     /**< It is one of the circle of fifths, and not a list of its own. */
+    int32_t fifths;          /**< Sharps, or flats below zero; 0 when it is not traditional. */
+    tb_text mode;            /**< `major`, `minor` or another; empty when the file does not say. */
+    tb_fraction alters[7];   /**< Semitones it alters each letter by, from `C` to `B`. */
+} tb_musicxml_key;
+
+/** @brief A time signature. */
+typedef struct tb_musicxml_time
+{
+    tb_musicxml_place place; /**< Where it begins to hold. */
+    bool is_senza_misura;    /**< It says that there is none; all below is 0. */
+    uint32_t beats;     /**< The number above, 5 for `3+2`: of the first when there are more. */
+    uint32_t beat_type; /**< The number below: of the first when there are more. */
+    uint32_t fraction_count; /**< How many it is the sum of: 2 for 2/4 + 3/8, and mostly 1. */
+    tb_fraction length;      /**< Quarter notes of a whole measure. */
+} tb_musicxml_time;
+
+/** @brief A clef. */
+typedef struct tb_musicxml_clef
+{
+    tb_musicxml_place place; /**< Where it begins to hold. */
+    tb_text sign;            /**< `G`, `F`, `C`, `percussion`, `TAB`, `jianpu` or `none`. */
+    int32_t line;            /**< The line it is on, from 1, the lowest; 0 when it needs none. */
+    int32_t octave_change;   /**< Octaves the staff sounds above it: -1 for a tenor's. A pitch is
+                                  written with that in it already. */
+} tb_musicxml_clef;
+
+/** @brief What is added to a written pitch to have the one that sounds. */
+typedef struct tb_musicxml_transposition
+{
+    tb_musicxml_place place; /**< Where it begins to hold. */
+    int32_t diatonic;        /**< Letters, without the octaves: -1 for a B flat trumpet. What the
+                                  semitones mostly are when the file does not say. */
+    tb_fraction chromatic;   /**< Semitones, without the octaves: -2 for a B flat trumpet. */
+    int32_t octave_change;   /**< Octaves. */
+    int32_t doubling;        /**< An octave it is doubled at besides: -1 below, 1 above, 0 none. */
+} tb_musicxml_transposition;
+
+/** @brief A pitch, spelled. */
+typedef struct tb_musicxml_pitch
+{
+    char step;         /**< Its letter, `A` to `G`. */
+    int64_t octave;    /**< Its octave: 4 begins at middle C. */
+    tb_fraction alter; /**< Semitones the letter is altered by. */
+} tb_musicxml_pitch;
+
+/** @brief The key signatures of a part, in the order of time.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_key *tb_musicxml_keys(const tb_musicxml_score *score, size_t part,
+                                               size_t *count);
+
+/** @brief The time signatures of a part, in the order of time.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_time *tb_musicxml_times(const tb_musicxml_score *score, size_t part,
+                                                 size_t *count);
+
+/** @brief The clefs of a part, in the order of time, without those drawn in addition to another.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_clef *tb_musicxml_clefs(const tb_musicxml_score *score, size_t part,
+                                                 size_t *count);
+
+/** @brief The transpositions of a part, in the order of time.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_transposition *tb_musicxml_transpositions(const tb_musicxml_score *score,
+                                                                   size_t part, size_t *count);
+
+/**
+ * @brief The key signature that holds on a staff at a time.
+ *
+ * This and its like search by halves, and then step back over changes for other staves.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param staff The staff, from 1.
+ * @param time Quarter notes from the start of the score.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there is none yet.
+ */
+TB_API const tb_musicxml_key *tb_musicxml_key_at(const tb_musicxml_score *score, size_t part,
+                                                 uint32_t staff, tb_fraction time);
+
+/** @brief The time signature that holds on a staff at a time.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param staff The staff, from 1. @param time Quarter notes from the start of the score.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there is none yet. */
+TB_API const tb_musicxml_time *tb_musicxml_time_at(const tb_musicxml_score *score, size_t part,
+                                                   uint32_t staff, tb_fraction time);
+
+/** @brief The clef that holds on a staff at a time.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param staff The staff, from 1. @param time Quarter notes from the start of the score.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there is none yet. */
+TB_API const tb_musicxml_clef *tb_musicxml_clef_at(const tb_musicxml_score *score, size_t part,
+                                                   uint32_t staff, tb_fraction time);
+
+/** @brief The transposition that holds on a staff at a time.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param staff The staff, from 1. @param time Quarter notes from the start of the score.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there is none, and
+ * what is written is what sounds. */
+TB_API const tb_musicxml_transposition *tb_musicxml_transposition_at(const tb_musicxml_score *score,
+                                                                     size_t part, uint32_t staff,
+                                                                     tb_fraction time);
+
+/**
+ * @brief Spell the pitch that a note sounds as: a trumpet's written `D` as `C`.
+ * @param note Required; a note with a pitch; any other is a contract violation.
+ * @param transposition What holds for it (tb_musicxml_transposition_at()), or NULL for none.
+ * @param[out] pitch Required; the pitch, unchanged on failure.
+ * @return false when the alteration is beyond what can be held.
+ */
+TB_API bool tb_musicxml_concert_pitch(const tb_musicxml_note *note,
+                                      const tb_musicxml_transposition *transposition,
+                                      tb_musicxml_pitch *pitch);
 
 /**
  * @brief Name a result, for a log or a message: "invalid score", "unsupported".

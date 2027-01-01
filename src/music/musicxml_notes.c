@@ -11,46 +11,33 @@
 /* Dots beyond these make a length that 64 bits cannot hold. */
 #define TB_MX_MOST_DOTS ((uint32_t)53)
 
-/* What a measure is read with. */
-typedef struct tb_mx_cursor
-{
-    const tb_xml_document *document;
-    tb_musicxml_error *error;
-    tb_fraction quarter; /* How long one division is. It lasts from measure to measure. */
-    tb_fraction now;     /* From the start of the measure. */
-    tb_fraction reached; /* The furthest that anything in the measure goes. */
-    const tb_musicxml_note *before; /* What a chord's next note joins, or NULL. */
-} tb_mx_cursor;
-
-static tb_musicxml_result tb_mx_fail_value(const tb_mx_cursor *cursor, tb_musicxml_result result,
-                                           tb_musicxml_fault fault, tb_xml_node node, tb_text value,
-                                           const char *reason)
+tb_musicxml_result tb_mx_fail_value(const tb_mx_cursor *cursor, tb_musicxml_result result,
+                                    tb_musicxml_fault fault, tb_xml_node node, tb_text value,
+                                    const char *reason)
 {
     tb_mx_copy(cursor->error->value, sizeof(cursor->error->value), value);
     return tb_mx_fail_at(cursor->error, cursor->document, result, fault, node, reason);
 }
 
-static tb_musicxml_result tb_mx_fail_range(const tb_mx_cursor *cursor, tb_xml_node node,
-                                           tb_text value)
+tb_musicxml_result tb_mx_fail_range(const tb_mx_cursor *cursor, tb_xml_node node, tb_text value)
 {
     return tb_mx_fail_value(cursor, TB_MUSICXML_TOO_LARGE, TB_MUSICXML_FAULT_RANGE, node, value,
                             "the number is beyond what can be held");
 }
 
 /* Read the number in an element, which the schema found to be one. */
-static tb_musicxml_result tb_mx_read_number(const tb_mx_cursor *cursor, tb_xml_node node,
-                                            tb_fraction *number)
+tb_musicxml_result tb_mx_read_exact(const tb_mx_cursor *cursor, tb_xml_node node,
+                                    tb_fraction *number)
 {
     const tb_text text = tb_mx_trim(tb_xml_text(cursor->document, node));
     return tb_fraction_from_text(text, number) ? TB_MUSICXML_OK
                                                : tb_mx_fail_range(cursor, node, text);
 }
 
-static tb_musicxml_result tb_mx_read_count(const tb_mx_cursor *cursor, tb_xml_node node,
-                                           uint32_t *count)
+tb_musicxml_result tb_mx_read_count(const tb_mx_cursor *cursor, tb_xml_node node, uint32_t *count)
 {
     tb_fraction number = TB_FRACTION_ZERO;
-    const tb_musicxml_result result = tb_mx_read_number(cursor, node, &number);
+    const tb_musicxml_result result = tb_mx_read_exact(cursor, node, &number);
     if (result != TB_MUSICXML_OK)
     {
         return result;
@@ -67,7 +54,7 @@ static tb_musicxml_result tb_mx_read_count(const tb_mx_cursor *cursor, tb_xml_no
 static tb_musicxml_result tb_mx_read_duration(const tb_mx_cursor *cursor, tb_xml_node node,
                                               tb_fraction *duration)
 {
-    const tb_musicxml_result result = tb_mx_read_number(cursor, node, duration);
+    const tb_musicxml_result result = tb_mx_read_exact(cursor, node, duration);
     if (result != TB_MUSICXML_OK)
     {
         return result;
@@ -169,7 +156,7 @@ static tb_musicxml_result tb_mx_read_pitch(const tb_mx_cursor *cursor, tb_xml_no
         }
         else
         {
-            const tb_musicxml_result result = tb_mx_read_number(cursor, child, &note->alter);
+            const tb_musicxml_result result = tb_mx_read_exact(cursor, child, &note->alter);
             if (result != TB_MUSICXML_OK)
             {
                 return result;
@@ -196,6 +183,17 @@ static tb_musicxml_result tb_mx_read_ratio(const tb_mx_cursor *cursor, tb_xml_no
         return tb_mx_fail_value(cursor, TB_MUSICXML_INVALID, TB_MUSICXML_FAULT_VALUE,
                                 note->actual_notes == 0 ? actual : normal, TB_TEXT("0"),
                                 "a tuplet cannot have no notes");
+    }
+    return result;
+}
+
+static tb_musicxml_result tb_mx_read_staff(const tb_mx_cursor *cursor, tb_xml_node node,
+                                           uint32_t *staff)
+{
+    const tb_musicxml_result result = tb_mx_read_count(cursor, node, staff);
+    if (result == TB_MUSICXML_OK && *staff > TB_MUSICXML_MOST_STAVES)
+    {
+        return tb_mx_fail_range(cursor, node, tb_mx_trim(tb_xml_text(cursor->document, node)));
     }
     return result;
 }
@@ -242,7 +240,7 @@ static tb_musicxml_result tb_mx_read_field(const tb_mx_cursor *cursor, tb_mx_fie
     case TB_MX_FIELD_TIME_MODIFICATION:
         return tb_mx_read_ratio(cursor, node, note);
     case TB_MX_FIELD_STAFF:
-        return tb_mx_read_count(cursor, node, &note->staff);
+        return tb_mx_read_staff(cursor, node, &note->staff);
     case TB_MX_FIELD_COUNT:
         break;
     }
@@ -288,6 +286,7 @@ static tb_musicxml_result tb_mx_read_note(tb_mx_cursor *cursor, tb_xml_node node
     tb_mx_field from = TB_MX_FIELD_GRACE;
     note->node = node;
     note->alter = zero;
+    note->sounding = zero;
     note->onset = zero;
     note->offset = zero;
     note->duration = zero;
@@ -341,25 +340,6 @@ static tb_musicxml_result tb_mx_move_cursor(tb_mx_cursor *cursor, tb_xml_node no
                : tb_mx_fail_range(cursor, child, text);
 }
 
-static tb_musicxml_result tb_mx_read_divisions(tb_mx_cursor *cursor, tb_xml_node attributes)
-{
-    const tb_fraction one = {1, 1};
-    const tb_xml_node node = tb_xml_child(cursor->document, attributes, TB_TEXT("divisions"));
-    tb_fraction divisions = TB_FRACTION_ZERO;
-    tb_musicxml_result result = TB_MUSICXML_OK;
-    if (node == TB_XML_NO_NODE)
-    {
-        return TB_MUSICXML_OK;
-    }
-    result = tb_mx_read_number(cursor, node, &divisions);
-    if (result == TB_MUSICXML_OK)
-    {
-        /* The schema has them above zero. */
-        (void)tb_fraction_divide(one, divisions, &cursor->quarter);
-    }
-    return result;
-}
-
 static int tb_mx_compare_notes(const void *left, const void *right, void *context)
 {
     const tb_musicxml_note *const one = (const tb_musicxml_note *)left;
@@ -375,8 +355,8 @@ static int tb_mx_compare_notes(const void *left, const void *right, void *contex
 }
 
 /* Read the notes of a measure, in the order of time. */
-static tb_musicxml_result tb_mx_read_measure(tb_mx_cursor *cursor, tb_xml_node measure,
-                                             size_t index, tb_musicxml_note *notes, size_t *count)
+static tb_musicxml_result tb_mx_read_measure(tb_mx_cursor *cursor, tb_mx_part *part, size_t index,
+                                             tb_musicxml_note *notes, size_t *count)
 {
     const tb_xml_document *const document = cursor->document;
     const tb_fraction zero = TB_FRACTION_ZERO;
@@ -385,8 +365,8 @@ static tb_musicxml_result tb_mx_read_measure(tb_mx_cursor *cursor, tb_xml_node m
     cursor->now = zero;
     cursor->reached = zero;
     cursor->before = NULL;
-    for (tb_xml_node node = tb_xml_child(document, measure, TB_TEXT("")); node != TB_XML_NO_NODE;
-         node = tb_xml_next_named(document, node, TB_TEXT("")))
+    for (tb_xml_node node = tb_xml_child(document, part->measures[index], TB_TEXT(""));
+         node != TB_XML_NO_NODE; node = tb_xml_next_named(document, node, TB_TEXT("")))
     {
         const tb_text name = tb_xml_name(document, node);
         tb_musicxml_result result = TB_MUSICXML_OK;
@@ -409,7 +389,7 @@ static tb_musicxml_result tb_mx_read_measure(tb_mx_cursor *cursor, tb_xml_node m
         }
         else if (tb_text_equal(name, TB_TEXT("attributes")))
         {
-            result = tb_mx_read_divisions(cursor, node);
+            result = tb_mx_read_attributes(cursor, part, node, index);
         }
         if (result != TB_MUSICXML_OK)
         {
@@ -448,7 +428,8 @@ static bool tb_mx_make_notes(const tb_musicxml_score *score, tb_mx_part *part, t
             arena, count, sizeof(tb_musicxml_note), TB_ALIGN_OF(tb_musicxml_note));
     }
     part->note_count = count;
-    return part->first_notes != NULL && (count == 0 || part->notes != NULL);
+    return part->first_notes != NULL && (count == 0 || part->notes != NULL) &&
+           tb_mx_make_attributes(score, part, arena);
 }
 
 static tb_musicxml_result tb_mx_read_part(tb_musicxml_score *score, tb_mx_part *part,
@@ -468,9 +449,8 @@ static tb_musicxml_result tb_mx_read_part(tb_musicxml_score *score, tb_mx_part *
     for (size_t index = 0; index < score->measure_count; index++)
     {
         size_t count = 0;
-        const tb_musicxml_result result =
-            tb_mx_read_measure(&cursor, part->measures[index], index,
-                               part->notes == NULL ? NULL : part->notes + first, &count);
+        const tb_musicxml_result result = tb_mx_read_measure(
+            &cursor, part, index, part->notes == NULL ? NULL : part->notes + first, &count);
         if (result != TB_MUSICXML_OK)
         {
             return result;
@@ -507,6 +487,10 @@ static bool tb_mx_place_measures(tb_musicxml_score *score)
                 return false;
             }
         }
+        if (!tb_mx_place_attributes(score, &score->parts[part]))
+        {
+            return false;
+        }
     }
     return true;
 }
@@ -537,11 +521,20 @@ tb_musicxml_result tb_mx_read_notes(tb_musicxml_score *score, tb_arena *arena,
             return result;
         }
     }
+    tb_mx_fill_empty_measures(score);
     if (!tb_mx_place_measures(score))
     {
         return tb_mx_fail_at(error, score->document, TB_MUSICXML_TOO_LARGE, TB_MUSICXML_FAULT_RANGE,
                              tb_xml_root(score->document),
                              "the score's time is beyond what can be held");
+    }
+    for (size_t part = 0; part < score->part_count; part++)
+    {
+        const tb_musicxml_result result = tb_mx_sound_notes(score, &score->parts[part], error);
+        if (result != TB_MUSICXML_OK)
+        {
+            return result;
+        }
     }
     return TB_MUSICXML_OK;
 }
