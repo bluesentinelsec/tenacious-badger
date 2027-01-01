@@ -121,7 +121,7 @@ say how that is proven, and decision
    - **Everything pluggable goes through a registry**: types, components, behaviors, script classes, scenes, demos, studio plugins, importers, exporters and RHI backends. A registry accepts entries at build time and at run time, and lists what it holds.
    - **Adding something never means editing a central list.** A new plugin, demo, component or backend is new files plus one registration.
    - **Every registered thing declares a version.** When a file outlives the code that wrote it, the registry migrates the file.
-9. **Everything loaded can be reloaded.** Hot reload keeps iteration fast. Scripts, assets, shaders, scenes, settings and plugins in Ruby are replaced while the program runs. A program's own C code is not: it is built and started again.
+9. **Everything loaded can be reloaded.** Hot reload keeps iteration fast. Scripts, assets, shaders, scenes, settings and plugins in Ruby are replaced while the program runs. A program's own C code is not: it is built and started again (decision [0066](docs/decisions/0066-code-in-c-is-not-hot-reloaded.md)).
    - Live objects keep stable handles across a replace, as GPU resources already do across a backend switch.
    - They carry their state across it through the data model: the old state is written out and read back into the new code.
    - A design that cannot be reloaded needs the author's approval.
