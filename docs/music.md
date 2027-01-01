@@ -62,6 +62,9 @@ for (size_t index = 0; index < count; index++)
 - **A measure is as long as its longest part**, whatever its time signature says, so pickups and
   irregular measures need no special case. One that no part has music in lasts what its time
   signature says.
+- **What a note is played on** is its `instrument`, a position among `tb_musicxml_instruments`: the
+  part's only one, or the drum it names, with the MIDI the file suggests for each.
+- **A tremolo** is the note's `tremolo` and how many strokes it has. The note stays one note.
 - **Finding by time** is a binary search: `tb_musicxml_find_note` and `tb_musicxml_find_measure`.
 
 A part that never gives its `divisions` has one to a quarter note, as notation programs take it. A
@@ -97,6 +100,8 @@ Each is a change that holds from its time on. `tb_musicxml_keys`, `tb_musicxml_t
 - **For one staff or all.** A change whose `place.staff` is 0 is for every staff of the part.
 - **A key says what it alters**, letter by letter, whether it is of the circle of fifths or a list of
   its own. A note's `alter` already has the key and the accidentals in it, as the format requires.
+- **Whether a note needs an accidental** is whether its `alter` is another than
+  `tb_musicxml_alter_in_force`: what the key and the measure so far would have it read as.
 - **A time signature says how long a measure is**: 7/2 quarter notes for 3+2+2/8, or for 2/4 + 3/8.
 - **What sounds is beside what is written.** A B flat trumpet's written D has a `step` of `D` and a
   `sounding` of 60, middle C's number in MIDI, as a fraction, so quarter tones are exact.

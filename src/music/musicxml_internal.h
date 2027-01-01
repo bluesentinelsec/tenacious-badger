@@ -67,9 +67,11 @@ typedef struct tb_mx_part
     tb_musicxml_note *notes;
     size_t note_count;
     size_t *first_notes; /* For each measure, its first note; and then the count of notes. */
-    tb_mx_changes keys;  /* Of tb_musicxml_key. */
-    tb_mx_changes times; /* Of tb_musicxml_time. */
-    tb_mx_changes clefs; /* Of tb_musicxml_clef. */
+    tb_musicxml_instrument *instruments;
+    size_t instrument_count;
+    tb_mx_changes keys;           /* Of tb_musicxml_key. */
+    tb_mx_changes times;          /* Of tb_musicxml_time. */
+    tb_mx_changes clefs;          /* Of tb_musicxml_clef. */
     tb_mx_changes transpositions; /* Of tb_musicxml_transposition. */
     tb_mx_changes chords;         /* Of tb_musicxml_chord. */
     tb_mx_changes marks;          /* Of tb_musicxml_mark. */
@@ -135,6 +137,14 @@ tb_musicxml_result tb_mx_read_integer(const tb_mx_cursor *cursor, tb_xml_node no
 
 /* Read the number of a staff. */
 tb_musicxml_result tb_mx_read_staff(const tb_mx_cursor *cursor, tb_xml_node node, uint32_t *staff);
+
+/* Read the instruments that the part list gives a part. */
+tb_musicxml_result tb_mx_read_instruments(const tb_xml_document *document, tb_mx_part *part,
+                                          tb_arena *arena, tb_musicxml_error *error);
+
+/* Read which instrument a note says it is for. */
+tb_musicxml_result tb_mx_read_instrument_of(const tb_mx_cursor *cursor, const tb_mx_part *part,
+                                            tb_xml_node node, tb_musicxml_note *note);
 
 /* Make room for changes of one kind. false when there is no more memory. */
 bool tb_mx_make_changes(tb_mx_changes *changes, size_t count, size_t size, size_t alignment,

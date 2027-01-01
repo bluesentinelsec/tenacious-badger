@@ -1298,6 +1298,8 @@ Tests and agents may run on the author's real devices.
 | Motion (of a pixel) | How far what a pixel shows has moved since the last frame, in the scene's texture coordinates, written with the G-buffer |
 | Score | A piece of music as MusicXML holds it, its parts first (partwise) or its measures first (timewise) |
 | Schema (of MusicXML) | The W3C's definition of which elements, attributes and values a score may have and in what order, kept here as generated tables |
+| Mark (of a score) | Something said between the notes of a part: a repeat, a jump, a tempo, a rehearsal letter (`tb_musicxml_mark`) |
+| Passage | Music of a score that is played straight on, from one place in it to another (`tb_musicxml_passage`) |
 | Fault (of a score) | One thing wrong with a score, as a code whose meaning never changes (`tb_musicxml_fault`), beside the words and the place a person is shown |
 
 ## Open Questions
