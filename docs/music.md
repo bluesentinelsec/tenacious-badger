@@ -6,7 +6,7 @@ the steps issue [#999](https://github.com/bluesentinelsec/tenacious-badger/issue
 it is what the format allows, its parts, its measures, what it says of itself, and its notes in
 exact time, with the keys, time signatures, clefs and transpositions that hold for them, the
 ties, slurs and tuplets that join them, the chord symbols over them, the marks that say where to go
-and how fast, and the order the score is played in.
+and how fast, the order the score is played in, and what sounds when.
 
 ## Reading a score
 
@@ -192,6 +192,40 @@ written time, as ever.
 **An order that leads nowhere is refused, and the score is not.** An ending without its end, or a dal
 segno without a segno, is `TB_MUSICXML_FAULT_REPEAT` from `tb_musicxml_unfold`, with its measure.
 Everything else of such a score can still be read.
+
+## Playing a score
+
+`tb_musicxml_play` works out what sounds: every note that is struck, in order, in seconds.
+
+```c
+tb_musicxml_playback playback = {0};
+if (tb_musicxml_play(score, NULL, NULL, arena, &playback, &error) == TB_MUSICXML_OK)
+{
+    size_t next = tb_musicxml_find_event(&playback, from_seconds);
+    while (next < playback.event_count && playback.events[next].seconds < until_seconds)
+    {
+        strike(&playback.events[next]);
+        next++;
+    }
+}
+```
+
+**It is done once, before the music begins.** Reading the events allocates nothing and takes no lock,
+so an audio callback may do it. An event names its part and its note, and so its voice, staff,
+measure and pitch. `tb_musicxml_played_at` and `tb_musicxml_passage_at` lead from the seconds back to
+the place in the score, for a cursor that follows the music.
+
+- **Order** is that of `tb_musicxml_unfold`, and each event says which time its music comes round.
+- **Tempo** is what the file says to play at, or the number of a metronome mark. It is 120 where
+  there is neither, or what `tb_musicxml_playing` says.
+- **Ties** are one event, into a second ending too. A note that a repeat comes back to is struck.
+- **Swing** moves what begins or ends on the off-beat, a quarter as much as an eighth, so that an
+  anticipated note stays with the others. Tuplets and shorter notes are left alone, and
+  `is_straight` turns it off.
+- **Grace notes last nothing**, and come before the note they lead to. How long to dwell on them, on
+  a fermata, or how loud to play, is the program's to say.
+
+Time is kept as fractions until the last step, so that nothing drifts however long the score is.
 
 ## What a part must be
 

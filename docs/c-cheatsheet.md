@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3356 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3360 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2242,6 +2242,10 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `const char *tb_musicxml_mark_kind_name(tb_musicxml_mark_kind kind)`: Name a kind of mark
 - `tb_musicxml_result tb_musicxml_unfold(score, allocator, arena, order, error)`: Follow a score's repeats, endings and jumps
 - `const tb_musicxml_passage *tb_musicxml_passage_at(order, played, written)`: Find what is played at a time, by halves
+- `tb_musicxml_result tb_musicxml_play(score, playing, allocator, arena, playback, error)`: Work out what sounds when a score is played
+- `double tb_musicxml_seconds_at(const tb_musicxml_playback *playback, tb_fraction played)`: When something is played, in seconds, by its tempos
+- `double tb_musicxml_played_at(const tb_musicxml_playback *playback, double seconds)`: How far the playing is at a time
+- `size_t tb_musicxml_find_event(const tb_musicxml_playback *playback, double seconds)`: Find the first event that is struck at a time or after it, by halves
 - `const char *tb_musicxml_result_name(tb_musicxml_result result)`: Name a result
 - `const char *tb_musicxml_fault_name(tb_musicxml_fault fault)`: Name a fault
 
