@@ -846,7 +846,7 @@ static tb_xml_result tb_xml_read_comment(tb_xml_reader *reader, tb_xml_token *to
 static tb_xml_result tb_xml_read_instruction(tb_xml_reader *reader, tb_xml_token *token)
 {
     const size_t start = reader->position + 2;
-    size_t at = start;
+    size_t at = 0;
     token->name = tb_xml_scan_name(reader, start);
     token->event = TB_XML_EVENT_INSTRUCTION;
     if (token->name.length == 0)
