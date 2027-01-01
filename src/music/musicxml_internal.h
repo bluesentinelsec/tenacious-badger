@@ -70,6 +70,11 @@ typedef struct tb_mx_part
     tb_mx_changes times; /* Of tb_musicxml_time. */
     tb_mx_changes clefs; /* Of tb_musicxml_clef. */
     tb_mx_changes transpositions; /* Of tb_musicxml_transposition. */
+    tb_mx_changes chords;         /* Of tb_musicxml_chord. */
+    tb_musicxml_degree *degrees;  /* Of all the chords, one after another. */
+    size_t degree_count;
+    tb_musicxml_tone *tones; /* The same. */
+    size_t tone_count;
     tb_musicxml_span *slurs;
     size_t slur_count; /* Until they are found, how many ends of one the notes have. */
     tb_musicxml_span *tuplets;
@@ -121,6 +126,32 @@ tb_musicxml_result tb_mx_read_exact(const tb_mx_cursor *cursor, tb_xml_node node
 
 /* Read the whole number in an element, which the schema found to be zero or above. */
 tb_musicxml_result tb_mx_read_count(const tb_mx_cursor *cursor, tb_xml_node node, uint32_t *count);
+
+/* Read the integer in an element, which the schema found to be one. Without an element it stays. */
+tb_musicxml_result tb_mx_read_integer(const tb_mx_cursor *cursor, tb_xml_node node,
+                                      int32_t *integer);
+
+/* Read the number of a staff. */
+tb_musicxml_result tb_mx_read_staff(const tb_mx_cursor *cursor, tb_xml_node node, uint32_t *staff);
+
+/* Make room for changes of one kind. false when there is no more memory. */
+bool tb_mx_make_changes(tb_mx_changes *changes, size_t count, size_t size, size_t alignment,
+                        tb_arena *arena);
+
+/* Move changes from the time of their measures to the score's, and sort them. false when that is
+ * beyond what can be held. */
+bool tb_mx_place_changes(const tb_musicxml_score *score, tb_mx_changes *changes, size_t size);
+
+/* Make room for the chord symbols of a part. false when there is no more memory. */
+bool tb_mx_make_chords(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena);
+
+/* Read a `harmony` element, with the chords of its stack. */
+tb_musicxml_result tb_mx_read_harmony(const tb_mx_cursor *cursor, tb_mx_part *part,
+                                      tb_xml_node node, size_t measure);
+
+/* Put the chords of a part in the time of the score, and find how long each holds. false when that
+ * is beyond what can be held. */
+bool tb_mx_place_chords(const tb_musicxml_score *score, tb_mx_part *part);
 
 /* Make room for the changes of a part's attributes. false when there is no more memory. */
 bool tb_mx_make_attributes(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena);
