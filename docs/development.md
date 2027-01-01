@@ -63,7 +63,7 @@ The foundation layer so far, one public header per module under
 | `package.h` | [Packages](packages.md): the engine's archive of cooked assets, compressed and optionally obfuscated |
 | `zip.h` | [ZIP archives](archives.md#zip): entries found by name and read as streams, and written stored or deflated |
 | `vfs.h` | [The virtual file system](vfs.md): directories, archive files, and archives in memory, mounted into one namespace |
-| `musicxml.h` | [MusicXML](music.md): whether a score is what the format's schema allows |
+| `musicxml.h` | [MusicXML](music.md): scores held to the format's schema, their parts, measures and metadata |
 | `json.h` | [JSON](serialization.md): a reader of events, documents in arenas, and a writer |
 | `data.h` | [The data model](data-model.md): projects, scenes, nested actors and components in JSON, read, checked, migrated and written in full by a registry of types a game and its scripts extend |
 | `project.h` | [Projects](data-model.md#booting-a-project): a project's `project.json` loaded, its content mounted, its defaults of settings layered, its first scene, and an export's check |

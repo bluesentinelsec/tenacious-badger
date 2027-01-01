@@ -17,6 +17,8 @@ to, in five milestones ([#999](https://github.com/bluesentinelsec/tenacious-badg
 - **Presentation never stops a parse.** What a score says of fonts, colors and positions is checked
   and, where nothing uses it, left alone.
 - **The written score and the order it is played in are both kept.**
+- **Parts have the same measures.** A score whose parts differ in how many they have is
+  unsupported: nothing says which of them belong together.
 - **It neither draws nor plays.** Notation and sound stand on it.
 - **The schema is the W3C's, as tables.** A tool writes them from the official schema, so that no
   rule is copied by hand. The schema itself is not in the repository.

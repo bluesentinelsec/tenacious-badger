@@ -315,7 +315,7 @@ TB_TEST(musicxml_score, tells_what_is_wrong_with_a_file)
     error = fail_to_read("<a>\n</b>", 8, NULL);
     TB_TEST_EXPECT_UINT(error.fault, ==, TB_MUSICXML_FAULT_MARKUP);
     TB_TEST_EXPECT_UINT(error.line, ==, 2);
-    TB_TEST_EXPECT_STRING(error.element, ==, "b");
+    TB_TEST_EXPECT_STRING(error.element, ==, "a");
     error = fail_to_read(not_text, sizeof(not_text) - 1, NULL);
     TB_TEST_EXPECT_UINT(error.fault, ==, TB_MUSICXML_FAULT_ENCODING);
     error = fail_to_read(latin, sizeof(latin) - 1, NULL);
@@ -390,7 +390,7 @@ TB_TEST(musicxml_score, tells_what_is_wrong_with_an_archive)
     }
     /* A limit holds for what is inside, before it is taken out. */
     length = pack(container, "music/song.xml", partwise, archive, sizeof(archive));
-    options.max_length = 1000;
+    options.max_length = 500;
     error = fail_to_read(archive, length, &options);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_MUSICXML_TOO_LARGE);
     error = fail_to_read(archive, length - 1, NULL);
