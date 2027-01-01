@@ -628,6 +628,10 @@ typedef enum tb_mx_attribute
     TB_MX_ATTRIBUTE_COUNT
 } tb_mx_attribute;
 
+/* How deep the elements of a score nest, and the most attributes of one. */
+#define TB_MX_MAX_DEPTH 9
+#define TB_MX_MAX_ATTRIBUTES 23
+
 /* The types of the two elements a score may be. */
 enum
 {

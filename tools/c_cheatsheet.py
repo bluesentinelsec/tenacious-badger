@@ -51,6 +51,7 @@ GROUPS = [
      ['gui.h', 'game_menus.h', 'options_menu.h', 'history.h', 'ui.h']),
     ('Sound', 'A file played in a call, and the mixer, sounds and devices beneath.',
      ['audio.h', 'mixer.h', 'sound.h', 'wav.h', 'audio_device.h']),
+    ('Music', 'Scores in MusicXML.', ['musicxml.h']),
     ('Files and data', 'Files, paths, streams, archives, JSON, XML and the data model.',
      ['vfs.h', 'fs.h', 'file.h', 'path.h', 'stream.h', 'watcher.h', 'watch.h', 'json.h',
       'xml.h', 'data.h', 'package.h', 'zip.h', 'tar.h', 'deflate.h', 'base64.h', 'block_compression.h', 'checksum.h',

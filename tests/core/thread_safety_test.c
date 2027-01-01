@@ -24,6 +24,7 @@
 #include "badger/hash.h"
 #include "badger/json.h"
 #include "badger/memory.h"
+#include "badger/musicxml.h"
 #include "badger/path.h"
 #include "badger/regex.h"
 #include "badger/str.h"
@@ -692,6 +693,35 @@ TB_TEST(core_thread_safety, every_thread_can_read_one_xml_document)
     expect_no_wrong_answer(workers);
     memset(&xml_for_all, 0, sizeof(xml_for_all));
     tb_free(text);
+    tb_arena_destroy(arena);
+}
+
+/* Every thread holds one document to the schema, and is told the same of it. */
+static void validate_the_one_score(void *argument)
+{
+    worker *const self = (worker *)argument;
+    for (size_t round = 0; round < 200; round++)
+    {
+        tb_musicxml_error error = TB_ZERO;
+        count_unless(self, tb_musicxml_validate(xml_for_all.document, NULL, &error) ==
+                                   TB_MUSICXML_INVALID &&
+                               error.fault == TB_MUSICXML_FAULT_UNKNOWN_ID && error.line == 2);
+    }
+}
+
+TB_TEST(core_thread_safety, every_thread_can_validate_one_score)
+{
+    static const char text[] =
+        "<score-partwise><part-list><score-part id=\"A\"><part-name/></score-part></part-list>\n"
+        "<part id=\"B\"><measure number=\"1\"/></part></score-partwise>";
+    worker workers[THREAD_COUNT] = TB_ZERO;
+    tb_arena *const arena = tb_arena_create(0);
+    TB_TEST_REQUIRE_UINT(
+        tb_xml_parse(text, sizeof(text) - 1, NULL, arena, &xml_for_all.document, NULL), ==,
+        TB_XML_OK);
+    run_on_every_thread(validate_the_one_score, workers, NULL);
+    expect_no_wrong_answer(workers);
+    memset(&xml_for_all, 0, sizeof(xml_for_all));
     tb_arena_destroy(arena);
 }
 

@@ -1690,6 +1690,9 @@ tb_module_result_name
 tb_module_runtime
 tb_mouse_button_name
 tb_move_and_slide2d
+tb_musicxml_fault_name
+tb_musicxml_result_name
+tb_musicxml_validate
 tb_mutex_lock
 tb_mutex_try_lock
 tb_mutex_unlock
@@ -3199,6 +3202,8 @@ tb_xml_doctype_of
 tb_xml_encoding_of
 tb_xml_find_attribute
 tb_xml_first
+tb_xml_is_name
+tb_xml_is_name_token
 tb_xml_kind_of
 tb_xml_locate
 tb_xml_locate_in

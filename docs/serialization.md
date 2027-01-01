@@ -113,7 +113,7 @@ manifest.
 
 ## XML
 
-`badger/xml.h` reads XML 1.0 (fifth edition), which MusicXML and many formats
+`badger/xml.h` reads XML 1.0 (fifth edition), which [MusicXML](music.md) and many formats
 that tools exchange are written in. As with JSON, there are two ways in:
 
 - **A reader** (`tb_xml_reader_create`, `tb_xml_reader_next`) walks a UTF-8

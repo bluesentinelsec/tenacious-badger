@@ -202,6 +202,30 @@ static bool tb_xml_continues_name(uint32_t scalar)
            (scalar >= 0x203F && scalar <= 0x2040);
 }
 
+bool tb_xml_is_name_token(tb_text text)
+{
+    size_t at = 0;
+    while (at < text.length)
+    {
+        uint32_t scalar = 0;
+        if (!tb_utf8_decode(text.bytes, text.length, at, &scalar, &at) ||
+            !tb_xml_continues_name(scalar))
+        {
+            return false;
+        }
+    }
+    return text.length > 0;
+}
+
+bool tb_xml_is_name(tb_text text)
+{
+    uint32_t scalar = 0;
+    size_t next = 0;
+    return tb_xml_is_name_token(text) &&
+           tb_utf8_decode(text.bytes, text.length, 0, &scalar, &next) &&
+           tb_xml_begins_name(scalar);
+}
+
 /* Whether the character at a place of valid UTF-8 is one XML refuses. */
 static bool tb_xml_is_forbidden_at(tb_text text, size_t at)
 {

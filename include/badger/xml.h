@@ -125,6 +125,20 @@ typedef struct tb_xml_error
  */
 TB_API void tb_xml_locate_in(tb_text text, size_t offset, size_t *line, size_t *column);
 
+/**
+ * @brief Whether a text is a name as XML has them: what an element may be called.
+ * @param text Any text in UTF-8.
+ * @return false for the empty text, and for one that begins with a digit, `-` or `.`.
+ */
+TB_API bool tb_xml_is_name(tb_text text);
+
+/**
+ * @brief Whether a text is a name token (`NMTOKEN`): a name, or one that begins as no name may.
+ * @param text Any text in UTF-8.
+ * @return false for the empty text.
+ */
+TB_API bool tb_xml_is_name_token(tb_text text);
+
 /* -------------------------------------------------------------------------
  * Encodings.
  * ------------------------------------------------------------------------- */

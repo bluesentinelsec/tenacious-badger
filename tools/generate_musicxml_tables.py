@@ -11,6 +11,7 @@ each child that may come next.
 """
 import argparse
 import collections
+import functools
 import re
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -197,6 +198,8 @@ class Schema:
                 row['pattern'] = PATTERNS[text]
             elif kind in ('minInclusive', 'maxInclusive', 'minExclusive', 'minLength'):
                 row[kind] = int(text)
+                if kind == 'minLength' and row[kind] != 1:
+                    raise RuntimeError('a length other than that of a text that is not empty')
             elif kind != 'enumeration':
                 raise RuntimeError(f'a rule that is not expected: {kind}')
         return row
@@ -272,6 +275,17 @@ def table(kind, name, rows):
     return [f'const {kind} {name}[] = {{'] + [f'    {row},' for row in rows] + ['};', '']
 
 
+@functools.cache
+def depth_within(children_of, number):
+    return 1 + max((depth_within(children_of, child) for child in children_of[number]), default=0)
+
+
+def depth_of(types, number):
+    """How deep a type's elements nest. A type that held itself would never end, and is refused."""
+    return depth_within(tuple(tuple(sorted({child for _, moves in kind['states'] for _, child, _ in moves}))
+                              for kind in types), number)
+
+
 def write(schema, output):
     roots = [element for element in schema.root if tag(element) == 'element']
     tops = [(element.get('name'), schema.type_of(element)) for element in roots]
@@ -321,10 +335,16 @@ def write(schema, output):
     names += [f'    TB_MX_E_{identifier(name)},' for name in elements] + ['    TB_MX_ELEMENT_COUNT', '} tb_mx_element;', '']
     names += ['/* Every attribute, by its number in tb_mx_attributes. */', 'typedef enum tb_mx_attribute', '{']
     names += [f'    TB_MX_A_{identifier(name)},' for name in attributes] + ['    TB_MX_ATTRIBUTE_COUNT', '} tb_mx_attribute;', '']
+    most = max(len(kind['attributes']) for kind in schema.types)
+    if most > 32:
+        raise RuntimeError('more attributes than a set of 32 bits holds')
+    depth = max(depth_of(schema.types, number) for _, number in tops)
+    names += ['/* How deep the elements of a score nest, and the most attributes of one. */',
+              f'#define TB_MX_MAX_DEPTH {depth}', f'#define TB_MX_MAX_ATTRIBUTES {most}', '']
     names += ['/* The types of the two elements a score may be. */', 'enum', '{']
     names += [f'    TB_MX_T_{identifier(name)} = {number},' for name, number in tops] + ['};', '', '#endif', '']
     (output / 'musicxml_names.h').write_text('\n'.join(names), encoding='utf-8', newline='\n')
-    print(f'{len(elements)} elements, {len(attributes)} attributes, {len(types)} types, {len(states)} states, '
+    print(f'{depth} deep, {len(elements)} elements, {len(attributes)} attributes, {len(types)} types, {len(states)} states, '
           f'{len(moves)} moves, {len(values)} kinds of value, {len(words)} words')
 
 

@@ -592,6 +592,7 @@ The engine is a set of focused modules with explicit startup and shutdown order 
 | `serialize` | JSON, binary readers/writers, versioned formats |
 | `codec` | Compression, encoding (base64, UTF), checksums and hashes, package obfuscation |
 | `media` | Image, audio, font and model decoders, mostly used by tools |
+| `music` | MusicXML scores: the schema they are held to |
 | `data` | The type registry: every field a file can hold, with loading, checking, writing, migration and schema export |
 | `project`, `scene` | Project files, and scenes as trees of actors on a stack, moved by a project's flow |
 | `script` | mruby, owned as engine code, and the engine's Ruby API defined over the C API |
@@ -1295,6 +1296,9 @@ Tests and agents may run on the author's real devices.
 | Carried files | The files that belong to a program, wherever its build put them: inside it, beside it, or in live directories (`tb_vfs_archive`) |
 | Release (of a project) | A version of a project published with its packages, made from a tag that `badger release` pushes |
 | Motion (of a pixel) | How far what a pixel shows has moved since the last frame, in the scene's texture coordinates, written with the G-buffer |
+| Score | A piece of music as MusicXML holds it, its parts first (partwise) or its measures first (timewise) |
+| Schema (of MusicXML) | The W3C's definition of which elements, attributes and values a score may have and in what order, kept here as generated tables |
+| Fault (of a score) | One thing wrong with a score, as a code whose meaning never changes (`tb_musicxml_fault`), beside the words and the place a person is shown |
 
 ## Open Questions
 
