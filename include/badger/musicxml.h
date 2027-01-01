@@ -936,9 +936,9 @@ typedef struct tb_musicxml_playback
     tb_musicxml_order order;         /**< The order its music is played in. */
     const tb_musicxml_tempo *tempos; /**< At least one, the first at 0, in the order of time. */
     size_t tempo_count;              /**< How many there are. */
-    const tb_musicxml_event
-        *events; /**< In the order they are struck; those struck together by part, and then as they
-                    are written.  NULL when there are none. */
+    /** In the order they are struck; those struck together by part, and then as they are written.
+     * NULL when there are none. */
+    const tb_musicxml_event *events;
     size_t event_count; /**< How many there are. */
     double duration;    /**< How many seconds the whole lasts. */
 } tb_musicxml_playback;
