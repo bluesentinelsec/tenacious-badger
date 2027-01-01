@@ -205,13 +205,15 @@ static void tb_mx_close(tb_mx_joiner *joiner, size_t number, size_t at)
 
 static void tb_mx_begin_span(tb_mx_joiner *joiner, size_t note, size_t number, tb_xml_node node)
 {
-    if (joiner->open_count[number] == TB_MX_OPEN)
+    size_t count = joiner->open_count[number];
+    if (count >= TB_MX_OPEN)
     {
+        /* The oldest stays without its end. */
         tb_mx_close(joiner, number, 0);
+        count = TB_MX_OPEN - 1;
     }
-    joiner->open[number][joiner->open_count[number]] =
-        tb_mx_add_span(joiner, note, TB_MUSICXML_NO_NOTE, number, node);
-    joiner->open_count[number]++;
+    joiner->open[number][count] = tb_mx_add_span(joiner, note, TB_MUSICXML_NO_NOTE, number, node);
+    joiner->open_count[number] = count + 1;
 }
 
 /* End the open span of the number that suits best: of another note than this, which may end one and
