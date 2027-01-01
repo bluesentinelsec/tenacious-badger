@@ -166,13 +166,14 @@ static tb_musicxml_result tb_mx_refer(const tb_musicxml_score *score, tb_xml_nod
                          "the id is not that of a part of the part list");
 }
 
-/* Make room for a part's measures; false when there is no more memory. */
-static bool tb_mx_begin_part(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena)
+/* Make room for a part's measures, and return it; NULL when there is no more memory. */
+static tb_xml_node *tb_mx_begin_part(const tb_musicxml_score *score, tb_mx_part *part,
+                                     tb_arena *arena)
 {
     part->measures = (tb_xml_node *)tb_arena_try_calloc(
         arena, score->measure_count, sizeof(tb_xml_node), TB_ALIGN_OF(tb_xml_node));
     part->shown.measure_count = score->measure_count;
-    return part->measures != NULL;
+    return part->measures;
 }
 
 static tb_musicxml_result tb_mx_fail_part(const tb_musicxml_score *score, tb_musicxml_result result,
@@ -196,6 +197,7 @@ static tb_musicxml_result tb_mx_read_partwise(tb_musicxml_score *score, tb_arena
         size_t index = 0;
         size_t measure = 0;
         tb_mx_part *part = NULL;
+        tb_xml_node *measures = NULL;
         const tb_musicxml_result result = tb_mx_refer(score, node, guess, &index, error);
         if (result != TB_MUSICXML_OK)
         {
@@ -217,7 +219,8 @@ static tb_musicxml_result tb_mx_read_partwise(tb_musicxml_score *score, tb_arena
                 score, TB_MUSICXML_UNSUPPORTED, TB_MUSICXML_FAULT_PART_LENGTH, node,
                 "parts with different counts of measures are not supported", error);
         }
-        if (!tb_mx_begin_part(score, part, arena))
+        measures = tb_mx_begin_part(score, part, arena);
+        if (measures == NULL)
         {
             return tb_mx_fail_memory_of(error);
         }
@@ -225,7 +228,7 @@ static tb_musicxml_result tb_mx_read_partwise(tb_musicxml_score *score, tb_arena
              child != TB_XML_NO_NODE;
              child = tb_xml_next_named(document, child, TB_TEXT("measure")))
         {
-            part->measures[measure++] = child;
+            measures[measure++] = child;
         }
         guess = index + 1;
     }
@@ -263,7 +266,7 @@ static tb_musicxml_result tb_mx_read_timewise(tb_musicxml_score *score, tb_arena
                     score, TB_MUSICXML_UNSUPPORTED, TB_MUSICXML_FAULT_PART_LENGTH, child,
                     "a part that is not in every measure is not supported", error);
             }
-            if (part->measures == NULL && !tb_mx_begin_part(score, part, arena))
+            if (part->measures == NULL && tb_mx_begin_part(score, part, arena) == NULL)
             {
                 return tb_mx_fail_memory_of(error);
             }
