@@ -906,3 +906,10 @@ The manifest of either says `app`, and a project that is made already does not c
 ([choosing tests](https://github.com/bluesentinelsec/tenacious-badger/blob/main/docs/projects.md#choosing-tests)).
 **Breaking:** `tb_project_test()` takes a `tb_project_test_options` for the text it took: write
 `&(tb_project_test_options){.run = text}` for `text`.
+
+## Since 0.14.0
+
+- **Programs start on older Linux distributions.** `badger`, its library and what
+  `badger package` makes needed the glibc of the machine they were built on, 2.43 on GitHub's.
+  They need 2.34, which Ubuntu 22.04, Debian 12 and Red Hat 9 have, and a package's `README.txt`
+  says which its program does (#982). Nothing breaks.
