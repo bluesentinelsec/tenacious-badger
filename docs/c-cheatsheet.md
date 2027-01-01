@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3368 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3397 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4264,6 +4264,40 @@ Room for the debug check that one thread at a time changes an object, for public
 ## Other headers
 
 Headers that tools/c_cheatsheet.py does not place in a group yet.
+
+### `badger/dsp.h`
+
+Signal processing, a block of samples at a time: oscillators, noise, envelopes, low-frequency oscillators, filters, delay lines, ramps, and the arithmetic of buffers.
+
+- `double tb_dsp_sine(double turns)`: The sine of a phase in turns
+- `float tb_dsp_note_frequency(float note)`: The frequency of a note of the tempered scale with A at 440 Hz
+- `float tb_dsp_gain(float decibels)`: The amplitude of a level in decibels
+- `float tb_dsp_decibels(float gain)`: The level of an amplitude
+- `float tb_dsp_beat_frequency(float beats, float tempo)`: How many times a second something happens that lasts some beats
+- `void tb_dsp_clear(float *samples, size_t count)`: Write silence
+- `void tb_dsp_mix(float *to, const float *from, float gain, size_t count)`: Add a signal to another, at a gain
+- `void tb_dsp_scale(float *samples, float gain, size_t count)`: Scale a signal
+- `void tb_dsp_multiply(float *samples, const float *by, size_t count)`: Multiply a signal by another
+- `float tb_dsp_peak(const float *samples, size_t count)`: The greatest distance from silence
+- `size_t tb_dsp_clean(float *samples, size_t count)`: Make what is not finite silence
+- `void tb_dsp_mix_channel(frames, channels, channel, from, gain, count)`: Put a signal of one channel in a channel of interleaved frames, adding to what is there
+- `void tb_oscillator_render(oscillator, desc, rate, scale, shift, samples, count)`: Write a wave, its corners and steps rounded so that little of it folds back below half the sample rate
+- `void tb_noise_start(tb_noise *noise, uint32_t seed)`: Begin a noise
+- `void tb_noise_render(tb_noise *noise, tb_noise_color color, float *samples, size_t count)`: Write noise, from -1 to 1
+- `void tb_envelope_start(tb_envelope *envelope, const tb_envelope_desc *desc, float rate)`: Begin an envelope, from the level it has
+- `void tb_envelope_release(tb_envelope *envelope, const tb_envelope_desc *desc, float rate)`: Let an envelope go
+- `size_t tb_envelope_render(envelope, desc, rate, samples, count)`: Write an envelope
+- `void tb_ramp_set(tb_ramp *ramp, float value)`: Put a ramp at a value
+- `void tb_ramp_to(tb_ramp *ramp, float target, size_t frames)`: Send a ramp to a value
+- `void tb_ramp_render(tb_ramp *ramp, float *samples, size_t count)`: Write a ramp
+- `void tb_ramp_apply(tb_ramp *ramp, float *samples, size_t count)`: Multiply a signal by a ramp
+- `void tb_lfo_start(tb_lfo *lfo, float phase, uint32_t seed)`: Put a low-frequency oscillator at a phase
+- `void tb_lfo_render(lfo, wave, frequency, rate, samples, count)`: Write a slow movement
+- `void tb_filter_render(filter, desc, rate, scale, from, samples, count)`: Filter a signal
+- `void tb_delay_line_init(tb_delay_line *line, float *samples, size_t capacity)`: Make a line of silence
+- `void tb_delay_line_write(tb_delay_line *line, float sample)`: Add a sample
+- `float tb_delay_line_read(const tb_delay_line *line, size_t delay)`: A sample of some whole frames ago
+- `float tb_delay_line_read_between(const tb_delay_line *line, double delay)`: A sample from between frames, by the cubic through the four about it
 
 ### `badger/frame_generator.h`
 

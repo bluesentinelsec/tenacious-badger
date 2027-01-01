@@ -74,22 +74,22 @@ Each part knows only those it is built on.
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| DSP-01 | Sine oscillator | Correct frequency and phase | High | Not met |
-| DSP-02 | Sawtooth oscillator | Correct waveform and bounded aliasing | High | Not met |
-| DSP-03 | Square/pulse oscillator | Configurable duty cycle | High | Not met |
-| DSP-04 | Triangle oscillator | Correct waveform | High | Not met |
-| DSP-05 | Noise generators | Deterministic seeded output | High | Not met |
-| DSP-06 | ADSR envelopes | Correct attack, decay, sustain, release | High | Not met |
-| DSP-07 | Filters | Low-pass, high-pass, band-pass | High | Not met |
-| DSP-08 | Resonance | Stable behavior at supported parameter extremes | High | Not met |
-| DSP-09 | LFO | Multiple waveforms and synchronization | High | Not met |
-| DSP-10 | Modulation | Parameters controllable by other signals | High | Not met |
+| DSP-01 | Sine oscillator | Correct frequency and phase | High | Met: `dsp` tests |
+| DSP-02 | Sawtooth oscillator | Correct waveform and bounded aliasing | High | Met: `dsp` tests measure what folds back |
+| DSP-03 | Square/pulse oscillator | Configurable duty cycle | High | Met: `dsp` tests |
+| DSP-04 | Triangle oscillator | Correct waveform | High | Met: `dsp` tests |
+| DSP-05 | Noise generators | Deterministic seeded output | High | Met: `dsp` tests |
+| DSP-06 | ADSR envelopes | Correct attack, decay, sustain, release | High | Met: `dsp` tests check each stage to the frame |
+| DSP-07 | Filters | Low-pass, high-pass, band-pass | High | Met: `dsp` tests measure the response |
+| DSP-08 | Resonance | Stable behavior at supported parameter extremes | High | Met: `dsp` tests at every extreme |
+| DSP-09 | LFO | Multiple waveforms and synchronization | High | Met: `dsp` tests; `tb_dsp_beat_frequency` follows a tempo |
+| DSP-10 | Modulation | Parameters controllable by other signals | High | Met: `dsp` tests of frequency, phase and cutoff |
 | DSP-11 | Oversampling | Optional per processor or instrument | High | Not met |
 | DSP-12 | Resampling | Verified frequency and amplitude behavior | High | Not met |
-| DSP-13 | Denormal handling | No pathological CPU slowdown | High | Not met |
-| DSP-14 | Numerical safety | No unintended NaN/Inf propagation | High | Not met |
+| DSP-13 | Denormal handling | No pathological CPU slowdown | High | Met: `dsp` tests; what is too small to hear becomes zero |
+| DSP-14 | Numerical safety | No unintended NaN/Inf propagation | High | Met: `dsp` tests |
 | DSP-15 | SIMD | Optimized implementations compared against scalar reference | High | Not met |
-| DSP-16 | Block independence | Equivalent output across supported processing block sizes | High | Not met |
+| DSP-16 | Block independence | Equivalent output across supported processing block sizes | High | Met: `dsp` tests, to the bit |
 
 ## Instruments
 

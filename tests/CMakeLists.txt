@@ -190,6 +190,7 @@ set(TB_TEST_CASE_SOURCES
     jobs/jobs_service_test.c
     audio/audio_allocator_test.c
     audio/audio_test.c
+    audio/dsp_test.c
     audio/mixer_stream_test.c
     audio/mixer_test.c
     media/bitmap_bmp_test.c
