@@ -3,6 +3,7 @@
 #ifndef TB_TEST_GOLDEN_H
 #define TB_TEST_GOLDEN_H
 
+#include "badger/log.h"
 #include "badger/rhi.h"
 #include "badger/window.h"
 
@@ -36,6 +37,12 @@ void golden_use(tb_rhi_backend backend);
  * installed, which is Mesa's in CI. */
 tb_rhi_backend golden_backend(void);
 tb_rhi_adapter_preference golden_adapter(void);
+
+/* Where a case's renderer or device says what goes wrong: standard error, warnings and
+ * worse. A frame that fails gives its caller a result alone, and the graphics API's
+ * reason for it goes to the log. The case ends with tb_log_shutdown(), once what it
+ * gave the log to is destroyed. */
+tb_log *golden_log(void);
 
 /* Skip the case, before it opens anything, where this platform has no such
  * backend, or the backend is OpenGL and the machine has no OpenGL 4.1 core

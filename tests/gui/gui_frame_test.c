@@ -4,6 +4,7 @@
  * */
 #include "badger/canvas.h"
 #include "badger/gui.h"
+#include "badger/log.h"
 #include "badger/window.h"
 
 #include "../render/golden.h"
@@ -139,18 +140,21 @@ static void cells_land_on_whole_pixels_with_no_gaps_case(void)
                          &window, NULL),
         ==, TB_WINDOW_OK);
     options.window = window;
+    options.log = golden_log();
     options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(window);
         tb_window_system_close(system);
+        (void)tb_log_shutdown();
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
     const bool drawn = draw_row(renderer, 1.0f) && draw_row(renderer, 1.5f);
     tb_renderer_destroy(renderer);
     tb_window_destroy(window);
     tb_window_system_close(system);
+    (void)tb_log_shutdown();
     if (!drawn)
     {
         TB_TEST_SKIP("no bindless resources on this device");
