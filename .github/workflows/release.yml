@@ -63,9 +63,12 @@ jobs:
         shell: bash
         run: |
           gh config set git_protocol ssh --host github.com
+          # A page of docs/ is linked by its name there, which a release's page is not beside.
+          pages="$GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_REF_NAME/docs"
+          sed -E "s#\]\(([A-Za-z0-9_/-]+\.md)#](${pages}/\1#g" docs/release-notes.md > notes.md
           gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.tar.gz dist/SHA256SUMS \
             --verify-tag --title "Tenacious Badger $GITHUB_REF_NAME" \
-            --notes-file docs/release-notes.md --latest
+            --notes-file notes.md --latest
       # What a project in C fetches unless it names a release (decision 0059). It is
       # moved last, so that it never stands for a release that is not there.
       - name: Move latest to the release
