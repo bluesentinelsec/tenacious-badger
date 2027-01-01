@@ -38,7 +38,7 @@ def main():
         if path.with_name(name + ".sha256").read_text() != line:
             raise RuntimeError(f"Archive checksum mismatch: {name}")
         lines.append(line)
-    (folder / "SHA256SUMS").write_text("".join(lines))
+    (folder / "SHA256SUMS").write_text("".join(lines), newline="\n")
     print(f"Verified {len(archives)} of {len(expected)} exports; wrote SHA256SUMS.")
 
 
