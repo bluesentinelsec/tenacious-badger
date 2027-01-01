@@ -1,5 +1,5 @@
-/* MusicXML from a file's bytes to a checked score: a lead sheet of eight notes
- * and a chord symbol a measure, as notation programs write it. Operations are
+/* MusicXML from a file's bytes to a score, and to what is played of it: a lead
+ * sheet of eight notes and a chord symbol a measure, as notation programs write it. Operations are
  * measures, and the target is 10 microseconds for each (decision 0067). */
 #include "tb_bench.h"
 
@@ -21,6 +21,7 @@ typedef struct musicxml_state
     size_t length;
     tb_arena *arena;
     const tb_xml_document *document;
+    const tb_musicxml_score *score; /* Read once, to play. */
 } musicxml_state;
 
 static void run_parse(void *context)
@@ -46,6 +47,16 @@ static void run_read(void *context)
     tb_arena_reset(state->arena);
     (void)tb_musicxml_read(state->text, state->length, NULL, state->arena, &score, NULL);
     tb_bench_keep(score == NULL ? 0 : tb_musicxml_measure_count(score));
+}
+
+static void run_play(void *context)
+{
+    musicxml_state *const state = (musicxml_state *)context;
+    const tb_arena_mark mark = tb_arena_get_mark(state->arena);
+    tb_musicxml_playback playback = TB_ZERO;
+    (void)tb_musicxml_play(state->score, NULL, NULL, state->arena, &playback, NULL);
+    tb_bench_keep(playback.event_count);
+    tb_arena_rewind(state->arena, mark);
 }
 
 static size_t write_measure(char *output, size_t capacity, size_t number)
@@ -80,6 +91,8 @@ void tb_bench_musicxml(tb_bench *bench)
         {.name = "check a score", .variant = "tb_musicxml_validate too", .run = run_validate},
         {.name = "check a score", .variant = "tb_musicxml_read", .run = run_read},
     };
+    tb_bench_case play = {
+        .name = "play a score", .variant = "tb_musicxml_play", .run = run_play, .context = &state};
     if (!tb_bench_wants(bench, "musicxml"))
     {
         return;
@@ -106,12 +119,16 @@ void tb_bench_musicxml(tb_bench *bench)
     {
         tb_fatal("the benchmark's score is not valid");
     }
+    play.operations = (double)measures;
     for (size_t index = 0; index < 3; index++)
     {
         cases[index].context = &state;
         cases[index].operations = (double)measures;
     }
     tb_bench_measure(bench, "musicxml", cases, 3);
+    tb_arena_reset(state.arena);
+    (void)tb_musicxml_read(state.text, state.length, NULL, state.arena, &state.score, NULL);
+    tb_bench_measure(bench, "musicxml", &play, 1);
     tb_arena_destroy(state.arena);
     tb_free(state.text);
 }
