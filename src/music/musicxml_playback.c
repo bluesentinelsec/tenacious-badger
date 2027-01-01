@@ -151,6 +151,7 @@ static const tb_musicxml_mark *tb_mx_mark_at(const tb_mx_marks *marks, tb_fracti
 {
     for (size_t index = tb_mx_marks_until(marks, time); index > 0; index--)
     {
+        TB_ASSERT(marks->items != NULL);
         if (tb_musicxml_mark_is_for(marks->items[index - 1], pass))
         {
             return marks->items[index - 1];
@@ -494,6 +495,8 @@ static tb_musicxml_result tb_mx_make_event_room(tb_mx_player *player)
                : tb_mx_fail_memory_of(player->error);
 }
 
+/* By time and part, and then as they are played, which is the order they were made in: until the
+ * events are sorted, that is what `seconds` holds. */
 static int tb_mx_compare_events(const void *left, const void *right, void *context)
 {
     const tb_musicxml_event *const one = (const tb_musicxml_event *)left;
@@ -508,7 +511,7 @@ static int tb_mx_compare_events(const void *left, const void *right, void *conte
     {
         return one->part < other->part ? -1 : 1;
     }
-    return (int)(one->note > other->note) - (int)(one->note < other->note);
+    return (int)(one->seconds > other->seconds) - (int)(one->seconds < other->seconds);
 }
 
 /* Put the events in their order and in seconds, and keep them. */
@@ -519,6 +522,10 @@ static tb_musicxml_result tb_mx_keep_events(tb_mx_player *player)
     if (player->event_count == 0)
     {
         return TB_MUSICXML_OK;
+    }
+    for (size_t index = 0; index < player->event_count; index++)
+    {
+        player->events[index].seconds = (double)index;
     }
     if (player->event_count > 1)
     {
