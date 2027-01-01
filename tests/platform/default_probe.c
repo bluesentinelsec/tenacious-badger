@@ -863,6 +863,11 @@ TB_TEST(platform_default, tb_file_flush)
     (void)tb_file_flush(NULL);
 }
 
+TB_TEST(platform_default, tb_file_try_lock)
+{
+    (void)tb_file_try_lock(NULL);
+}
+
 TB_TEST(platform_default, tb_file_close)
 {
     (void)tb_file_close(NULL);

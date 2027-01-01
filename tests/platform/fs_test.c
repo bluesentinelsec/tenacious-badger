@@ -791,3 +791,28 @@ TB_TEST(platform_files, flushing_a_handle_opened_to_read_succeeds_and_does_nothi
     TB_TEST_EXPECT_UINT(tb_fs_remove(path_view(path)), ==, TB_FS_OK);
     TB_TEST_EXPECT_UINT(tb_fs_remove(path_view(root)), ==, TB_FS_OK);
 }
+
+/* The lock is the handle's: another is refused until it closes, whoever has it, and the
+ * file is read and written all the while. */
+TB_TEST(platform_files, one_handle_at_a_time_has_a_files_lock)
+{
+    char path[32768] = {0};
+    tb_file holder = {0};
+    tb_file other = {0};
+    size_t count = 0;
+    char byte = 0;
+
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_file(TB_LITERAL(tb_path_view){0}, path, sizeof(path), &holder),
+                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_file_open(path_view(path), TB_FILE_READ | TB_FILE_WRITE, &other), ==,
+                         TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_file_try_lock(&holder), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_file_try_lock(&other), ==, TB_FS_ACCESS);
+    TB_TEST_EXPECT_UINT(tb_file_write_at(&other, 0, "w", 1, &count), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_file_read_at(&holder, 0, &byte, 1, &count), ==, TB_FS_OK);
+    TB_TEST_EXPECT_INT(byte, ==, 'w');
+    TB_TEST_EXPECT_UINT(tb_file_close(&holder), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_file_try_lock(&other), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_file_close(&other), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(path_view(path)), ==, TB_FS_OK);
+}

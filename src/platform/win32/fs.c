@@ -545,6 +545,20 @@ tb_fs_result tb_file_flush(tb_file *file)
     }
     return FlushFileBuffers(tb_file_handle(file)) ? TB_FS_OK : tb_fs_last_error();
 }
+tb_fs_result tb_file_try_lock(tb_file *file)
+{
+    /* Windows keeps others from reading and writing what is locked: a byte is, past any
+     * that a file has. */
+    OVERLAPPED place = {0};
+    place.Offset = MAXDWORD;
+    place.OffsetHigh = MAXLONG;
+    if (LockFileEx(tb_file_handle(file), LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1,
+                   0, &place))
+    {
+        return TB_FS_OK;
+    }
+    return GetLastError() == ERROR_LOCK_VIOLATION ? TB_FS_ACCESS : tb_fs_last_error();
+}
 tb_fs_result tb_file_close(tb_file *file)
 {
     HANDLE handle = NULL;
