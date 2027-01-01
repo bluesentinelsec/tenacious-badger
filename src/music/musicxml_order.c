@@ -7,6 +7,8 @@
 #include "badger/allocator.h"
 #include "badger/assert.h"
 
+#include <string.h>
+
 #define TB_MX_NOWHERE SIZE_MAX
 
 /* The most marks of form that differ: each jump is held against each sign. */

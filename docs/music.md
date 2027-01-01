@@ -5,8 +5,8 @@ the steps issue [#999](https://github.com/bluesentinelsec/tenacious-badger/issue
 ([decision 0067](decisions/0067-musicxml.md)). What exists today reads a score's structure: whether
 it is what the format allows, its parts, its measures, what it says of itself, and its notes in
 exact time, with the keys, time signatures, clefs and transpositions that hold for them, the
-ties, slurs and tuplets that join them, the chord symbols over them, the marks that say where to go and how fast, and
-the order the score is played in.
+ties, slurs and tuplets that join them, the chord symbols over them, the marks that say where to go
+and how fast, and the order the score is played in.
 
 ## Reading a score
 

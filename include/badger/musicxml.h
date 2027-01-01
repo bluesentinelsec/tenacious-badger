@@ -887,7 +887,8 @@ TB_API tb_musicxml_result tb_musicxml_unfold(const tb_musicxml_score *score,
  * @param order Required.
  * @param played Quarter notes from when the playing began.
  * @param[out] written Optional; the time in the score as written; unchanged when there is none.
- * @return The passage it is in, the order's; NULL before the first and from the end on.
+ * @return The passage it is in, the order's, valid until its arena is reset or destroyed; NULL
+ * before the first and from the end on.
  */
 TB_API const tb_musicxml_passage *tb_musicxml_passage_at(const tb_musicxml_order *order,
                                                          tb_fraction played, tb_fraction *written);
