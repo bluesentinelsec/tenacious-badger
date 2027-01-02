@@ -68,6 +68,9 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **A game whose sound device is unplugged goes on.** While there is no device to play on, its
   sounds end when they would have. They kept their voices before, and were all heard at once when a
   device came back ([audio](audio.md)).
+- **The instruments can be judged by ear.** `examples/listening` writes phrases for each to WAV files
+  and a page that plays them. `python tools/sound_tour.py` runs every program of sound in turn. The
+  piano and the acoustic guitar of the catalog are quieter, so that full chords are not cut off.
 - **Programs to begin from.** `examples/headless_synth`, `chiptune` and `score_player` make music from
   an instrument's file, from code and from a score, `game_sound` is a game's use of sound,
   `instrument_workshop` is where instruments are made, and `synth_three_ways` is one synthesizer
