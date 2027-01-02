@@ -130,6 +130,31 @@ each does unlike its machine is written at the top of its source.
 - **`snes`, and `delta` of `nes`, play samples** that the layer carries, and a small wave of the
   engine's own when it carries none.
 
+### The catalog
+
+The engine comes with instruments to begin with, as presets in
+[`resources/instruments`](../resources/instruments) that are part of the library.
+`tb_instrument_catalog_load(types, "jazz-guitar", NULL, &preset)` makes one
+([`badger/instrument_catalog.h`](../include/badger/instrument_catalog.h)), and a program that never
+calls it carries none of them.
+
+| Family | Instruments |
+| --- | --- |
+| `guitars` | `jazz-guitar`, `clean-guitar`, `acoustic-guitar`, `overdriven-guitar`, `lead-guitar`, `bass-guitar` |
+| `keys` | `piano`, `electric-piano` |
+| `synths` | `fusion-lead`, `warm-pad`, `synth-bass` |
+| `drums` | `jazz-drums` |
+| `chips` | Leads, basses, drums and more of the `c64-`, `gameboy-`, `nes-`, `snes-`, `genesis-` and `opl-` kinds, and `pc-speaker` |
+
+- **Drums are where General MIDI has them**: the kick is 36, the snare 38, hi-hats 42, 44 and 46, toms
+  41 to 50, the crash 49 and the ride 51, with its bell at 53. `jazz-drums` also has a cross-stick at
+  37 and brushes at 39 and 40. `snes-drums` has no toms, no crash and no ride.
+- **Guitars have an amplifier by name.** `amp.gain` takes `overdriven-guitar` from clean to heavy, and
+  `tb_instrument_preset_replace_effect` puts another in its place.
+- **Nothing in it was recorded.** The few presets that carry small recordings have them from
+  `tools/make_sampled_presets.py`, which works each out.
+- **To add one, add its file** to a family's directory. Nothing else names it.
+
 ### A preset
 
 ```json

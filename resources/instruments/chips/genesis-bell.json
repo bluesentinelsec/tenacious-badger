@@ -1,0 +1,19 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Genesis bell",
+  "parameters": {"volume": -5, "voices": 16},
+  "layers": [
+    {
+      "type": "genesis",
+      "type_version": 1,
+      "parameters": {
+        "algorithm": 4, "feedback": 0, "key_scale": 0.5, "level_1": -22, "multiple_1": 7,
+        "decay_1": 5, "sustain_1": -40, "level_2": -5, "multiple_2": 2, "decay_2": 7,
+        "sustain_2": -40, "release_2": 2, "level_3": -26, "multiple_3": 11, "decay_3": 3,
+        "sustain_3": -50, "level_4": -8, "multiple_4": 2, "decay_4": 8, "sustain_4": -40,
+        "release_4": 2
+      }
+    }
+  ]
+}

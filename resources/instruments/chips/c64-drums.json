@@ -1,0 +1,137 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "C64 drums",
+  "parameters": {"volume": -5, "voices": 12},
+  "layers": [
+    {
+      "name": "kick",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [35, 36],
+      "fixed_note": 36,
+      "parameters": {
+        "one_shot": true, "wave": "triangle", "filter": "off", "slide": 36, "slide_time": 0.07,
+        "decay": 0.18, "sustain": 0
+      }
+    },
+    {
+      "name": "snare",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [38, 40],
+      "fixed_note": 90,
+      "parameters": {
+        "one_shot": true, "wave": "noise", "filter": "band_pass", "cutoff": 2600,
+        "resonance": 0.2, "filter_amount": 0, "decay": 0.16, "sustain": 0
+      }
+    },
+    {
+      "name": "snare_body",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [38, 40],
+      "fixed_note": 52,
+      "parameters": {
+        "one_shot": true, "layer_level": -4, "wave": "triangle", "filter": "off", "slide": 18,
+        "slide_time": 0.05, "decay": 0.1, "sustain": 0
+      }
+    },
+    {
+      "name": "closed_hat",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [42, 44],
+      "fixed_note": 110,
+      "choke": 1,
+      "parameters": {
+        "one_shot": true, "layer_level": -8, "wave": "noise", "filter": "high_pass",
+        "cutoff": 7000, "filter_amount": 0, "decay": 0.05, "sustain": 0
+      }
+    },
+    {
+      "name": "open_hat",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [46, 46],
+      "fixed_note": 110,
+      "choke": 1,
+      "parameters": {
+        "one_shot": true, "layer_level": -8, "wave": "noise", "filter": "high_pass",
+        "cutoff": 7000, "filter_amount": 0, "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "tom_1",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [41, 41],
+      "parameters": {
+        "one_shot": true, "wave": "triangle", "filter": "off", "slide": 12, "slide_time": 0.12,
+        "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "tom_2",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [43, 43],
+      "parameters": {
+        "one_shot": true, "wave": "triangle", "filter": "off", "slide": 12, "slide_time": 0.12,
+        "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "tom_3",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [45, 45],
+      "parameters": {
+        "one_shot": true, "wave": "triangle", "filter": "off", "slide": 12, "slide_time": 0.12,
+        "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "tom_4",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [47, 48],
+      "parameters": {
+        "one_shot": true, "wave": "triangle", "filter": "off", "slide": 12, "slide_time": 0.12,
+        "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "tom_5",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [50, 50],
+      "parameters": {
+        "one_shot": true, "wave": "triangle", "filter": "off", "slide": 12, "slide_time": 0.12,
+        "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "ride",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [51, 59],
+      "fixed_note": 106,
+      "parameters": {
+        "one_shot": true, "layer_level": -10, "wave": "noise", "filter": "high_pass",
+        "cutoff": 6000, "filter_amount": 0, "decay": 0.25, "sustain": 0
+      }
+    },
+    {
+      "name": "crash",
+      "type": "c64",
+      "type_version": 1,
+      "notes": [49, 49],
+      "fixed_note": 100,
+      "parameters": {
+        "one_shot": true, "layer_level": -6, "wave": "noise", "filter": "high_pass",
+        "cutoff": 3000, "filter_amount": 0, "decay": 0.9, "sustain": 0
+      }
+    }
+  ]
+}

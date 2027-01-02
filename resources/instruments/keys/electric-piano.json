@@ -1,0 +1,36 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Electric piano",
+  "parameters": {"volume": 3, "voices": 24, "velocity": 0.6},
+  "layers": [
+    {
+      "type": "genesis",
+      "type_version": 1,
+      "parameters": {
+        "algorithm": 4, "feedback": 1, "key_scale": 0.45, "level_1": -20, "multiple_1": 1,
+        "decay_1": 5, "sustain_1": -30, "velocity_1": 0.9, "level_2": -5, "decay_2": 7,
+        "sustain_2": -20, "release_2": 0.35, "level_3": -30, "multiple_3": 14, "decay_3": 0.9,
+        "sustain_3": -60, "velocity_3": 0.9, "level_4": -9, "decay_4": 5, "sustain_4": -24,
+        "release_4": 0.35
+      }
+    }
+  ],
+  "effects": [
+    {
+      "type": "tremolo",
+      "type_version": 1,
+      "parameters": {"rate": 4.6, "depth": 0.25, "spread": 0.5}
+    },
+    {
+      "type": "chorus",
+      "type_version": 1,
+      "parameters": {"rate": 0.6, "depth": 0.25, "mix": 0.3}
+    },
+    {
+      "type": "reverb",
+      "type_version": 1,
+      "parameters": {"size": 0.4, "decay": 1.2, "mix": 0.12}
+    }
+  ]
+}

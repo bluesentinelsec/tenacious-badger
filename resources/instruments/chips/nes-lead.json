@@ -1,0 +1,13 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "NES lead",
+  "parameters": {"volume": -9, "voices": 8, "vibrato_depth": 14, "vibrato_delay": 0.22},
+  "layers": [
+    {
+      "type": "nes",
+      "type_version": 1,
+      "parameters": {"wave": "pulse_25", "decay": 0.6, "sustain": 0.55}
+    }
+  ]
+}

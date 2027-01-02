@@ -1,0 +1,13 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Game Boy bass",
+  "parameters": {"volume": -8, "voices": 8},
+  "layers": [
+    {
+      "type": "gameboy",
+      "type_version": 1,
+      "parameters": {"wave": "table", "table": "bass", "decay": 0.6, "sustain": 0.7}
+    }
+  ]
+}

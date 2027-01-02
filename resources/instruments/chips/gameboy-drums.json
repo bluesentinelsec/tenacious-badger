@@ -1,0 +1,113 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Game Boy drums",
+  "parameters": {"volume": -6, "voices": 12},
+  "layers": [
+    {
+      "name": "kick",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [35, 36],
+      "fixed_note": 38,
+      "parameters": {
+        "one_shot": true, "wave": "pulse_50", "slide": 30, "slide_time": 0.06, "decay": 0.12,
+        "sustain": 0
+      }
+    },
+    {
+      "name": "snare",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [38, 40],
+      "fixed_note": 84,
+      "parameters": {"one_shot": true, "wave": "noise", "decay": 0.15, "sustain": 0}
+    },
+    {
+      "name": "closed_hat",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [42, 44],
+      "fixed_note": 115,
+      "choke": 1,
+      "parameters": {"one_shot": true, "layer_level": -6, "wave": "noise", "decay": 0.04, "sustain": 0}
+    },
+    {
+      "name": "open_hat",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [46, 46],
+      "fixed_note": 115,
+      "choke": 1,
+      "parameters": {"one_shot": true, "layer_level": -6, "wave": "noise", "decay": 0.22, "sustain": 0}
+    },
+    {
+      "name": "tom_1",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [41, 41],
+      "parameters": {
+        "one_shot": true, "wave": "table", "table": "triangle", "slide": 12, "slide_time": 0.12,
+        "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "tom_2",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [43, 43],
+      "parameters": {
+        "one_shot": true, "wave": "table", "table": "triangle", "slide": 12, "slide_time": 0.12,
+        "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "tom_3",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [45, 45],
+      "parameters": {
+        "one_shot": true, "wave": "table", "table": "triangle", "slide": 12, "slide_time": 0.12,
+        "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "tom_4",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [47, 48],
+      "parameters": {
+        "one_shot": true, "wave": "table", "table": "triangle", "slide": 12, "slide_time": 0.12,
+        "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "tom_5",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [50, 50],
+      "parameters": {
+        "one_shot": true, "wave": "table", "table": "triangle", "slide": 12, "slide_time": 0.12,
+        "decay": 0.3, "sustain": 0
+      }
+    },
+    {
+      "name": "crash",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [49, 49],
+      "fixed_note": 96,
+      "parameters": {"one_shot": true, "wave": "noise", "decay": 0.9, "sustain": 0, "layer_level": -4}
+    },
+    {
+      "name": "ride",
+      "type": "gameboy",
+      "type_version": 1,
+      "notes": [51, 59],
+      "fixed_note": 100,
+      "parameters": {
+        "one_shot": true, "layer_level": -6, "wave": "noise_short", "decay": 0.5, "sustain": 0
+      }
+    }
+  ]
+}

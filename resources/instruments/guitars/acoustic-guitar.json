@@ -1,0 +1,29 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Acoustic guitar",
+  "parameters": {"volume": -6, "voices": 12},
+  "layers": [
+    {
+      "type": "plucked",
+      "type_version": 1,
+      "parameters": {
+        "pick_position": 0.18, "hardness": 0.45, "pick_noise": 0.3, "decay": 8,
+        "brightness": 0.55, "stiffness": 0.1, "pickup": 0, "tone": 9000, "tone_resonance": 0.7,
+        "body": 0.9, "body_size": 1.05, "release": 0.2
+      }
+    }
+  ],
+  "effects": [
+    {
+      "type": "equalizer",
+      "type_version": 1,
+      "parameters": {"low_cut": 75, "band_2_frequency": 3000, "band_2_gain": 2, "high_gain": 2}
+    },
+    {
+      "type": "reverb",
+      "type_version": 1,
+      "parameters": {"size": 0.35, "decay": 1, "mix": 0.15}
+    }
+  ]
+}

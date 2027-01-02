@@ -1,0 +1,55 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Piano",
+  "parameters": {"volume": -9, "voices": 32, "velocity": 0.75},
+  "layers": [
+    {
+      "name": "middle",
+      "type": "plucked",
+      "type_version": 1,
+      "parameters": {
+        "pick_position": 0.12, "hardness": 0.2, "hardness_velocity": 0.7, "pick_noise": 0.05,
+        "decay": 24, "brightness": 0.42, "tracking": 0.4, "stiffness": 0.3, "pickup": 0,
+        "tone": 5000, "tone_resonance": 0.7, "body": 0.35, "body_size": 1.8, "release": 0.12
+      }
+    },
+    {
+      "name": "flat",
+      "type": "plucked",
+      "type_version": 1,
+      "parameters": {
+        "layer_level": -4, "layer_pan": -0.4, "tune": -1.3, "pick_position": 0.12,
+        "hardness": 0.2, "hardness_velocity": 0.7, "pick_noise": 0.05, "decay": 24,
+        "brightness": 0.42, "tracking": 0.4, "stiffness": 0.3, "pickup": 0, "tone": 5000,
+        "tone_resonance": 0.7, "body": 0.35, "body_size": 1.8, "release": 0.12
+      }
+    },
+    {
+      "name": "sharp",
+      "type": "plucked",
+      "type_version": 1,
+      "parameters": {
+        "layer_level": -4, "layer_pan": 0.4, "tune": 1.1, "pick_position": 0.12,
+        "hardness": 0.2, "hardness_velocity": 0.7, "pick_noise": 0.05, "decay": 24,
+        "brightness": 0.42, "tracking": 0.4, "stiffness": 0.3, "pickup": 0, "tone": 5000,
+        "tone_resonance": 0.7, "body": 0.35, "body_size": 1.8, "release": 0.12
+      }
+    }
+  ],
+  "effects": [
+    {
+      "type": "equalizer",
+      "type_version": 1,
+      "parameters": {
+        "low_cut": 28, "band_1_frequency": 350, "band_1_gain": -1.5, "band_2_frequency": 2600,
+        "band_2_gain": 1
+      }
+    },
+    {
+      "type": "reverb",
+      "type_version": 1,
+      "parameters": {"size": 0.5, "decay": 1.5, "mix": 0.14}
+    }
+  ]
+}

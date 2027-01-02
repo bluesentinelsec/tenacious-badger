@@ -1,0 +1,29 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Warm pad",
+  "parameters": {"volume": -4, "voices": 12, "velocity": 0.4},
+  "layers": [
+    {
+      "type": "subtractive",
+      "type_version": 1,
+      "parameters": {
+        "unison": 5, "detune": 16, "level_1": 0.5, "level_2": 0.3, "tune_2": -12, "cutoff": 900,
+        "filter_amount": 1, "filter_attack": 1.2, "filter_sustain": 0.8, "attack": 0.6,
+        "sustain": 0.9, "release": 1.1, "lfo_rate": 0.2, "lfo_filter": 0.3
+      }
+    }
+  ],
+  "effects": [
+    {
+      "type": "chorus",
+      "type_version": 1,
+      "parameters": {"depth": 0.35, "mix": 0.4}
+    },
+    {
+      "type": "reverb",
+      "type_version": 1,
+      "parameters": {"size": 0.75, "decay": 3.5, "mix": 0.3}
+    }
+  ]
+}

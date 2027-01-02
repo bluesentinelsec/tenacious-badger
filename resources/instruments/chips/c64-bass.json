@@ -1,0 +1,16 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "C64 bass",
+  "parameters": {"volume": -6, "voices": 8},
+  "layers": [
+    {
+      "type": "c64",
+      "type_version": 1,
+      "parameters": {
+        "wave": "sawtooth", "cutoff": 300, "resonance": 0.6, "filter_amount": 3,
+        "filter_time": 0.16, "drive": 0.4, "decay": 0.35, "sustain": 0.4, "release": 0.05
+      }
+    }
+  ]
+}

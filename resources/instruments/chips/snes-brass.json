@@ -1,0 +1,27 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "SNES brass",
+  "parameters": {"volume": -5, "voices": 12, "vibrato_depth": 8, "vibrato_delay": 0.3},
+  "layers": [
+    {
+      "type": "snes",
+      "type_version": 1,
+      "samples": [
+        {
+          "name": "brass", "rate": 16000, "root": 60, "notes": [0, 127], "loop": [0, 1024],
+          "pcm16": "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"
+        }
+      ],
+      "parameters": {"attack": 0.025, "decay": 0.25, "sustain": 0.7, "release": 0.1}
+    }
+  ],
+  "effects": [
+    {
+      "name": "echo",
+      "type": "delay",
+      "type_version": 1,
+      "parameters": {"time": 0.112, "feedback": 0.42, "high_cut": 3500, "ping_pong": true, "mix": 0.2}
+    }
+  ]
+}

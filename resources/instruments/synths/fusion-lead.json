@@ -1,0 +1,40 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Fusion lead",
+  "parameters": {
+    "volume": -3, "voices": 4, "mode": "legato", "glide": 0.045, "velocity": 0.45,
+    "wheel_depth": 45, "vibrato_depth": 7, "vibrato_rate": 5.3, "vibrato_delay": 0.35
+  },
+  "layers": [
+    {
+      "type": "subtractive",
+      "type_version": 1,
+      "parameters": {
+        "wave_1": "sawtooth", "level_1": 0.6, "unison": 2, "detune": 7, "wave_2": "square",
+        "level_2": 0.3, "fine_2": -4, "cutoff": 1100, "resonance": 1.4, "tracking": 0.6,
+        "filter_amount": 1.5, "filter_velocity": 0.9, "filter_attack": 0.07,
+        "filter_decay": 0.9, "filter_sustain": 0.6, "attack": 0.035, "decay": 0.5,
+        "sustain": 0.85, "release": 0.22, "lfo_rate": 0.35, "lfo_filter": 0.18
+      }
+    }
+  ],
+  "effects": [
+    {
+      "type": "chorus",
+      "type_version": 1,
+      "parameters": {"rate": 0.55, "depth": 0.35, "mix": 0.4}
+    },
+    {
+      "name": "echo",
+      "type": "delay",
+      "type_version": 1,
+      "parameters": {"time": 0.42, "feedback": 0.3, "high_cut": 3800, "ping_pong": true, "mix": 0.2}
+    },
+    {
+      "type": "reverb",
+      "type_version": 1,
+      "parameters": {"size": 0.65, "decay": 2.4, "mix": 0.2}
+    }
+  ]
+}

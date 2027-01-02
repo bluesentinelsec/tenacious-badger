@@ -1,0 +1,37 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Jazz guitar",
+  "parameters": {"volume": -4, "voices": 12, "velocity": 0.6, "wheel_depth": 35, "vibrato_rate": 5},
+  "layers": [
+    {
+      "type": "plucked",
+      "type_version": 1,
+      "parameters": {
+        "pick_position": 0.2, "hardness": 0.38, "hardness_velocity": 0.6, "pick_noise": 0.08,
+        "decay": 7, "brightness": 0.38, "stiffness": 0.1, "pickup_position": 0.27, "tone": 1900,
+        "tone_resonance": 0.9, "body": 0.5, "release": 0.12
+      }
+    }
+  ],
+  "effects": [
+    {
+      "type": "equalizer",
+      "type_version": 1,
+      "parameters": {
+        "low_cut": 70, "band_1_frequency": 420, "band_1_gain": -2, "band_2_frequency": 1600,
+        "band_2_gain": 1.5, "high_cut": 6000
+      }
+    },
+    {
+      "type": "cabinet",
+      "type_version": 1,
+      "parameters": {"size": 0.55, "microphone": 0.35, "brightness": 0.35}
+    },
+    {
+      "type": "reverb",
+      "type_version": 1,
+      "parameters": {"size": 0.4, "decay": 1.2, "damping": 4000, "mix": 0.13}
+    }
+  ]
+}

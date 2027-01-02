@@ -1,0 +1,13 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Genesis square",
+  "parameters": {"volume": -9, "voices": 8, "vibrato_depth": 12, "vibrato_delay": 0.2},
+  "layers": [
+    {
+      "type": "psg",
+      "type_version": 1,
+      "parameters": {"wave": "square", "sustain": 0.55}
+    }
+  ]
+}

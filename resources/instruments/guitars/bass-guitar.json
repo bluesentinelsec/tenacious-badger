@@ -1,0 +1,32 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Bass guitar",
+  "parameters": {"volume": -9, "voices": 6, "velocity": 0.6, "wheel_depth": 25},
+  "layers": [
+    {
+      "type": "plucked",
+      "type_version": 1,
+      "parameters": {
+        "pick_position": 0.28, "hardness": 0.16, "hardness_velocity": 0.5, "pick_noise": 0.06,
+        "decay": 12, "brightness": 0.35, "stiffness": 0.25, "pickup_position": 0.3,
+        "tone": 1300, "tone_resonance": 0.8, "release": 0.07
+      }
+    }
+  ],
+  "effects": [
+    {
+      "type": "equalizer",
+      "type_version": 1,
+      "parameters": {
+        "low_cut": 32, "low_frequency": 90, "low_gain": 3, "band_1_frequency": 300,
+        "band_1_gain": -1.5, "high_cut": 4500
+      }
+    },
+    {
+      "type": "compressor",
+      "type_version": 1,
+      "parameters": {"threshold": -16, "ratio": 3.5, "attack": 0.015, "makeup": 3}
+    }
+  ]
+}

@@ -1322,6 +1322,8 @@ Tests and agents may run on the author's real devices.
 | Bus | A node of a sound graph where sounds meet |
 | Stem | The sound of one part of a mix, from an output of its own |
 | Operator (of FM) | A wave with its own loudness, which is heard or pushes the phase of others |
+| Catalog (of instruments) | The presets that come with the engine, as part of the library, each found by its name |
+| One-shot | Of a layer: sounding to its end though its note is let go, as a drum does |
 | Physical model | An instrument made by working out how the thing that sounds moves, and not by adding waves |
 | Wash (of a cymbal) | The noise that swells after a strike, as its energy goes to its high tones |
 | Arpeggio (of a chip) | One voice going round the notes of a chord many times a second |

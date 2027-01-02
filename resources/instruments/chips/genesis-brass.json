@@ -1,0 +1,19 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Genesis brass",
+  "parameters": {"volume": -3, "voices": 12, "vibrato_delay": 0.3},
+  "layers": [
+    {
+      "type": "genesis",
+      "type_version": 1,
+      "parameters": {
+        "algorithm": 4, "feedback": 5, "level_1": -16, "attack_1": 0.06, "decay_1": 6,
+        "sustain_1": -9, "level_2": -5, "attack_2": 0.025, "sustain_2": -6, "release_2": 0.3,
+        "level_3": -19, "attack_3": 0.07, "decay_3": 6, "sustain_3": -9, "multiple_3": 1,
+        "level_4": -7, "attack_4": 0.03, "sustain_4": -6, "release_4": 0.3, "detune_4": 6,
+        "vibrato": 6
+      }
+    }
+  ]
+}

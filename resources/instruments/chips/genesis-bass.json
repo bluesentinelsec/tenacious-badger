@@ -1,0 +1,18 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Genesis bass",
+  "parameters": {"volume": -2, "voices": 8},
+  "layers": [
+    {
+      "type": "genesis",
+      "type_version": 1,
+      "parameters": {
+        "algorithm": 0, "feedback": 5, "level_1": -20, "multiple_1": 1, "decay_1": 1.5,
+        "sustain_1": -18, "level_2": -24, "multiple_2": 2, "decay_2": 1.2, "sustain_2": -24,
+        "level_3": -20, "multiple_3": 1, "decay_3": 1, "sustain_3": -15, "level_4": -4,
+        "decay_4": 3, "sustain_4": -9, "release_4": 0.15
+      }
+    }
+  ]
+}
