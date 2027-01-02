@@ -1,6 +1,7 @@
 /* MusicXML from a file's bytes to a score, and to what is played of it: a lead
  * sheet of eight notes and a chord symbol a measure, as notation programs write it. Operations are
- * measures, and the target is 10 microseconds for each (decision 0067). */
+ * measures, and the target is 10 microseconds for each (decision 0067), in a short
+ * piece and in one of ten thousand measures alike. */
 #include "tb_bench.h"
 
 #include "badger/arena.h"
@@ -11,7 +12,6 @@
 
 #include <stddef.h>
 
-#define MUSICXML_BENCH_MEASURES ((size_t)1000)
 #define MUSICXML_BENCH_NOTES ((size_t)8)
 #define MUSICXML_BENCH_MEASURE_BYTES ((size_t)4096)
 
@@ -49,6 +49,17 @@ static void run_read(void *context)
     tb_bench_keep(score == NULL ? 0 : tb_musicxml_measure_count(score));
 }
 
+/* With memory the system has just given, as a program that opens one file has it. */
+static void run_read_new(void *context)
+{
+    musicxml_state *const state = (musicxml_state *)context;
+    const tb_musicxml_score *score = NULL;
+    tb_arena *const arena = tb_arena_create(0);
+    (void)tb_musicxml_read(state->text, state->length, NULL, arena, &score, NULL);
+    tb_bench_keep(score == NULL ? 0 : tb_musicxml_measure_count(score));
+    tb_arena_destroy(arena);
+}
+
 static void run_play(void *context)
 {
     musicxml_state *const state = (musicxml_state *)context;
@@ -81,24 +92,19 @@ static size_t write_measure(char *output, size_t capacity, size_t number)
     return length + tb_fmt_buffer(output + length, capacity - length, "    </measure>\n");
 }
 
-void tb_bench_musicxml(tb_bench *bench)
+static void bench_score(tb_bench *bench, size_t size, const char *read_name, const char *play_name)
 {
     musicxml_state state = {0};
-    size_t measures = 0;
-    size_t capacity = 0;
-    tb_bench_case cases[3] = {
-        {.name = "check a score", .variant = "tb_xml_parse alone", .run = run_parse},
-        {.name = "check a score", .variant = "tb_musicxml_validate too", .run = run_validate},
-        {.name = "check a score", .variant = "tb_musicxml_read", .run = run_read},
+    const size_t measures = tb_bench_size(bench, size);
+    const size_t capacity = (measures + 1) * MUSICXML_BENCH_MEASURE_BYTES;
+    tb_bench_case cases[4] = {
+        {.name = read_name, .variant = "tb_xml_parse alone", .run = run_parse},
+        {.name = read_name, .variant = "tb_musicxml_validate too", .run = run_validate},
+        {.name = read_name, .variant = "tb_musicxml_read", .run = run_read},
+        {.name = read_name, .variant = "tb_musicxml_read, new memory", .run = run_read_new},
     };
     tb_bench_case play = {
-        .name = "play a score", .variant = "tb_musicxml_play", .run = run_play, .context = &state};
-    if (!tb_bench_wants(bench, "musicxml"))
-    {
-        return;
-    }
-    measures = tb_bench_size(bench, MUSICXML_BENCH_MEASURES);
-    capacity = (measures + 1) * MUSICXML_BENCH_MEASURE_BYTES;
+        .name = play_name, .variant = "tb_musicxml_play", .run = run_play, .context = &state};
     state.text = (char *)tb_malloc(capacity);
     state.length = tb_fmt_buffer(
         state.text, capacity,
@@ -120,15 +126,26 @@ void tb_bench_musicxml(tb_bench *bench)
         tb_fatal("the benchmark's score is not valid");
     }
     play.operations = (double)measures;
-    for (size_t index = 0; index < 3; index++)
+    for (size_t index = 0; index < 4; index++)
     {
         cases[index].context = &state;
         cases[index].operations = (double)measures;
     }
-    tb_bench_measure(bench, "musicxml", cases, 3);
+    tb_bench_measure(bench, "musicxml", cases, 4);
     tb_arena_reset(state.arena);
     (void)tb_musicxml_read(state.text, state.length, NULL, state.arena, &state.score, NULL);
     tb_bench_measure(bench, "musicxml", &play, 1);
     tb_arena_destroy(state.arena);
     tb_free(state.text);
+}
+
+void tb_bench_musicxml(tb_bench *bench)
+{
+    if (!tb_bench_wants(bench, "musicxml"))
+    {
+        return;
+    }
+    bench_score(bench, 32, "read 32 measures", "play 32 measures");
+    bench_score(bench, 1000, "read 1000 measures", "play 1000 measures");
+    bench_score(bench, 10000, "read 10000 measures", "play 10000 measures");
 }
