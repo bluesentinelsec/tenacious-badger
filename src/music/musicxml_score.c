@@ -107,7 +107,7 @@ static tb_musicxml_result tb_mx_list_parts(tb_musicxml_score *score, tb_arena *a
                                                      TB_ALIGN_OF(tb_mx_part));
     score->by_id = (size_t *)tb_arena_try_calloc(arena, score->part_count, sizeof(size_t),
                                                  TB_ALIGN_OF(size_t));
-    if (score->parts == NULL || score->by_id == NULL)
+    if (score->parts == NULL || score->by_id == NULL || !tb_mx_read_groups(score, list, arena))
     {
         return tb_mx_fail_memory_of(error);
     }

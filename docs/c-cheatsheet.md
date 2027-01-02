@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3367 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3368 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2214,6 +2214,7 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `const tb_musicxml_info *tb_musicxml_info_of(const tb_musicxml_score *score)`: What a score says of itself
 - `size_t tb_musicxml_part_count(const tb_musicxml_score *score)`: How many parts a score lists
 - `void tb_musicxml_part_at(const tb_musicxml_score *score, size_t index, tb_musicxml_part *part)`: A part by position, in the order of the part list
+- `const tb_musicxml_group *tb_musicxml_groups(const tb_musicxml_score *score, size_t *count)`: The groups of the parts of a score, in the order they begin
 - `bool tb_musicxml_find_part(const tb_musicxml_score *score, tb_text id, size_t *index)`: Find a part by its ID
 - `size_t tb_musicxml_measure_count(const tb_musicxml_score *score)`: How many measures a score has
 - `void tb_musicxml_measure_at(score, part, index, measure)`: A measure of a part, found at once whatever its position
