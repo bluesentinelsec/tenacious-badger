@@ -277,7 +277,7 @@ TB_TEST(musicxml_order, tells_the_times_of_passages)
         TB_TEST_EXPECT_INT(passage->start.numerator, ==, expected[index][0]);
         TB_TEST_EXPECT_INT(passage->end.numerator, ==, expected[index][1]);
         TB_TEST_EXPECT_INT(passage->played.numerator, ==, expected[index][2]);
-        TB_TEST_EXPECT_UINT(passage->time, ==, expected[index][3]);
+        TB_TEST_EXPECT_UINT(passage->time, ==, (size_t)expected[index][3]);
     }
     TB_TEST_EXPECT_INT(order.length.numerator, ==, 8);
     tb_arena_destroy(arena);
