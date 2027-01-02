@@ -67,7 +67,8 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   device came back ([audio](audio.md)).
 - **Programs to begin from.** `examples/headless_synth`, `chiptune` and `score_player` make music from
   an instrument's file, from code and from a score, `game_sound` is a game's use of sound,
-  and `instrument_workshop` is where instruments are made ([examples](examples.md)).
+  `instrument_workshop` is where instruments are made, and `synth_three_ways` is one synthesizer
+  from primitives, on a band, and on a band with parts of its own ([examples](examples.md)).
 - **A score is played by instruments.** `badger/score.h` performs a MusicXML score: dynamics,
   hairpins, articulations, slurs, bends, ornaments, tremolos, grace notes, fermatas and the pedal,
   by the instruments that it asks for or by others ([music](music.md#a-score-played-by-instruments)).

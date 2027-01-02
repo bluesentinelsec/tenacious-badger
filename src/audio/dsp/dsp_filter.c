@@ -37,7 +37,7 @@ static tb_filter_shape shape_of(const tb_filter_desc *desc)
                                              TB_FILTER_MOST_RESONANCE);
     const double decibels =
         tb_dsp_within((double)desc->gain, -TB_FILTER_MOST_GAIN, TB_FILTER_MOST_GAIN);
-    const double root = pow(10.0, decibels / 40.0); /* Of the gain. */
+    const double root = decibels != 0.0 ? pow(10.0, decibels / 40.0) : 1.0; /* Of the gain. */
     const double damping = 1.0 / sharp;
     tb_filter_shape shape = {.damping = damping, .scale = 1.0};
     switch (desc->kind)
@@ -107,14 +107,17 @@ void tb_filter_render(tb_filter *filter, const tb_filter_desc *desc, float rate,
     tb_filter_step step = step_at(&shape, frequency);
     double band_state = tb_dsp_keep(filter->band);
     double low_state = tb_dsp_keep(filter->low);
+    /* An envelope that is held leaves the frequency as it is for most of a note. */
+    float scaled = 1.0f;
     for (size_t frame = 0; frame < count; frame++)
     {
         const double input = isfinite(from[frame]) ? (double)from[frame] : 0.0;
         double rest = 0.0;
         double band = 0.0;
         double low = 0.0;
-        if (scale != NULL)
+        if (scale != NULL && scale[frame] != scaled)
         {
+            scaled = scale[frame];
             step = step_at(&shape,
                            tb_dsp_within((double)desc->frequency / frames * (double)scale[frame],
                                          least, TB_FILTER_HIGHEST));

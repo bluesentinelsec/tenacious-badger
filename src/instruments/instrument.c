@@ -977,10 +977,12 @@ static void smooth_values(const tb_instrument *instrument, program *from)
     from->moving = moving;
 }
 
-static void tick_program(const tb_instrument *instrument, program *from, bool at_once)
+/* Returns whether its values moved, so that what is made of them has to be made again. */
+static bool tick_program(const tb_instrument *instrument, program *from, bool at_once)
 {
+    const bool moved = from->moving || at_once;
     smooth_values(instrument, from);
-    for (size_t index = 0; index < from->preset->layer_count; index++)
+    for (size_t index = 0; moved && index < from->preset->layer_count; index++)
     {
         const float *const values = from->values + from->preset->layers[index].first;
         layer_mix *const mix = &from->mixes[index];
@@ -1000,6 +1002,7 @@ static void tick_program(const tb_instrument *instrument, program *from, bool at
     {
         tb_effect_slot_bypass(&from->slots[index], effect_is_bypassed(from, index));
     }
+    return moved;
 }
 
 static void tick(tb_instrument *instrument)
@@ -1009,10 +1012,14 @@ static void tick(tb_instrument *instrument)
     float left = 0.0f;
     float right = 0.0f;
     instrument->wheel += (instrument->wheel_target - instrument->wheel) * instrument->smoothing;
-    tick_program(instrument, instrument->now, at_once);
+    const bool moved = tick_program(instrument, instrument->now, at_once);
     if (instrument->old != NULL)
     {
-        tick_program(instrument, instrument->old, false);
+        (void)tick_program(instrument, instrument->old, false);
+    }
+    if (!moved)
+    {
+        return;
     }
     pan_gains(tb_dsp_gain(values[TB_INSTRUMENT_VOLUME]), values[TB_INSTRUMENT_PAN], &left, &right);
     tb_ramp_to(&instrument->left, left, at_once ? 0 : TICK);
@@ -1261,7 +1268,8 @@ static void take_up(tb_instrument *instrument)
     instrument->key_count = 0;
     release_all(instrument, instrument->old);
     /* The gains of its layers begin where they are, and do not rise to there. */
-    tick_program(instrument, given, true);
+    (void)tick_program(instrument, given, true);
+    given->moving = true; /* The next tick moves the gains of the whole to where it has them. */
     tb_platform_atomic_u32_store(&instrument->ringing, 1);
     tb_platform_atomic_pointer_store(&instrument->incoming, NULL);
 }

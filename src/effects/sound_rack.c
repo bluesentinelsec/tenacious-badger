@@ -431,6 +431,7 @@ static void smooth_values(const tb_sound_rack *rack, rack_program *from)
 
 static void tick_program(const tb_sound_rack *rack, rack_program *from, bool at_once)
 {
+    const bool moved = from->moving || at_once;
     smooth_values(rack, from);
     for (size_t index = 0; index < from->graph->node_count; index++)
     {
@@ -441,12 +442,16 @@ static void tick_program(const tb_sound_rack *rack, rack_program *from, bool at_
             tb_effect_slot_bypass(&node->slot, is_bypassed(from, node));
             continue;
         }
+        if (!moved)
+        {
+            continue;
+        }
         const float pan = values[TB_GRAPH_PAN];
         const float gain = values[TB_GRAPH_MUTE] > 0.5f ? 0.0f : fader_gain(values[TB_GRAPH_LEVEL]);
         move_to(&node->gains[0], pan > 0.0f ? gain * (1.0f - pan) : gain, at_once);
         move_to(&node->gains[1], pan < 0.0f ? gain * (1.0f + pan) : gain, at_once);
     }
-    for (size_t index = 0; index < from->graph->connection_count; index++)
+    for (size_t index = 0; moved && index < from->graph->connection_count; index++)
     {
         rack_way *const way = &from->ways[index];
         move_to(&way->gain, fader_gain(from->values[way->first]), at_once);
