@@ -225,7 +225,7 @@ static const char *tb_script_debug_keep(tb_script_debugger *debugger, char *text
     if (debugger->kept_count == debugger->kept_capacity)
     {
         size_t capacity = debugger->kept_capacity == 0 ? 16 : debugger->kept_capacity * 2;
-        debugger->kept = tb_realloc_array(debugger->kept, capacity, sizeof(char *));
+        debugger->kept = (char **)tb_realloc_array(debugger->kept, capacity, sizeof(char *));
         debugger->kept_capacity = capacity;
     }
     debugger->kept[debugger->kept_count] = text;
@@ -238,8 +238,8 @@ static void tb_script_debug_list_push(tb_script_debug_list *list, char *name, ch
     if (list->count == list->capacity)
     {
         size_t capacity = list->capacity == 0 ? 8 : list->capacity * 2;
-        list->names = tb_realloc_array(list->names, capacity, sizeof(char *));
-        list->values = tb_realloc_array(list->values, capacity, sizeof(char *));
+        list->names = (char **)tb_realloc_array(list->names, capacity, sizeof(char *));
+        list->values = (char **)tb_realloc_array(list->values, capacity, sizeof(char *));
         list->capacity = capacity;
     }
     list->names[list->count] = name;
@@ -334,7 +334,7 @@ typedef struct tb_script_debug_text
 
 static mrb_value tb_script_debug_inspect_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_debug_text *job = userdata;
+    tb_script_debug_text *job = (tb_script_debug_text *)userdata;
     mrb_value text = mrb_inspect(mrb, job->value);
     job->text = tb_script_copy(RSTRING_PTR(text), (size_t)RSTRING_LEN(text));
     return mrb_nil_value();
@@ -342,7 +342,7 @@ static mrb_value tb_script_debug_inspect_body(mrb_state *mrb, void *userdata)
 
 static mrb_value tb_script_debug_describe_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_debug_text *job = userdata;
+    tb_script_debug_text *job = (tb_script_debug_text *)userdata;
     mrb_value message =
         mrb_obj_as_string(mrb, mrb_funcall_id(mrb, job->value, MRB_SYM(message), 0));
     job->text = tb_fmt_string(NULL, "%s: %s", mrb_obj_classname(mrb, job->value),
@@ -422,7 +422,7 @@ typedef struct tb_script_debug_naming
 
 static mrb_value tb_script_debug_name_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_debug_naming *naming = userdata;
+    tb_script_debug_naming *naming = (tb_script_debug_naming *)userdata;
     const mrb_callinfo *ci = naming->ci;
     mrb_value method = mrb_sym_str(mrb, ci->mid);
     struct RClass *owner = mrb_vm_ci_target_class(ci);
@@ -555,7 +555,7 @@ static tb_script_debug_locals tb_script_debug_locals_of(mrb_state *mrb, const mr
     }
     const mrb_irep *irep = ci->proc->body.irep;
     size_t total = irep->nlocals > 0 ? (size_t)irep->nlocals - 1 : 0;
-    locals.values = tb_calloc(total == 0 ? 1 : total, sizeof(mrb_value));
+    locals.values = (mrb_value *)tb_calloc(total == 0 ? 1 : total, sizeof(mrb_value));
     for (size_t index = 0; index < total; index++)
     {
         mrb_sym symbol = irep->lv[index];
@@ -617,7 +617,7 @@ typedef struct tb_script_debug_job
 
 static mrb_value tb_script_debug_job_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_debug_job *job = userdata;
+    tb_script_debug_job *job = (tb_script_debug_job *)userdata;
     job->context = mrb_ccontext_new(mrb);
     mrb_ccontext_filename(mrb, job->context, TB_SCRIPT_DEBUG_FILE);
     job->context->capture_errors = TRUE;
@@ -752,7 +752,7 @@ static bool tb_script_debug_holds(tb_script_debugger *debugger, const char *cond
 
 static mrb_value tb_script_debug_yield_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_debug_text *job = userdata;
+    tb_script_debug_text *job = (tb_script_debug_text *)userdata;
     mrb_value value =
         mrb_yield_with_class(mrb, job->value, 0, NULL, mrb_top_self(mrb), mrb->object_class);
     job->text = tb_script_debug_inspect(mrb, value);
@@ -796,7 +796,8 @@ static tb_script_point *tb_script_debug_point_add(tb_script_debugger *debugger,
     if (debugger->point_count == debugger->point_capacity)
     {
         size_t capacity = debugger->point_capacity == 0 ? 8 : debugger->point_capacity * 2;
-        debugger->points = tb_realloc_array(debugger->points, capacity, sizeof(tb_script_point));
+        debugger->points = (tb_script_point *)tb_realloc_array(debugger->points, capacity,
+                                                               sizeof(tb_script_point));
         debugger->point_capacity = capacity;
     }
     tb_script_point *point = &debugger->points[debugger->point_count];
@@ -1004,7 +1005,7 @@ static void tb_script_debug_stop(tb_script_debugger *debugger, tb_script_stop_re
     debugger->selected = tb_script_debug_first_ruby(mrb);
     tb_script_frame where = {0};
     tb_script_debug_frame_fill(debugger, debugger->selected, &where);
-    tb_script_stop stop = {0};
+    tb_script_stop stop = TB_ZERO;
     stop.reason = reason;
     stop.breakpoint = id;
     stop.file = where.file;
@@ -1034,7 +1035,7 @@ static void tb_script_debug_on_fetch(mrb_state *mrb, mrb_irep *irep, const mrb_c
                                      mrb_value *regs)
 {
     (void)regs;
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     tb_script_debugger *debugger = script->debugger;
     if (debugger == NULL || debugger->stopped || irep->debug_info == NULL)
     {
@@ -1095,7 +1096,7 @@ static void tb_script_debug_on_fetch(mrb_state *mrb, mrb_irep *irep, const mrb_c
  * to look at them. */
 static void tb_script_debug_on_raise(mrb_state *mrb)
 {
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     tb_script_debugger *debugger = script->debugger;
     bool wanted = debugger != NULL && !debugger->stopped && debugger->config.break_on_raise;
     if (!wanted || mrb->exc == NULL || mrb->exc == debugger->reported)
@@ -1122,7 +1123,7 @@ typedef struct tb_script_debug_ivars
 
 static mrb_value tb_script_debug_ivars_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_debug_ivars *job = userdata;
+    tb_script_debug_ivars *job = (tb_script_debug_ivars *)userdata;
     mrb_value names = mrb_obj_instance_variables(mrb, job->self);
     for (mrb_int index = 0; index < RARRAY_LEN(names); index++)
     {
