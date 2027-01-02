@@ -37,6 +37,12 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   distortion, guitar amplifier, cabinet, bit crusher, delay, reverb, chorus, flanger, phaser and
   tremolo, each with parameters that are described, and a registry for a program's own. A preset may
   have a chain of them, so that an instrument carries its amplifier, its speaker and its room.
+- **Music is data.** `badger/sequence.h` holds a piece in exact time: notes, bends, pedals,
+  parameters, changes of instrument, tempos, time signatures, swing and repeats, in C or as JSON.
+  `badger/sequencer.h` plays it: every event at its frame, loops with no gap, and pauses and jumps
+  that leave nothing sounding and arrive with everything as it is there. `badger/event_processor.h`
+  has an arpeggiator and a transposer, and a registry for a program's own
+  ([sequences](sequences.md)).
 - **A catalog of instruments.** `badger/instrument_catalog.h` has guitars, a bass, a piano, drums,
   synthesizers and the instruments of old machines, 38 in all, as part of the library.
 - **Strings, drums and cymbals.** Instruments may be of the types `plucked`, a physical model of a

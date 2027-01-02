@@ -363,6 +363,26 @@ TB_TEST(instrument, a_slide_reaches_a_note_from_the_one_before)
     tb_instrument_preset_destroy(preset);
 }
 
+/* What a player does on arriving at a place: everything as a player's hands rest. */
+TB_TEST(instrument, controls_and_parameters_go_back_to_rest)
+{
+    tb_instrument_preset *const preset = preset_of(&probe, "probe");
+    tb_instrument *const instrument = instrument_of(preset);
+    probed = TB_LITERAL(probe_log){0};
+    play(instrument, tb_music_note_on(0, 1, 57.0f, 1.0f), 100);
+    play(instrument, tb_music_control(0, TB_MUSIC_BEND, 12.0f), 4800);
+    TB_TEST_EXPECT(fabsf(probed.last_pitch - 440.0f) < 0.1f);
+    play(instrument, tb_music_control(0, TB_MUSIC_RESET_CONTROLS, 0.0f), 4800);
+    TB_TEST_EXPECT(fabsf(probed.last_pitch - 220.0f) < 0.1f);
+    play(instrument, tb_music_control(0, TB_MUSIC_SUSTAIN, 1.0f), 100);
+    play(instrument, tb_music_note_off(0, 1), 100);
+    TB_TEST_EXPECT_UINT(probed.releases, ==, 0);
+    play(instrument, tb_music_control(0, TB_MUSIC_RESET_CONTROLS, 0.0f), 100);
+    TB_TEST_EXPECT_UINT(probed.releases, ==, 1);
+    tb_instrument_destroy(instrument);
+    tb_instrument_preset_destroy(preset);
+}
+
 TB_TEST(instrument, the_pedal_holds_what_is_let_go)
 {
     tb_instrument_preset *const preset = preset_of(&probe, "probe");

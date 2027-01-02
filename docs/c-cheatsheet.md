@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3538 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3610 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4300,6 +4300,31 @@ Signal processing, a block of samples at a time: oscillators, noise, envelopes, 
 - `float tb_delay_line_read(const tb_delay_line *line, size_t delay)`: A sample of some whole frames ago
 - `float tb_delay_line_read_between(const tb_delay_line *line, double delay)`: A sample from between frames, by the cubic through the four about it
 
+### `badger/event_processor.h`
+
+Changes notes on their way to an instrument: an arpeggiator, a transposer, one of your own.
+
+- `const char *tb_event_processor_result_name(tb_event_processor_result result)`: A result's name
+- `tb_event_processor_types *tb_event_processor_types_create(const tb_allocator *allocator)`: Make a registry with the engine's types in it
+- `void tb_event_processor_types_destroy(tb_event_processor_types *types)`: Release a registry
+- `tb_event_processor_result tb_event_processor_types_add(types, type)`: Add a type
+- `tb_event_processor_result tb_event_processor_types_remove(types, name)`: Remove a type
+- `const tb_event_processor_type *tb_event_processor_types_find(types, name)`: Find a type
+- `size_t tb_event_processor_types_count(const tb_event_processor_types *types)`: How many types there are
+- `const tb_event_processor_type *tb_event_processor_types_at(types, index)`: A type by its place
+- `tb_event_processor *tb_event_processor_create(type, values, allocator)`: Make a processor
+- `void tb_event_processor_destroy(tb_event_processor *processor)`: Release a processor
+- `size_t tb_event_processor_find(const tb_event_processor *processor, const char *name)`: Find a parameter by its name
+- `void tb_event_processor_set(tb_event_processor *processor, size_t index, float value)`: Set a parameter, from the next block on
+- `float tb_event_processor_get(const tb_event_processor *processor, size_t index)`: What a parameter is
+- `void tb_event_processor_bypass(tb_event_processor *processor, bool bypassed)`: Pass events through as they are
+- `void tb_event_processor_reset(tb_event_processor *processor)`: Forget what it was given, from the next block on
+- `const tb_music_event *tb_event_processor_run(processor, clock, events, event_count, frames, given_count)`: Work on a block
+- `size_t tb_event_processor_dropped(const tb_event_processor *processor)`: How many events found no room in their block since it was made
+- `bool tb_event_processor_give(tb_event_processor *processor, const tb_music_event *event)`: Give an event, from a type's `process`
+- `const tb_event_processor_type *tb_event_processor_type_arpeggiator(void)`: Plays the notes that are held one after another, in time
+- `const tb_event_processor_type *tb_event_processor_type_transposer(void)`: Moves notes up or down
+
 ### `badger/frame_generator.h`
 
 Frame generation: frames shown between the rendered ones, made on the GPU from what the renderer knows of both.
@@ -4471,6 +4496,68 @@ Acceleration structures: what the GPU traces rays through.
 - `void tb_rhi_ray_instances_write(device, buffer, offset, instances, count)`: Write instances to a buffer
 - `void tb_rhi_cmd_build_accelerations(list, builds, count)`: Build structures on the GPU, in any order and at once
 - `void tb_rhi_cmd_acceleration_barrier(tb_rhi_command_list *list)`: Have what comes after wait for every build before
+
+### `badger/sequence.h`
+
+A piece of music as data: tracks of notes and changes, and the time that they are in.
+
+- `const char *tb_sequence_result_name(tb_sequence_result result)`: A result's name
+- `tb_fraction tb_sequence_time(int64_t numerator, int64_t denominator)`: A time of a whole number over another
+- `tb_sequence *tb_sequence_create(const tb_allocator *allocator)`: Make an empty piece
+- `void tb_sequence_destroy(tb_sequence *sequence)`: Release a piece
+- `tb_sequence *tb_sequence_duplicate(const tb_sequence *sequence, const tb_allocator *allocator)`: Copy a piece
+- `tb_sequence_result tb_sequence_add_track(tb_sequence *sequence, const char *name, size_t *track)`: Add a track
+- `size_t tb_sequence_track_count(const tb_sequence *sequence)`: How many tracks there are
+- `const char *tb_sequence_track_name(const tb_sequence *sequence, size_t track)`: A track's name
+- `tb_sequence_result tb_sequence_add_note(sequence, track, note)`: Add a note
+- `size_t tb_sequence_note_count(const tb_sequence *sequence, size_t track)`: How many notes a track has
+- `tb_sequence_note tb_sequence_note_at(const tb_sequence *sequence, size_t track, size_t index)`: A note of a track, in the order that they were added
+- `void tb_sequence_remove_note(tb_sequence *sequence, size_t track, size_t index)`: Take a note out
+- `tb_sequence_result tb_sequence_parameter(sequence, track, name, number)`: Give a parameter of whatever plays a track a number
+- `size_t tb_sequence_parameter_count(const tb_sequence *sequence, size_t track)`: How many parameters a track names
+- `const char *tb_sequence_parameter_name(sequence, track, number)`: A parameter's name
+- `void tb_sequence_bind_parameter(sequence, track, number, index)`: Say what a parameter is to the instrument that plays a track
+- `tb_sequence_result tb_sequence_add_change(sequence, track, change)`: Add a change
+- `size_t tb_sequence_change_count(const tb_sequence *sequence, size_t track)`: How many changes a track has
+- `tb_sequence_change tb_sequence_change_at(sequence, track, index)`: A change of a track, in the order that they were added
+- `void tb_sequence_remove_change(tb_sequence *sequence, size_t track, size_t index)`: Take a change out
+- `tb_sequence_result tb_sequence_set_tempo(sequence, at, quarters_per_minute)`: Set the tempo from a time on, in place of one set at that very time
+- `size_t tb_sequence_tempo_count(const tb_sequence *sequence)`: How many tempos there are
+- `tb_sequence_tempo tb_sequence_tempo_at(const tb_sequence *sequence, size_t index)`: A tempo, in the order of their times
+- `tb_sequence_result tb_sequence_set_meter(sequence, at, beats, unit)`: Set the time signature from a time on, in place of one set at that very time
+- `size_t tb_sequence_meter_count(const tb_sequence *sequence)`: How many time signatures there are
+- `tb_sequence_meter tb_sequence_meter_at(const tb_sequence *sequence, size_t index)`: A time signature, in the order of their times
+- `tb_fraction tb_sequence_bar_start(const tb_sequence *sequence, uint32_t bar)`: When a bar begins
+- `tb_sequence_result tb_sequence_set_swing(sequence, at, pair, share)`: Swing notes from a time on, in place of what was set at that very time
+- `size_t tb_sequence_swing_count(const tb_sequence *sequence)`: How many swings are set
+- `tb_sequence_swing tb_sequence_swing_at(const tb_sequence *sequence, size_t index)`: A swing, in the order of their times
+- `tb_sequence_result tb_sequence_set_order(sequence, spans, count)`: Say in what order its parts are played
+- `size_t tb_sequence_order_count(const tb_sequence *sequence)`: How many parts its order has
+- `tb_sequence_span tb_sequence_order_at(const tb_sequence *sequence, size_t index)`: A part of its order
+- `tb_sequence_result tb_sequence_set_end(tb_sequence *sequence, tb_fraction end)`: Say where it ends
+- `tb_fraction tb_sequence_end(const tb_sequence *sequence)`: Where it ends
+- `tb_sequence_result tb_sequence_save(const tb_sequence *sequence, tb_stream *sink)`: Write a piece as JSON
+- `tb_sequence_result tb_sequence_load(text, length, allocator, sequence, error)`: Read a piece from JSON
+
+### `badger/sequencer.h`
+
+Plays a sequence: turns musical time into events at the very frames where they belong.
+
+- `tb_sequence_result tb_sequencer_create(sequence, rate, allocator, sequencer)`: Make a player
+- `void tb_sequencer_destroy(tb_sequencer *sequencer)`: Release a player that nothing advances any more
+- `tb_sequence_result tb_sequencer_replace(tb_sequencer *sequencer, const tb_sequence *sequence)`: Play another sequence
+- `bool tb_sequencer_play(tb_sequencer *sequencer)`: Play on from where it is, from the next step
+- `bool tb_sequencer_pause(tb_sequencer *sequencer)`: Stop where it is
+- `bool tb_sequencer_seek(tb_sequencer *sequencer, double quarters)`: Go to another place, playing or not
+- `bool tb_sequencer_loop(tb_sequencer *sequencer, double from, double to)`: Play a part round and round, without a gap
+- `bool tb_sequencer_end_loop(tb_sequencer *sequencer)`: Play on past the end of what was looped
+- `bool tb_sequencer_set_speed(tb_sequencer *sequencer, double speed)`: Play faster or slower, at the same pitch
+- `double tb_sequencer_position(const tb_sequencer *sequencer)`: Where it was at the end of the last step
+- `bool tb_sequencer_is_playing(const tb_sequencer *sequencer)`: Whether it was playing at the end of the last step
+- `double tb_sequencer_duration(const tb_sequencer *sequencer, double *quarters)`: How long it is
+- `size_t tb_sequencer_advance(tb_sequencer *sequencer, size_t frames)`: Go on by some frames
+- `tb_music_clock tb_sequencer_clock(const tb_sequencer *sequencer)`: Musical time in the step just made
+- `const tb_music_event *tb_sequencer_events(sequencer, track, count)`: What happens on a track in the step just made
 
 ### `badger/sound_effect.h`
 

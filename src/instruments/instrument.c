@@ -84,6 +84,7 @@ typedef struct program
     tb_instrument_preset *preset;
     uint32_t generation;
     float *values; /* As they are now, moving to the preset's. */
+    float *rest;   /* As the preset was given: where its parameters rest. */
     bool moving;
     layer_mix *mixes;
     note *notes;
@@ -236,6 +237,8 @@ static program *program_create(const tb_instrument *instrument, const tb_instrum
     made->generation = generation;
     made->values = (float *)tb_blocks_calloc(blocks, preset->value_count, sizeof(float));
     memcpy(made->values, preset->values, preset->value_count * sizeof(float));
+    made->rest = (float *)tb_blocks_calloc(blocks, preset->value_count, sizeof(float));
+    memcpy(made->rest, preset->values, preset->value_count * sizeof(float));
     made->moving = true;
     made->mixes = (layer_mix *)tb_blocks_calloc(blocks, preset->layer_count, sizeof(layer_mix));
     made->note_count = 2 * (size_t)preset->values[TB_INSTRUMENT_VOICES];
@@ -270,6 +273,7 @@ static void program_destroy(const tb_blocks *blocks, program *made)
     }
     tb_instrument_preset_destroy(made->preset);
     tb_blocks_free(blocks, made->values);
+    tb_blocks_free(blocks, made->rest);
     tb_blocks_free(blocks, made->mixes);
     tb_blocks_free(blocks, made->notes);
     tb_blocks_free(blocks, made->voices);
@@ -859,6 +863,21 @@ static void move_parameter(program *from, size_t index, float value)
     }
 }
 
+static void rest_controls(tb_instrument *instrument, size_t soon)
+{
+    program *const from = instrument->now;
+    tb_ramp_to(&instrument->bend, 0.0f, soon);
+    tb_ramp_to(&instrument->expression, 1.0f, soon);
+    instrument->wheel_target = 0.0f;
+    instrument->pressure = 0.0f;
+    for (size_t index = 0; index < from->note_count; index++)
+    {
+        tb_ramp_to(&from->notes[index].bend, 0.0f, soon);
+        from->notes[index].pressure = 0.0f;
+    }
+    set_pedal(instrument, false);
+}
+
 static void happen(tb_instrument *instrument, const tb_music_event *event)
 {
     program *const from = instrument->now;
@@ -913,6 +932,17 @@ static void happen(tb_instrument *instrument, const tb_music_event *event)
         {
             fade_all(instrument, instrument->old);
         }
+        break;
+    case TB_MUSIC_RESET_CONTROLS:
+        rest_controls(instrument, soon);
+        break;
+    case TB_MUSIC_PARAMETER_REST:
+        if (event->index < from->preset->value_count)
+        {
+            move_parameter(from, event->index, from->rest[event->index]);
+        }
+        break;
+    case TB_MUSIC_INSTRUMENT:
         break;
     }
 }
@@ -1204,10 +1234,13 @@ static void take_up(tb_instrument *instrument)
     if (is_same_shape(given->preset, instrument->now->preset))
     {
         tb_instrument_preset *const before = instrument->now->preset;
+        float *const rest_before = instrument->now->rest;
         instrument->now->preset = given->preset;
+        instrument->now->rest = given->rest;
         instrument->now->generation = given->generation;
         instrument->now->moving = true;
         given->preset = before;
+        given->rest = rest_before;
         tb_returned_add(&instrument->outgoing, &given->returned);
         tb_platform_atomic_pointer_store(&instrument->incoming, NULL);
         return;
@@ -1241,8 +1274,9 @@ static void take_events(tb_instrument *instrument)
         {
             break; /* For a preset that is not taken up yet. */
         }
-        if (next->event.kind != TB_MUSIC_PARAMETER ||
-            next->generation == instrument->now->generation)
+        const bool is_numbered =
+            next->event.kind == TB_MUSIC_PARAMETER || next->event.kind == TB_MUSIC_PARAMETER_REST;
+        if (!is_numbered || next->generation == instrument->now->generation)
         {
             happen(instrument, &next->event);
         }

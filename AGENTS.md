@@ -1323,6 +1323,11 @@ Tests and agents may run on the author's real devices.
 | Stem | The sound of one part of a mix, from an output of its own |
 | Operator (of FM) | A wave with its own loudness, which is heard or pushes the phase of others |
 | Catalog (of instruments) | The presets that come with the engine, as part of the library, each found by its name |
+| Sequence | A piece of music as data: tracks of notes and changes, and the tempos, swing and order that they are played with (`badger/sequence.h`) |
+| Sequencer | What plays a sequence: it gives each track its events at their frames, and makes no sound (`badger/sequencer.h`) |
+| Change (of a sequence) | Something of a track that changes while notes sound: a bend, a pedal, a parameter, the instrument |
+| Event processor | What changes musical events on their way to an instrument, as an arpeggiator does (`badger/event_processor.h`) |
+| Musical clock | Musical time during some frames in which the tempo holds: where they begin, and how fast it goes (`tb_music_clock`) |
 | One-shot | Of a layer: sounding to its end though its note is let go, as a drum does |
 | Physical model | An instrument made by working out how the thing that sounds moves, and not by adding waves |
 | Wash (of a cymbal) | The noise that swells after a strike, as its energy goes to its high tones |

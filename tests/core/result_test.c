@@ -5,6 +5,7 @@
 #include "badger/base64.h"
 #include "badger/cli.h"
 #include "badger/deflate.h"
+#include "badger/event_processor.h"
 #include "badger/font.h"
 #include "badger/fs.h"
 #include "badger/instrument.h"
@@ -14,6 +15,7 @@
 #include "badger/musicxml.h"
 #include "badger/package.h"
 #include "badger/path.h"
+#include "badger/sequence.h"
 #include "badger/sound_effect.h"
 #include "badger/sound_graph.h"
 #include "badger/str.h"
@@ -63,6 +65,16 @@ static const char *name_of_effect(int result)
 static const char *name_of_sound_graph(int result)
 {
     return tb_sound_graph_result_name((tb_sound_graph_result)result);
+}
+
+static const char *name_of_event_processor(int result)
+{
+    return tb_event_processor_result_name((tb_event_processor_result)result);
+}
+
+static const char *name_of_sequence(int result)
+{
+    return tb_sequence_result_name((tb_sequence_result)result);
 }
 
 static const char *name_of_font(int result)
@@ -157,6 +169,8 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"package", name_of_package, TB_PACKAGE_NO_MEMORY},
         {"path", name_of_path, TB_PATH_TOO_LARGE},
         {"sound_graph", name_of_sound_graph, TB_SOUND_GRAPH_OUTPUT_FAILED},
+        {"event_processor", name_of_event_processor, TB_EVENT_PROCESSOR_NOT_FOUND},
+        {"sequence", name_of_sequence, TB_SEQUENCE_OUTPUT_FAILED},
         {"stream", name_of_stream, TB_STREAM_OS_ERROR},
         {"system", name_of_system, TB_SYSTEM_OS_ERROR},
         {"tar", name_of_tar, TB_TAR_OUTPUT_FAILED},
