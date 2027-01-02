@@ -47,6 +47,9 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   opened on Windows, Linux and macOS, and opened again when it is plugged back in. Its messages
   become notes, bends and turns of any knob. Virtual ports do the same with no device, and Standard
   MIDI Files are read and written as sequences ([MIDI](midi.md)).
+- **Sound comes sooner on Windows when it is asked to.** `tb_audio_device_desc::period_frames` halves
+  what is queued, and takes the shorter periods of drivers that have them
+  ([audio](audio.md)).
 - **A catalog of instruments.** `badger/instrument_catalog.h` has guitars, a bass, a piano, drums,
   synthesizers and the instruments of old machines, 38 in all, as part of the library.
 - **Strings, drums and cymbals.** Instruments may be of the types `plucked`, a physical model of a

@@ -28,4 +28,16 @@ void tb_wasapi_text(const wchar_t *source, char *text, size_t capacity);
 /* 100-nanosecond units, as WASAPI times things, as frames at `rate`. */
 uint32_t tb_wasapi_frames(LONGLONG duration, uint32_t rate);
 
+/* The shortest period that is no shorter than `hint` among those a driver has: whole `step`s from
+ * `least` to `most`, in frames. 0 when it has none. */
+uint32_t tb_wasapi_period(uint32_t hint, uint32_t step, uint32_t least, uint32_t most);
+
+/* How many frames of a buffer to keep filled: all of it with no hint, which forgives a thread that
+ * wakes late, and otherwise the hint, or the period that the device takes at a time if that is
+ * more. */
+uint32_t tb_wasapi_queued(uint32_t hint, uint32_t period, uint32_t buffer);
+
+/* Whether what a device mixes in is a stream's format, so that nothing is converted. */
+bool tb_wasapi_is_same_format(const WAVEFORMATEX *mix, const WAVEFORMATEXTENSIBLE *format);
+
 #endif

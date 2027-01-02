@@ -234,6 +234,13 @@ The measured period, buffer size and estimated output delay are available
 from `tb_audio_device_get_latency`. Callback sizes can vary when the
 hardware rate and the stream rate differ.
 
+**For an instrument that is played live**, ask for fewer frames with
+`tb_audio_device_desc::period_frames`, 128 for one. Less is then kept queued, and a key is heard
+sooner. On Windows a hint keeps one period queued where the default keeps the whole buffer, which
+is 10 ms in place of 22 ms with the usual period. Where the driver has shorter periods, and the
+stream has the device's own rate and channels, it gets the nearest of them. A thread that fills
+late is heard as a gap the sooner for it, so a game that plays sounds back leaves the hint at 0.
+
 The caller serializes changes to a system and its devices. The render
 callback runs on the device's thread. Keep its input ready in advance,
 perform bounded work, and use atomics or a lock-free queue to exchange data
