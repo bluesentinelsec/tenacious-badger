@@ -36,6 +36,9 @@
  * - It follows the settings' volumes at each update:
  *   tb_audio_follow_settings() with NULL.
  * - A pause holds everything but the interface's sounds: `pause_categories`.
+ * - A pause, a volume or a pan that changes takes 5 ms, and does not click:
+ *   `smoothing_seconds`, `no_smoothing`.
+ * - Music keeps its voice however many sounds are played: #TB_AUDIO_MUSIC_PRIORITY.
  *
  * **The primitives stay in reach.** tb_audio_get_mixer(), tb_audio_get_device()
  * and tb_audio_get_system() hand out what the facade opened, and the handle
@@ -67,6 +70,7 @@
 #include "badger/api.h"
 #include "badger/audio_device.h"
 #include "badger/mixer.h"
+#include "badger/spatial_audio.h"
 #include "badger/stream.h"
 
 #include <stdbool.h>
@@ -195,6 +199,10 @@ typedef struct tb_audio_options
     /** The categories tb_audio_set_paused() holds, as a combination of
      * #TB_AUDIO_CATEGORY_BIT; 0 is every category but the interface's. */
     unsigned pause_categories;
+    /** Seconds that a pause, or a change of a volume or a pan, takes (tb_mixer_set_smoothing()); 0
+     * is 0.005. */
+    double smoothing_seconds;
+    bool no_smoothing; /**< Change them at once, whatever `smoothing_seconds` says. */
     /** Register no decoder: the caller adds its own with tb_audio_add_decoder(). */
     bool no_default_decoders;
     /** Where the facade's memory comes from; copied; NULL is the engine's
@@ -337,10 +345,19 @@ typedef struct tb_audio_play_options
     float pitch;                /**< Speed, greater than 0 and at most 16; 1 as recorded. */
     bool loop;                  /**< Repeat it, by its file's loop where it has one. */
     double fade_in_seconds;     /**< Seconds to reach its gain from silence; 0 starts at it. */
+    /** What it is worth when no voice is free: it takes the voice of a sound worth as much or less,
+     * the least first and then the oldest. Music is worth #TB_AUDIO_MUSIC_PRIORITY. */
+    int priority;
+    /** The mixer's frame to begin at (tb_mixer_frame()), to begin with something else exactly;
+     * 0 is at once. */
+    size_t start_frame;
 } tb_audio_play_options;
 
+/** @brief The priority of music, which a sound takes the voice of only with as much. */
+#define TB_AUDIO_MUSIC_PRIORITY 1000
+
 /** @brief An effect at full gain and its own pitch, centered, played once. */
-#define TB_AUDIO_PLAY_INIT {TB_AUDIO_EFFECT, 1.0f, 0.0f, 1.0f, false, 0.0}
+#define TB_AUDIO_PLAY_INIT {TB_AUDIO_EFFECT, 1.0f, 0.0f, 1.0f, false, 0.0, 0, 0}
 
 /**
  * @brief Play a sound file in one call. The file is decoded the first time
@@ -358,10 +375,45 @@ typedef struct tb_audio_play_options
  * @return #TB_AUDIO_OK; #TB_AUDIO_INVALID for options out of range;
  * #TB_AUDIO_NOT_FOUND, #TB_AUDIO_INPUT_FAILED, #TB_AUDIO_MALFORMED,
  * #TB_AUDIO_UNSUPPORTED or #TB_AUDIO_TOO_LARGE for the file, with the reason
- * in tb_audio_get_error(); #TB_AUDIO_BUSY when the mixer took no more.
+ * in tb_audio_get_error(); #TB_AUDIO_BUSY when the mixer took no more, or
+ * every voice is worth more.
  */
 TB_API tb_audio_result tb_audio_play(tb_audio *audio, const char *path,
                                      const tb_audio_play_options *options, tb_mixer_voice *voice);
+
+/**
+ * @brief Play a sound somewhere in a world. tb_audio_update() keeps it where it is to the listener
+ * (tb_audio_set_listener()), by distance, side and movement. Its primitives are tb_spatial_place()
+ * and tb_mixer_set_place().
+ * @param audio Required. @param path As tb_audio_play(). @param options As tb_audio_play(); its pan
+ * comes on top, and is best left in the middle.
+ * @param source Required; where it is and how it carries; copied. What its `context` points to
+ * lasts as long as the sound.
+ * @param[out] voice As tb_audio_play(); what tb_audio_move() moves.
+ * @return As tb_audio_play(); #TB_AUDIO_INVALID also for a source that cannot be placed.
+ */
+TB_API tb_audio_result tb_audio_play_at(tb_audio *audio, const char *path,
+                                        const tb_audio_play_options *options,
+                                        const tb_spatial_source *source, tb_mixer_voice *voice);
+
+/**
+ * @brief Move what makes a sound; it is heard there from the next tb_audio_update(). A sound of
+ * tb_audio_play() or music, moved, is in a place from then on.
+ * @param audio Required. @param voice A voice of the facade's mixer.
+ * @param source Required; copied, as tb_audio_play_at() does.
+ * @return #TB_AUDIO_OK; #TB_AUDIO_INVALID for a sound that has ended, or a source that cannot be
+ * placed.
+ */
+TB_API tb_audio_result tb_audio_move(tb_audio *audio, tb_mixer_voice voice,
+                                     const tb_spatial_source *source);
+
+/**
+ * @brief Say who hears, from the next tb_audio_update(): a game does so each frame, with its
+ * camera. Until then it is #TB_SPATIAL_LISTENER_INIT.
+ * @param audio Required. @param listener Required; copied.
+ * @return #TB_AUDIO_OK, or #TB_AUDIO_INVALID for one that cannot hear, with the last one kept.
+ */
+TB_API tb_audio_result tb_audio_set_listener(tb_audio *audio, const tb_spatial_listener *listener);
 
 /**
  * @brief Decode a sound file into the cache without playing it, as a

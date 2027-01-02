@@ -365,6 +365,8 @@ void tb_bench_sequence(tb_bench *bench);
 
 /** @brief Benchmarks of MIDI messages and files. */
 void tb_bench_midi(tb_bench *bench);
+/** @brief Mixing: many voices, placed ones and streams. @param bench The run. */
+void tb_bench_mixer(tb_bench *bench);
 /** @brief Benchmarks of a mixer of 64 channels. */
 void tb_bench_sound_graph(tb_bench *bench);
 

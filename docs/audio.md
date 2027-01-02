@@ -87,7 +87,35 @@ volumes are the caller's, through `tb_mixer_set_volume`.
 
 **A pause holds the game's sounds.** `tb_audio_set_paused` holds every
 category but the interface's where it is, so a pause menu still clicks;
-`pause_categories` says otherwise.
+`pause_categories` says otherwise. It takes 5 ms to go and to come back, as a
+change of a volume or a pan does, so that none of them clicks
+(`smoothing_seconds`, `no_smoothing`).
+
+**A sound has a place in a world.** `tb_audio_play_at` plays it where its
+source is, `tb_audio_move` moves the source, and `tb_audio_set_listener` says
+who hears. Each `tb_audio_update` then works out how loud each side hears
+every one of them, and how its pitch bends with movement:
+
+```c
+tb_spatial_source torch = TB_SPATIAL_SOURCE_INIT;    /* full at 1 m, gone at 50 */
+torch.position = wall;
+tb_audio_play_at(audio, "sounds/fire.wav", &looped, &torch, &fire);
+/* each frame: */
+tb_audio_set_listener(audio, &(tb_spatial_listener){eye, forward, up, velocity});
+```
+
+A source has a near and a far distance, a curve between them or a function of
+the program's, and a share of the Doppler effect. Under it is
+`tb_spatial_place` of `badger/spatial_audio.h`, arithmetic that gives a place
+for any voice of any mixer. It has two sides: on a surround output what is
+behind is heard in front ([#1026](https://github.com/bluesentinelsec/tenacious-badger/issues/1026)).
+
+**What matters keeps its voice.** When every voice is taken, a new sound takes
+that of the sound with the least `priority`, and the oldest of those, and only
+if it is worth as much itself. Music is worth `TB_AUDIO_MUSIC_PRIORITY`.
+
+**Sounds begin together** when they are given the same `start_frame`, counted
+by `tb_mixer_frame`, wherever the device's blocks begin.
 
 **Formats are a registry.** Every file is decoded through a table of five
 functions, `tb_audio_decoder`: a probe of the file's first bytes, a begin, a
@@ -110,6 +138,8 @@ decoded whole and a track that is streamed.
 | Loops music | a track's `once` |
 | Follows no settings | `settings`, `tb_audio_follow_settings` |
 | A pause spares the interface | `pause_categories` |
+| Pauses, volumes and pans change over 5 ms | `smoothing_seconds`, `no_smoothing` |
+| Music outlasts any crowd of sounds | a sound's `priority` |
 
 **The primitives stay in reach.** `tb_audio_get_mixer`, `tb_audio_get_device`
 and `tb_audio_get_system` hand out what the facade opened, and the handle
@@ -167,7 +197,8 @@ tb_mixer_stream *stream = tb_mixer_stream_create(mixer, info.spec.sample_rate, 4
 tb_wav_reader_read(reader, block, sizeof(block), &frames, NULL);         /* 13 */
 tb_mixer_stream_write(stream, floats, frames);                           /* 14 */
 tb_mixer_play_stream(mixer, stream, &(tb_mixer_play_desc){
-    .bus = TB_MIXER_MUSIC, .gain = 1.0f, .pitch = 1.0f});                /* 15 */
+    .bus = TB_MIXER_MUSIC, .gain = 1.0f, .pitch = 1.0f,
+    .place = TB_MIXER_PLACE_INIT});                                      /* 15 */
 /* ... and nine releases, in order: the device, the system, the mixer, the
  * clip, the stream, the reader, the two files, the sound. */
 ```
@@ -278,7 +309,8 @@ The control thread sends play, fade, crossfade and stop commands through a
 bounded single-producer queue. Its capacity is 256 commands. The audio
 thread consumes a snapshot at each render boundary. A full queue rejects a
 command and preserves the existing voices, so the caller can retry. At the
-configured voice limit a play replaces the oldest reserved voice. Handles
+configured voice limit a play replaces the voice of the least priority, and the
+oldest of those, unless all are worth more than it. Handles
 identify individual plays even after a slot is reused. A crossfade keeps
 the outgoing slot while the incoming voice ramps up over the same number
 of output frames. A zero-frame switch reuses the original slot. A ramp
@@ -294,12 +326,38 @@ pitch change while it plays with `tb_mixer_set_pan` and `tb_mixer_set_pitch`.
 `tb_mixer_set_bus_paused` holds every voice of a bus, or of all of them with
 the master: voices keep their places, and nothing is taken from a stream.
 
+A mixer does what it is told at once, and a pause, a volume or a pan that
+changes at once can click. `tb_mixer_set_smoothing` gives all of them a time.
+`tb_mixer_set_place` says where a voice is heard, as `tb_spatial_place` works it
+out: it is no command, and never finds the queue full, so that any number of
+voices move every frame. `start_frame` begins a voice at a frame of the mixer's
+own clock, `tb_mixer_frame`, in the middle of a block if it is there.
+
+### Units
+
+A **unit** is a function of a program's own at work in a mixer
+(`tb_mixer_unit_create`). It is called with at most 256 frames at a time, on the
+thread that renders, and must be as quick as any render function.
+
+- **As a voice** (`tb_mixer_play_unit`) it writes the sound, when the mixer asks
+  for it: an instrument, a game's own synthesizer, another mixer. Nothing is
+  queued between what it does and what is heard. It has the volume, the pan,
+  the place, the pauses and the fades of any voice, and plays until it is
+  stopped.
+- **On a bus** (`tb_mixer_set_bus_unit`) it changes what is mixed there, before
+  the bus's volume: a rack of effects on the music, a limiter on the master, or
+  a mixing policy of the program's. It goes on while the voices are held, so
+  that an echo dies away.
+
+`tb_mixer_unit_destroy` says whether the mixer has let go of it, as a clip's
+does. Only then does what its context points to go.
+
 ### Streams
 
 A clip is decoded whole before it plays. A **stream** is fed while it plays:
 `tb_mixer_stream_create` makes a ring of float frames in the mixer's channels,
-at a sample rate of the stream's own, which the mixer converts as it plays by
-the interpolation it uses for pitch. One thread, the stream's *feeder*, writes
+at a sample rate of the stream's own, which the mixer converts as it plays with a
+[resampler](instruments.md) (by linear interpolation where it is read at over four times its speed). One thread, the stream's *feeder*, writes
 frames with `tb_mixer_stream_write`, which never waits and never allocates:
 it takes what the ring has room for and says how many frames that was. One
 voice plays it (`tb_mixer_play_stream`, `tb_mixer_crossfade_stream`). The

@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3644 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3662 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2075,6 +2075,9 @@ Sound in one to three calls: a device and a mixer opened together, a file played
 - `void tb_audio_get_status(const tb_audio *audio, tb_audio_status *status)`: What the facade is doing now
 - `void tb_audio_get_error(const tb_audio *audio, tb_audio_error *error)`: Why the last call on a facade that failed did
 - `tb_audio_result tb_audio_play(audio, path, options, voice)`: Play a sound file in one call
+- `tb_audio_result tb_audio_play_at(audio, path, options, source, voice)`: Play a sound somewhere in a world
+- `tb_audio_result tb_audio_move(audio, voice, source)`: Move what makes a sound
+- `tb_audio_result tb_audio_set_listener(tb_audio *audio, const tb_spatial_listener *listener)`: Say who hears, from the next tb_audio_update()
 - `tb_audio_result tb_audio_preload(tb_audio *audio, const char *path)`: Decode a sound file into the cache without playing it
 - `size_t tb_audio_unload(tb_audio *audio, const char *path)`: Let a cached sound go
 - `tb_audio_result tb_audio_stop(tb_audio *audio, tb_mixer_voice voice, double fade_seconds)`: Stop a sound, after a fade to silence
@@ -2114,6 +2117,9 @@ Mix prepared sounds into the float frames of an output device.
 - `bool tb_mixer_set_pitch(tb_mixer *mixer, tb_mixer_voice voice, float pitch)`: Change a voice's pitch at the next render block
 - `void tb_mixer_set_bus_paused(tb_mixer *mixer, tb_mixer_bus bus, bool paused)`: Hold every voice of a bus
 - `bool tb_mixer_bus_paused(const tb_mixer *mixer, tb_mixer_bus bus)`: Whether a bus is held by tb_mixer_set_bus_paused()
+- `void tb_mixer_set_smoothing(tb_mixer *mixer, size_t frames)`: Say how long a change takes that would otherwise be a click
+- `bool tb_mixer_set_place(tb_mixer *mixer, tb_mixer_voice voice, const tb_mixer_place *place)`: Change where a voice is heard, at the next render block
+- `size_t tb_mixer_frame(const tb_mixer *mixer)`: How many frames have been rendered since the mixer was made, held voices or not
 - `void tb_mixer_get_format(const tb_mixer *mixer, tb_audio_format *format)`: The rate and channels a mixer was created for
 - `tb_mixer_stream *tb_mixer_stream_create(mixer, sample_rate, capacity_frames)`: Create a ring of frames for one feeder and one voice
 - `bool tb_mixer_stream_destroy(tb_mixer_stream *stream)`: Release a stream once no queued or playing voice has it
@@ -2123,6 +2129,10 @@ Mix prepared sounds into the float frames of an output device.
 - `void tb_mixer_stream_get_status(const tb_mixer_stream *stream, tb_mixer_stream_status *status)`: What a stream holds
 - `tb_mixer_voice tb_mixer_play_stream(mixer, stream, desc)`: Play a stream on a voice
 - `tb_mixer_voice tb_mixer_crossfade_stream(mixer, old, stream, desc, frames)`: tb_mixer_crossfade() to a stream
+- `tb_mixer_unit *tb_mixer_unit_create(mixer, render, context)`: Make a unit of a function
+- `bool tb_mixer_unit_destroy(tb_mixer_unit *unit)`: Release a unit that no voice and no bus has
+- `tb_mixer_voice tb_mixer_play_unit(mixer, unit, desc)`: Play a unit on a voice, until it is stopped
+- `bool tb_mixer_set_bus_unit(tb_mixer *mixer, tb_mixer_bus bus, tb_mixer_unit *unit)`: Put a unit on a bus, before its volume, in place of the one there
 - `bool tb_mixer_voice_active(const tb_mixer *mixer, tb_mixer_voice voice)`: Check whether a handle still denotes a queued or playing voice
 - `void tb_mixer_set_volume(tb_mixer *mixer, tb_mixer_bus bus, float gain)`: Change a volume at the next render block
 - `void tb_mixer_apply_settings(mixer, settings, focused)`: Apply the engine's master and group levels on the control thread
@@ -4406,6 +4416,11 @@ Instruments: kinds of synthesis in a registry, presets that are data, and instan
 
 The instruments that come with the engine: guitars, a bass, drums, keys, synthesizers and the chips of old machines.
 
+- `size_t tb_instrument_catalog_count(void)`: How many instruments the catalog has
+- `tb_instrument_catalog_entry tb_instrument_catalog_at(size_t index)`: An instrument of the catalog, by its number
+- `bool tb_instrument_catalog_find(const char *name, size_t *index)`: Find an instrument by its name
+- `tb_instrument_result tb_instrument_catalog_load(types, name, allocator, preset)`: Make a preset of an instrument of the catalog
+
 ### `badger/latency.h`
 
 Low latency: how soon a frame shows the input it was made from.
@@ -4698,6 +4713,15 @@ What can be set of an instrument or an effect: its name, its unit, its range and
 - `bool tb_sound_values_get(const tb_sound_values *values, const char *name, float *value)`: Read a value of an older file
 - `bool tb_sound_values_set(tb_sound_values *values, const char *name, float value)`: Set a value, adding it if it is not there
 - `bool tb_sound_values_remove(tb_sound_values *values, const char *name)`: Take a value out
+
+### `badger/spatial_audio.h`
+
+What distance, direction and movement make of a sound: how loud each side hears it, and how its pitch shifts.
+
+- `bool tb_spatial_source_valid(const tb_spatial_source *source)`: Whether a source is one that can be placed
+- `bool tb_spatial_listener_valid(const tb_spatial_listener *listener)`: Whether a listener is one that can hear
+- `float tb_spatial_attenuation(const tb_spatial_source *source, float distance)`: How loud a source is at a distance
+- `tb_mixer_place tb_spatial_place(listener, source, channels)`: Where a source is heard
 
 ### `badger/text_builder.h`
 

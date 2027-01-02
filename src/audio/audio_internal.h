@@ -53,6 +53,13 @@ typedef struct tb_audio_track
 /* Frames a feeder decodes at a time. */
 #define TB_AUDIO_CHUNK_FRAMES ((size_t)4096)
 
+/* What makes the sound of a voice, and where. */
+typedef struct tb_audio_placed
+{
+    size_t serial; /* The voice's; 0 for none. */
+    tb_spatial_source source;
+} tb_audio_placed;
+
 struct tb_audio
 {
     /* Where the facade and what it makes come from: its mixer, its sounds,
@@ -74,6 +81,9 @@ struct tb_audio
     const tb_audio_decoder **decoders;
     size_t decoder_count;
     size_t decoder_capacity;
+    /* Who hears, and where each voice's sound is, by the voice's slot. */
+    tb_spatial_listener listener;
+    tb_audio_placed *placed;
     /* The cache. `sounds` holds the doomed too; the counts are of the kept. */
     tb_audio_sound *sounds;
     size_t sound_count;

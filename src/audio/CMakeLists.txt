@@ -10,6 +10,7 @@ set(TB_AUDIO_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/dsp/resampler.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mixer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mixer_render.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/spatial_audio.c"
     CACHE INTERNAL "Sound: signal processing, the mixer and the audio facade")
 target_sources(badger PRIVATE ${TB_AUDIO_SOURCES})
 target_sources(badger_static PRIVATE ${TB_AUDIO_SOURCES})

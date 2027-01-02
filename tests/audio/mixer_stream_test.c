@@ -101,26 +101,84 @@ TB_TEST(audio_mixer_stream, an_empty_ring_is_an_underrun_that_is_counted)
     tb_mixer_destroy(mixer);
 }
 
-/* A stream has a rate of its own, so a file is fed as it is decoded: the
- * mixer converts by the interpolation it uses for pitch. */
-TB_TEST(audio_mixer_stream, a_stream_at_another_rate_is_converted_as_it_plays)
+/* The greatest distance between a tone and what comes of it, fed at one rate in pieces and played
+ * at 48 kHz in blocks. What the ring does not hold at its two ends is left out. */
+static float worst_of_tone(uint32_t rate, double tone, size_t piece, size_t block)
 {
-    const tb_audio_format fast = {.sample_rate = 16000, .channels = 1};
-    tb_mixer *const mixer = tb_mixer_create(&fast, 1, NULL);
-    tb_mixer_stream *const stream = tb_mixer_stream_create(mixer, 8000, 8);
-    const tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
-    const float frames[] = {0.0f, 0.5f, 1.0f};
-    const float expected[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.0f};
-    float output[6] = {0};
-
-    TB_TEST_EXPECT_UINT(tb_mixer_stream_write(stream, frames, 3), ==, 3);
-    tb_mixer_stream_end(stream);
-    TB_TEST_REQUIRE(tb_mixer_play_stream(mixer, stream, &desc).serial != 0);
-    tb_mixer_render(mixer, output, 6, 1);
-    for (size_t index = 0; index < TB_TEST_COUNT_OF(output); index++)
+    enum
     {
-        TB_TEST_EXPECT_FLOAT(output[index], ==, expected[index]);
+        CAPACITY = 4096,
+        LENGTH = 9600
+    };
+    const tb_audio_format format = {.sample_rate = 48000, .channels = 2};
+    const double turn = 2.0 * 3.14159265358979323846 * tone;
+    tb_mixer *const mixer = tb_mixer_create(&format, 1, NULL);
+    tb_mixer_stream *const stream = tb_mixer_stream_create(mixer, rate, CAPACITY);
+    const tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
+    float worst = 0.0f;
+    size_t fed = 0;
+    for (size_t done = 0; done < LENGTH;)
+    {
+        float output[2 * 1024] = {0};
+        while (tb_mixer_stream_space(stream) >= piece)
+        {
+            float frames[2 * 512] = {0};
+            for (size_t frame = 0; frame < piece; frame++)
+            {
+                frames[2 * frame] = 0.5f * (float)sin(turn * (double)(fed + frame) / (double)rate);
+                frames[2 * frame + 1] = -frames[2 * frame];
+            }
+            fed += tb_mixer_stream_write(stream, frames, piece);
+        }
+        if (done == 0)
+        {
+            TB_TEST_REQUIRE(tb_mixer_play_stream(mixer, stream, &desc).serial != 0);
+        }
+        tb_mixer_render(mixer, output, block, 2);
+        for (size_t frame = 0; frame < block; frame++)
+        {
+            const float right = 0.5f * (float)sin(turn * (double)(done + frame) / 48000.0);
+            if (done + frame > 200)
+            {
+                worst = fmaxf(worst, fabsf(output[2 * frame] - right));
+                worst = fmaxf(worst, fabsf(output[2 * frame + 1] + right));
+            }
+        }
+        done += block;
     }
+    tb_mixer_destroy(mixer);
+    TB_TEST_EXPECT(tb_mixer_stream_destroy(stream));
+    return worst;
+}
+
+/* A stream has a rate of its own, so a file is fed as it is decoded. What is heard is the tone
+ * that was fed, high ones with it, whatever the pieces and the blocks. */
+TB_TEST(audio_mixer_stream, a_stream_at_another_rate_is_the_same_sound)
+{
+    TB_TEST_EXPECT_FLOAT(worst_of_tone(44100, 440.0, 512, 480), <, 0.001f);
+    TB_TEST_EXPECT_FLOAT(worst_of_tone(44100, 12000.0, 500, 1024), <, 0.002f);
+    TB_TEST_EXPECT_FLOAT(worst_of_tone(96000, 5000.0, 333, 37), <, 0.002f);
+    TB_TEST_EXPECT_FLOAT(worst_of_tone(8000, 1000.0, 64, 300), <, 0.002f);
+    TB_TEST_EXPECT_FLOAT(worst_of_tone(48000, 12000.0, 64, 300), <, 1e-6f);
+}
+
+/* Faster than the resampler goes, a stream still plays to its end. */
+TB_TEST(audio_mixer_stream, a_stream_played_very_fast_still_ends)
+{
+    const tb_audio_format format = {.sample_rate = 8000, .channels = 1};
+    tb_mixer *const mixer = tb_mixer_create(&format, 1, NULL);
+    tb_mixer_stream *const stream = tb_mixer_stream_create(mixer, 8000, 64);
+    const float frames[64] = {0};
+    tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
+    float output[16] = {0};
+    desc.pitch = 8.0f;
+    TB_TEST_EXPECT_UINT(tb_mixer_stream_write(stream, frames, 64), ==, 64);
+    tb_mixer_stream_end(stream);
+    const tb_mixer_voice voice = tb_mixer_play_stream(mixer, stream, &desc);
+    tb_mixer_render(mixer, output, 8, 1);
+    TB_TEST_EXPECT(tb_mixer_voice_active(mixer, voice));
+    tb_mixer_render(mixer, output, 8, 1);
+    TB_TEST_EXPECT(!tb_mixer_voice_active(mixer, voice));
     tb_mixer_destroy(mixer);
     TB_TEST_EXPECT(tb_mixer_stream_destroy(stream));
 }

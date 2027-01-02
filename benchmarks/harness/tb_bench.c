@@ -86,6 +86,7 @@ static const tb_bench_module tb_bench_modules[] = {
     {"effect", tb_bench_effect, false},
     {"sequence", tb_bench_sequence, false},
     {"midi", tb_bench_midi, false},
+    {"mixer", tb_bench_mixer, false},
     {"sound_graph", tb_bench_sound_graph, false},
     {"instrument", tb_bench_instrument, false},
     {"musicxml", tb_bench_musicxml, false},

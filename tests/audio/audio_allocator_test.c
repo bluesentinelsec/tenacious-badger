@@ -214,8 +214,9 @@ TB_TEST(audio_allocator, a_mixer_takes_its_memory_from_its_allocator)
     const size_t heap_moved = tb_memory_allocations_made() - heap_before;
 
     TB_TEST_EXPECT_STRING(tb_counting_allocator_violation(&counting), ==, "none");
-    /* The mixer and its slots; the clip and its samples; the stream and its. */
-    TB_TEST_EXPECT_UINT(live_while_used, ==, 6);
+    /* The mixer, its slots, a block for each bus and one for units, and three to convert streams
+     * with; the clip and its samples; the stream and its. */
+    TB_TEST_EXPECT_UINT(live_while_used, ==, 10 + TB_MIXER_BUS_COUNT);
     TB_TEST_EXPECT_UINT(live_without_mixer, ==, 4);
     TB_TEST_EXPECT_UINT(tb_counting_allocator_live(&counting), ==, 0);
     TB_TEST_EXPECT_UINT(heap_moved, ==, tb_counting_allocator_made(&counting));

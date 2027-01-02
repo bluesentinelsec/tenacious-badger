@@ -27,7 +27,11 @@ tb_mixer *tb_mixer_create(const tb_audio_format *format, size_t voice_limit,
     for (size_t index = 0; index < TB_MIXER_BUS_COUNT; index++)
     {
         tb_mixer_set_volume(mixer, (tb_mixer_bus)index, 1.0f);
+        mixer->sums[index] = (double *)tb_blocks_calloc(
+            &blocks, (size_t)TB_MIXER_BLOCK * format->channels, sizeof(double));
     }
+    mixer->scratch = (float *)tb_blocks_calloc(&blocks, (size_t)TB_MIXER_BLOCK * format->channels,
+                                               sizeof(float));
     return mixer;
 }
 
@@ -42,8 +46,20 @@ void tb_mixer_destroy(tb_mixer *mixer)
     {
         tb_mixer_finish(&mixer->slots[slot]);
     }
+    for (size_t bus = 0; bus < TB_MIXER_BUS_COUNT; bus++)
+    {
+        tb_mixer_take_unit(mixer, bus);
+    }
     /* The mixer is itself a block of its memory: a copy outlives it. */
     const tb_blocks blocks = mixer->blocks;
+    for (size_t bus = 0; bus < TB_MIXER_BUS_COUNT; bus++)
+    {
+        tb_blocks_free(&blocks, mixer->sums[bus]);
+    }
+    tb_resampler_destroy(mixer->resampler);
+    tb_blocks_free(&blocks, mixer->read_ahead);
+    tb_blocks_free(&blocks, mixer->resampled);
+    tb_blocks_free(&blocks, mixer->scratch);
     tb_blocks_free(&blocks, mixer->slots);
     tb_blocks_free(&blocks, mixer);
 }
@@ -130,9 +146,16 @@ bool tb_mixer_voice_active(const tb_mixer *mixer, tb_mixer_voice voice)
            tb_platform_atomic_size_load(&mixer->slots[voice.slot].finished) != voice.serial;
 }
 
-/* Prefer a free slot, then the oldest reserved voice. Keep the outgoing
- * voice for the duration of a crossfade. */
-static size_t choose_slot(const tb_mixer *mixer, tb_mixer_voice keep)
+/* Whether a voice is taken before another is: for less priority, and then for age. */
+static bool goes_before(const tb_mixer_slot *voice, const tb_mixer_slot *other)
+{
+    return voice->priority != other->priority ? voice->priority < other->priority
+                                              : voice->reserved < other->reserved;
+}
+
+/* Prefer a free slot, then the oldest voice of those of the least priority, which is no more than
+ * the new one's. Keep the outgoing voice for the duration of a crossfade. */
+static size_t choose_slot(const tb_mixer *mixer, tb_mixer_voice keep, int priority)
 {
     size_t oldest = mixer->limit;
     for (size_t slot = 0; slot < mixer->limit; slot++)
@@ -142,11 +165,11 @@ static size_t choose_slot(const tb_mixer *mixer, tb_mixer_voice keep)
         {
             return slot;
         }
-        if (candidate.serial == keep.serial)
+        if (candidate.serial == keep.serial || mixer->slots[slot].priority > priority)
         {
             continue;
         }
-        if (oldest == mixer->limit || candidate.serial < mixer->slots[oldest].reserved)
+        if (oldest == mixer->limit || goes_before(&mixer->slots[slot], &mixer->slots[oldest]))
         {
             oldest = slot;
         }
@@ -172,6 +195,10 @@ static bool enqueue(tb_mixer *mixer, const tb_mixer_command *command)
     {
         (void)tb_platform_atomic_size_add(&command->stream->uses, 1);
     }
+    if (command->unit != NULL)
+    {
+        (void)tb_platform_atomic_size_add(&command->unit->uses, 1);
+    }
     mixer->commands[write] = *command;
     tb_platform_atomic_size_store(&mixer->write, next);
     return true;
@@ -192,14 +219,27 @@ static bool valid_pitch(float pitch)
     return pitch > 0.0f && pitch <= 16.0f;
 }
 
-/* Queue a play of a clip or of a stream, in place of `old` or beside it
- * while both fade. */
-static tb_mixer_voice start(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_clip *clip,
-                            tb_mixer_stream *stream, const tb_mixer_play_desc *desc, size_t frames)
+static bool valid_place(const tb_mixer_place *place)
+{
+    return valid_gain(place->left) && valid_gain(place->right) && valid_pitch(place->pitch);
+}
+
+/* What a voice is to play: one of the three. */
+typedef struct tb_mixer_played
+{
+    tb_mixer_clip *clip;
+    tb_mixer_stream *stream;
+    tb_mixer_unit *unit;
+} tb_mixer_played;
+
+/* Queue a play, in place of `old` or beside it while both fade. */
+static tb_mixer_voice start(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_played what,
+                            const tb_mixer_play_desc *desc, size_t frames)
 {
     tb_mixer_voice handle = {0};
     if ((unsigned)desc->bus >= TB_MIXER_MASTER || !valid_gain(desc->gain) ||
-        !valid_pan(desc->pan) || !valid_pitch(desc->pitch) || mixer->serial == SIZE_MAX)
+        !valid_pan(desc->pan) || !valid_pitch(desc->pitch) || !valid_place(&desc->place) ||
+        mixer->serial == SIZE_MAX)
     {
         return handle;
     }
@@ -207,7 +247,8 @@ static tb_mixer_voice start(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_clip *
     {
         old = TB_LITERAL(tb_mixer_voice){0};
     }
-    const size_t slot = old.serial != 0 && frames == 0 ? old.slot : choose_slot(mixer, old);
+    const size_t slot =
+        old.serial != 0 && frames == 0 ? old.slot : choose_slot(mixer, old, desc->priority);
     if (slot == mixer->limit)
     {
         return handle;
@@ -215,14 +256,16 @@ static tb_mixer_voice start(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_clip *
     const tb_mixer_command play = {.kind = TB_MIXER_COMMAND_PLAY,
                                    .handle = {slot, mixer->serial + 1},
                                    .old = old,
-                                   .clip = clip,
-                                   .stream = stream,
+                                   .clip = what.clip,
+                                   .stream = what.stream,
+                                   .unit = what.unit,
                                    .desc = *desc,
                                    .fade_frames = frames};
     if (enqueue(mixer, &play))
     {
         handle = play.handle;
         mixer->slots[slot].reserved = handle.serial;
+        mixer->slots[slot].priority = desc->priority;
         mixer->serial = handle.serial;
     }
     return handle;
@@ -240,7 +283,7 @@ tb_mixer_voice tb_mixer_crossfade(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_
     {
         return TB_LITERAL(tb_mixer_voice){0};
     }
-    return start(mixer, old, clip, NULL, desc, frames);
+    return start(mixer, old, TB_LITERAL(tb_mixer_played){.clip = clip}, desc, frames);
 }
 
 tb_mixer_voice tb_mixer_play(tb_mixer *mixer, tb_mixer_clip *clip, const tb_mixer_play_desc *desc)
@@ -262,7 +305,18 @@ tb_mixer_voice tb_mixer_crossfade_stream(tb_mixer *mixer, tb_mixer_voice old,
     {
         return TB_LITERAL(tb_mixer_voice){0};
     }
-    return start(mixer, old, NULL, stream, desc, frames);
+    if (mixer->resampler == NULL)
+    {
+        /* The consumer reads these only for a stream, which is queued after them. */
+        mixer->read_ahead =
+            (float *)tb_blocks_calloc(&mixer->blocks, TB_MIXER_RESAMPLED_FRAMES, sizeof(float));
+        mixer->resampled = (float *)tb_blocks_calloc(
+            &mixer->blocks, (size_t)TB_MIXER_BLOCK * mixer->format.channels, sizeof(float));
+        mixer->resampler = tb_resampler_create(TB_RESAMPLER_GOOD, &mixer->blocks.allocator);
+        TB_ASSERT(tb_resampler_reach(mixer->resampler, TB_MIXER_RESAMPLED_MOST) <=
+                  TB_MIXER_RESAMPLED_REACH);
+    }
+    return start(mixer, old, TB_LITERAL(tb_mixer_played){.stream = stream}, desc, frames);
 }
 
 tb_mixer_voice tb_mixer_play_stream(tb_mixer *mixer, tb_mixer_stream *stream,
@@ -308,6 +362,104 @@ bool tb_mixer_set_pitch(tb_mixer *mixer, tb_mixer_voice voice, float pitch)
     return tb_mixer_voice_active(mixer, voice) && valid_pitch(pitch) && enqueue(mixer, &command);
 }
 
+void tb_mixer_set_smoothing(tb_mixer *mixer, size_t frames)
+{
+    TB_ASSERT(mixer != NULL);
+    tb_platform_atomic_size_store(&mixer->smoothing, frames);
+}
+
+static void store_float(tb_platform_atomic_u32 *to, float value)
+{
+    uint32_t bits = 0;
+    TB_STATIC_ASSERT(sizeof(bits) == sizeof(value), "Mixer levels require 32-bit float");
+    memcpy(&bits, &value, sizeof(bits));
+    tb_platform_atomic_u32_store(to, bits);
+}
+
+bool tb_mixer_set_place(tb_mixer *mixer, tb_mixer_voice voice, const tb_mixer_place *place)
+{
+    TB_ASSERT(mixer != NULL);
+    TB_ASSERT(place != NULL);
+    if (!tb_mixer_voice_active(mixer, voice) || !valid_place(place))
+    {
+        return false;
+    }
+    tb_mixer_slot *const slot = &mixer->slots[voice.slot];
+    store_float(&slot->place[0], place->left);
+    store_float(&slot->place[1], place->right);
+    store_float(&slot->place[2], place->pitch);
+    tb_platform_atomic_size_store(&slot->place_serial, voice.serial);
+    return true;
+}
+
+size_t tb_mixer_frame(const tb_mixer *mixer)
+{
+    TB_ASSERT(mixer != NULL);
+    return tb_platform_atomic_size_load(&mixer->frame);
+}
+
+/* ---------------------------------------------------------------------------
+ * Units.
+ * ------------------------------------------------------------------------- */
+
+tb_mixer_unit *tb_mixer_unit_create(const tb_mixer *mixer, tb_audio_render_function *render,
+                                    void *context)
+{
+    TB_ASSERT(mixer != NULL);
+    TB_ASSERT(render != NULL);
+    tb_mixer_unit *const unit = (tb_mixer_unit *)tb_blocks_calloc(&mixer->blocks, 1, sizeof(*unit));
+    unit->blocks = mixer->blocks;
+    unit->channels = mixer->format.channels;
+    unit->render = render;
+    unit->context = context;
+    return unit;
+}
+
+bool tb_mixer_unit_destroy(tb_mixer_unit *unit)
+{
+    if (unit == NULL)
+    {
+        return true;
+    }
+    if (tb_platform_atomic_size_load(&unit->uses) != 0)
+    {
+        return false;
+    }
+    const tb_blocks blocks = unit->blocks;
+    tb_blocks_free(&blocks, unit);
+    return true;
+}
+
+static bool can_use_unit(const tb_mixer *mixer, const tb_mixer_unit *unit)
+{
+    return unit->channels == mixer->format.channels &&
+           tb_platform_atomic_size_load(&unit->uses) == 0;
+}
+
+tb_mixer_voice tb_mixer_play_unit(tb_mixer *mixer, tb_mixer_unit *unit,
+                                  const tb_mixer_play_desc *desc)
+{
+    TB_ASSERT(mixer != NULL);
+    TB_ASSERT(unit != NULL);
+    TB_ASSERT(desc != NULL);
+    if (!can_use_unit(mixer, unit) || desc->loop || desc->pitch != 1.0f ||
+        desc->place.pitch != 1.0f)
+    {
+        return TB_LITERAL(tb_mixer_voice){0};
+    }
+    return start(mixer, TB_LITERAL(tb_mixer_voice){0}, TB_LITERAL(tb_mixer_played){.unit = unit},
+                 desc, 0);
+}
+
+bool tb_mixer_set_bus_unit(tb_mixer *mixer, tb_mixer_bus bus, tb_mixer_unit *unit)
+{
+    TB_ASSERT(mixer != NULL);
+    TB_ASSERT((unsigned)bus < TB_MIXER_BUS_COUNT);
+    const tb_mixer_command command = {
+        .kind = TB_MIXER_COMMAND_BUS_UNIT, .unit = unit, .desc = {.bus = bus}};
+    return (unit == NULL || can_use_unit(mixer, unit)) && enqueue(mixer, &command);
+}
+
 void tb_mixer_set_bus_paused(tb_mixer *mixer, tb_mixer_bus bus, bool paused)
 {
     TB_ASSERT(mixer != NULL);
@@ -338,7 +490,9 @@ tb_mixer_stream *tb_mixer_stream_create(const tb_mixer *mixer, uint32_t sample_r
 {
     TB_ASSERT(mixer != NULL);
     if (sample_rate < TB_AUDIO_DEVICE_MIN_RATE || sample_rate > TB_AUDIO_DEVICE_MAX_RATE ||
-        capacity_frames < 2 || capacity_frames > SIZE_MAX / sizeof(float) / mixer->format.channels)
+        capacity_frames < 2 ||
+        capacity_frames >
+            SIZE_MAX / sizeof(float) / mixer->format.channels - TB_MIXER_RESAMPLED_REACH)
     {
         return NULL;
     }
@@ -348,8 +502,9 @@ tb_mixer_stream *tb_mixer_stream_create(const tb_mixer *mixer, uint32_t sample_r
     stream->format = TB_LITERAL(tb_audio_format){sample_rate, mixer->format.channels};
     stream->step = (double)sample_rate / (double)mixer->format.sample_rate;
     stream->capacity = capacity_frames;
+    stream->size = capacity_frames + TB_MIXER_RESAMPLED_REACH;
     stream->samples = (float *)tb_blocks_calloc(
-        &mixer->blocks, capacity_frames * mixer->format.channels, sizeof(float));
+        &mixer->blocks, stream->size * mixer->format.channels, sizeof(float));
     return stream;
 }
 
@@ -387,7 +542,7 @@ size_t tb_mixer_stream_write(tb_mixer_stream *stream, const float *frames, size_
     const size_t count = frame_count < space ? frame_count : space;
     for (size_t frame = 0; frame < count; frame++)
     {
-        float *const to = &stream->samples[((write + frame) % stream->capacity) * channels];
+        float *const to = &stream->samples[((write + frame) % stream->size) * channels];
         for (size_t channel = 0; channel < channels; channel++)
         {
             const float sample = frames[frame * channels + channel];
@@ -423,13 +578,10 @@ void tb_mixer_stream_get_status(const tb_mixer_stream *stream, tb_mixer_stream_s
 
 void tb_mixer_set_volume(tb_mixer *mixer, tb_mixer_bus bus, float gain)
 {
-    uint32_t bits = 0;
-    TB_STATIC_ASSERT(sizeof(bits) == sizeof(gain), "Mixer volumes require 32-bit float");
     TB_ASSERT(mixer != NULL);
     TB_ASSERT((unsigned)bus < TB_MIXER_BUS_COUNT);
     TB_ASSERT(valid_gain(gain));
-    memcpy(&bits, &gain, sizeof(bits));
-    tb_platform_atomic_u32_store(&mixer->volumes[bus], bits);
+    store_float(&mixer->volumes[bus], gain);
 }
 
 void tb_mixer_apply_settings(tb_mixer *mixer, const tb_engine_settings *settings, bool focused)

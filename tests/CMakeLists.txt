@@ -193,6 +193,8 @@ set(TB_TEST_CASE_SOURCES
     audio/dsp_test.c
     audio/mixer_stream_test.c
     audio/mixer_test.c
+    audio/mixer_unit_test.c
+    audio/spatial_audio_test.c
     audio/resampler_test.c
     effects/effect_test.c
     effects/sound_graph_test.c
