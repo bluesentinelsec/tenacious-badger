@@ -139,6 +139,22 @@ TB_TEST(musicxml_playback, holds_ties_over_repeats)
     expect_events(TIED("C", "1", STOP START) REPEAT, NULL, "C@0+2");
 }
 
+/* A verse may have notes of its own, and a tie that only one time has. */
+TB_TEST(musicxml_playback, plays_what_is_for_a_time_that_time)
+{
+    expect_events("<note time-only=\"1\">" PITCH(
+                      "C") "<duration>1</duration></note>"
+                           "<backup><duration>1</duration></backup><note time-only=\"2\">" PITCH(
+                               "D") "<duration>1</duration></note>" REPEAT,
+                  NULL, "C@0+1 D@1+1");
+    expect_events(TIED("C", "1", "<tie type=\"start\" time-only=\"2\"/>") TIED("C", "1", STOP)
+                      REPEAT,
+                  NULL, "C@0+1 C@1+1 C@2+2");
+    expect_events(TIED("C", "1", START) TIED("C", "1", "<tie type=\"stop\" time-only=\"1\"/>")
+                      REPEAT,
+                  NULL, "C@0+2 C@2+1 C@3+1");
+}
+
 /* The off-beat is two thirds into the beat, whatever lasts from there or until there. */
 TB_TEST(musicxml_playback, swings_what_is_on_the_off_beat)
 {

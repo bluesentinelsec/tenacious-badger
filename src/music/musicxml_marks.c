@@ -681,18 +681,17 @@ const tb_musicxml_mark *tb_musicxml_marks(const tb_musicxml_score *score, size_t
     return (const tb_musicxml_mark *)score->parts[part].marks.items;
 }
 
-bool tb_musicxml_mark_is_for(const tb_musicxml_mark *mark, uint32_t time)
+bool tb_musicxml_is_for(tb_text times, uint32_t time)
 {
     uint64_t number = 0;
-    TB_ASSERT(mark != NULL);
-    if (mark->times.length == 0)
+    if (times.length == 0)
     {
         return true;
     }
     /* Whole numbers between commas, which the schema has seen to. */
-    for (size_t index = 0; index <= mark->times.length; index++)
+    for (size_t index = 0; index <= times.length; index++)
     {
-        const char byte = index < mark->times.length ? mark->times.bytes[index] : ',';
+        const char byte = index < times.length ? times.bytes[index] : ',';
         if (byte >= '0' && byte <= '9')
         {
             number = number > UINT32_MAX ? number : number * 10 + (uint64_t)(byte - '0');

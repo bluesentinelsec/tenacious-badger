@@ -25,7 +25,8 @@ typedef struct tb_mx_marks
 /* How far an event is held, without its swing. */
 typedef struct tb_mx_hold
 {
-    size_t note; /* The last note of it. */
+    size_t note;   /* The last note of it, */
+    uint32_t time; /* and which time that is played. */
     tb_fraction written;
     tb_fraction played;
 } tb_mx_hold;
@@ -152,7 +153,7 @@ static const tb_musicxml_mark *tb_mx_mark_at(const tb_mx_marks *marks, tb_fracti
     for (size_t index = tb_mx_marks_until(marks, time); index > 0; index--)
     {
         TB_ASSERT(marks->items != NULL);
-        if (tb_musicxml_mark_is_for(marks->items[index - 1], pass))
+        if (tb_musicxml_is_for(marks->items[index - 1]->times, pass))
         {
             return marks->items[index - 1];
         }
@@ -218,7 +219,7 @@ static bool tb_mx_walk_tempos(const tb_mx_player *player, tb_musicxml_tempo *tem
                 break;
             }
             /* Of several at one time, the last is the one that holds. */
-            if (!tb_musicxml_mark_is_for(mark, passage->time) ||
+            if (!tb_musicxml_is_for(mark->times, passage->time) ||
                 tb_mx_mark_at(&player->tempos, mark->place.onset, passage->time) != mark)
             {
                 continue;
@@ -332,6 +333,13 @@ static bool tb_mx_swing_note(const tb_mx_player *player, const tb_musicxml_passa
  * Events.
  * ------------------------------------------------------------------------- */
 
+/* Whether the last note of an event is tied on, the time that it was played. */
+static bool tb_mx_is_held_on(const tb_mx_part *music, const tb_mx_hold *hold)
+{
+    const tb_musicxml_note *const note = &music->notes[hold->note];
+    return note->begins_tie && tb_musicxml_is_for(note->begin_tie_times, hold->time);
+}
+
 /* Whether the music has gone straight on from the end of an event to a note. A note of a broken
  * chord may end before the one it is tied to begins. */
 static bool tb_mx_leads_to(const tb_mx_hold *hold, const tb_musicxml_note *note, tb_fraction played)
@@ -345,18 +353,19 @@ static bool tb_mx_leads_to(const tb_mx_hold *hold, const tb_musicxml_note *note,
 /* Find the event that a note is tied to, as the music is played: the one of the note its tie comes
  * from, or one that was left open before a repeat or a jump. */
 static size_t tb_mx_find_tied_event(const tb_mx_player *player, size_t first_event, size_t part,
-                                    size_t position, tb_fraction played)
+                                    size_t position, uint32_t time, tb_fraction played)
 {
     const tb_mx_part *const music = &player->score->parts[part];
     const tb_musicxml_note *const note = &music->notes[position];
-    if (!note->ends_tie)
+    if (!note->ends_tie || !tb_musicxml_is_for(note->end_tie_times, time))
     {
         return TB_MX_NO_EVENT;
     }
     if (note->tied_from != TB_MUSICXML_NO_NOTE)
     {
         const size_t event = player->last_events[note->tied_from];
-        if (event != TB_MX_NO_EVENT && tb_mx_leads_to(&player->holds[event], note, played))
+        if (event != TB_MX_NO_EVENT && tb_mx_is_held_on(music, &player->holds[event]) &&
+            tb_mx_leads_to(&player->holds[event], note, played))
         {
             return event;
         }
@@ -366,7 +375,7 @@ static size_t tb_mx_find_tied_event(const tb_mx_player *player, size_t first_eve
     {
         const tb_mx_hold *const hold = &player->holds[index - 1];
         const tb_musicxml_note *const before = &music->notes[hold->note];
-        if (before->begins_tie && player->last_events[hold->note] == index - 1 &&
+        if (tb_mx_is_held_on(music, hold) && player->last_events[hold->note] == index - 1 &&
             tb_fraction_compare(before->sounding, note->sounding) == 0 &&
             tb_fraction_compare(hold->played, played) == 0)
         {
@@ -382,6 +391,7 @@ static bool tb_mx_hold_note(tb_mx_player *player, size_t index, const tb_musicxm
 {
     tb_mx_hold *const hold = &player->holds[index];
     hold->note = position;
+    hold->time = passage->time;
     player->last_events[position] = index;
     return tb_fraction_add(note->onset, note->duration, &hold->written) &&
            tb_mx_played_in(passage, hold->written, &hold->played);
@@ -397,7 +407,8 @@ static tb_musicxml_result tb_mx_play_note(tb_mx_player *player, size_t first_eve
     tb_fraction onset = TB_FRACTION_ZERO;
     tb_fraction end = TB_FRACTION_ZERO;
     size_t index = TB_MX_NO_EVENT;
-    if (note->kind == TB_MUSICXML_REST || note->is_cue)
+    if (note->kind == TB_MUSICXML_REST || note->is_cue ||
+        !tb_musicxml_is_for(note->times, passage->time))
     {
         return TB_MUSICXML_OK;
     }
@@ -409,7 +420,7 @@ static tb_musicxml_result tb_mx_play_note(tb_mx_player *player, size_t first_eve
     }
     /* Room was made for every note of every passage. */
     TB_ASSERT(player->events != NULL && player->holds != NULL && player->last_events != NULL);
-    index = tb_mx_find_tied_event(player, first_event, part, position, plain);
+    index = tb_mx_find_tied_event(player, first_event, part, position, passage->time, plain);
     if (index == TB_MX_NO_EVENT)
     {
         TB_ASSERT(player->event_count < player->event_room);

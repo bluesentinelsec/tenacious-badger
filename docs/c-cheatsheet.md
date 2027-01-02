@@ -2219,6 +2219,7 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `size_t tb_musicxml_measure_count(const tb_musicxml_score *score)`: How many measures a score has
 - `void tb_musicxml_measure_at(score, part, index, measure)`: A measure of a part, found at once whatever its position
 - `const tb_musicxml_note *tb_musicxml_notes(score, part, count)`: All the notes and rests of a part, in the order of time
+- `bool tb_musicxml_is_for(tb_text times, uint32_t time)`: Whether what is for some times through the music only is for one of them
 - `size_t tb_musicxml_find_note(const tb_musicxml_score *score, size_t part, tb_fraction time)`: Find the first note of a part that begins at a time or after it, by binary search
 - `bool tb_musicxml_find_measure(const tb_musicxml_score *score, tb_fraction time, size_t *index)`: Find the measure a time is in, by binary search
 - `bool tb_musicxml_written_length(tb_musicxml_note_type type, uint32_t dots, tb_fraction *length)`: How long a written note is, before a tuplet changes it
@@ -2243,7 +2244,6 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `const char *tb_musicxml_chord_kind_name(tb_musicxml_chord_kind kind)`: Name a kind of chord as the format does
 - `bool tb_musicxml_concert_letter(step, alter, transposition, pitch)`: Spell a letter that a transposed part writes
 - `const tb_musicxml_mark *tb_musicxml_marks(score, part, count)`: The marks of a part, in the order of time
-- `bool tb_musicxml_mark_is_for(const tb_musicxml_mark *mark, uint32_t time)`: Whether a mark is for a time through the music
 - `const char *tb_musicxml_mark_kind_name(tb_musicxml_mark_kind kind)`: Name a kind of mark
 - `tb_musicxml_result tb_musicxml_unfold(score, allocator, arena, order, error)`: Follow a score's repeats, endings and jumps
 - `const tb_musicxml_passage *tb_musicxml_passage_at(order, played, written)`: Find what is played at a time, by halves

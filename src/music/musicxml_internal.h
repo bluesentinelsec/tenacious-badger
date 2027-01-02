@@ -78,6 +78,10 @@ typedef struct tb_mx_part
     tb_musicxml_degree *degrees;  /* Of all the chords, one after another. */
     size_t degree_count;
     tb_musicxml_tone *tones; /* The same. */
+    tb_musicxml_diagram *diagrams;
+    size_t diagram_count;
+    tb_musicxml_diagram_note *diagram_notes; /* The same. */
+    size_t diagram_note_count;
     size_t tone_count;
     tb_musicxml_span *slurs;
     size_t slur_count; /* Until they are found, how many ends of one the notes have. */
@@ -183,6 +187,8 @@ typedef struct tb_mx_counts
     size_t transpositions;
     size_t chords;
     size_t degrees;
+    size_t diagrams;
+    size_t diagram_notes;
 } tb_mx_counts;
 
 /* Count the marks in an element of a measure, in the part's own count of them. */

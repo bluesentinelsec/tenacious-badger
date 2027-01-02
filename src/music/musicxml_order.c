@@ -307,7 +307,7 @@ static tb_musicxml_result tb_mx_begin_ending(tb_mx_plan *plan, const tb_mx_step 
     }
     /* One for the first time is never of the section before it. */
     if (plan->group == TB_MX_NOWHERE || plan->joined != step->cut ||
-        (mark->times.length > 0 && tb_musicxml_mark_is_for(mark, 1)))
+        (mark->times.length > 0 && tb_musicxml_is_for(mark->times, 1)))
     {
         plan->group = tb_mx_add_section(plan, step->cut);
     }
@@ -547,7 +547,7 @@ static size_t tb_mx_open(tb_mx_plan *plan, size_t cut, size_t from)
         {
             tb_mx_enter(plan, section);
         }
-        if (ending->mark->times.length > 0 ? tb_musicxml_mark_is_for(ending->mark, section->pass)
+        if (ending->mark->times.length > 0 ? tb_musicxml_is_for(ending->mark->times, section->pass)
                                            : ending->position == section->pass)
         {
             break;
@@ -613,7 +613,7 @@ static bool tb_mx_is_jump_taken(const tb_mx_plan *plan, const tb_mx_step *step)
                            step->mark.kind == TB_MUSICXML_MARK_DAL_SEGNO;
     if (step->mark.times.length > 0)
     {
-        return tb_musicxml_mark_is_for(&step->mark, step->visits);
+        return tb_musicxml_is_for(step->mark.times, step->visits);
     }
     return !step->is_taken && (goes_back || plan->has_gone_back);
 }

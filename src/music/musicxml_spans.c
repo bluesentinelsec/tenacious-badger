@@ -29,8 +29,17 @@ typedef struct tb_mx_joiner
 void tb_mx_read_tie(const tb_xml_document *document, tb_xml_node node, tb_musicxml_note *note)
 {
     const tb_text type = tb_mx_attribute_of(document, node, TB_TEXT("type"));
-    note->begins_tie = note->begins_tie || tb_text_equal(type, TB_TEXT("start"));
-    note->ends_tie = note->ends_tie || tb_text_equal(type, TB_TEXT("stop"));
+    const tb_text times = tb_mx_attribute_of(document, node, TB_TEXT("time-only"));
+    if (tb_text_equal(type, TB_TEXT("start")))
+    {
+        note->begins_tie = true;
+        note->begin_tie_times = times.length > 0 ? times : note->begin_tie_times;
+    }
+    else if (tb_text_equal(type, TB_TEXT("stop")))
+    {
+        note->ends_tie = true;
+        note->end_tie_times = times.length > 0 ? times : note->end_tie_times;
+    }
 }
 
 /* Read the tremolo among the ornaments of a note. */
