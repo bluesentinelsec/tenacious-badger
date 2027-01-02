@@ -84,11 +84,11 @@ Each part knows only those it is built on.
 | DSP-08 | Resonance | Stable behavior at supported parameter extremes | High | Met: `dsp` tests at every extreme |
 | DSP-09 | LFO | Multiple waveforms and synchronization | High | Met: `dsp` tests; `tb_dsp_beat_frequency` follows a tempo |
 | DSP-10 | Modulation | Parameters controllable by other signals | High | Met: `dsp` tests of frequency, phase and cutoff |
-| DSP-11 | Oversampling | Optional per processor or instrument | High | Not met |
-| DSP-12 | Resampling | Verified frequency and amplitude behavior | High | Not met |
+| DSP-11 | Oversampling | Optional per processor or instrument | High | Met: `tb_oversampler`, by `resampler` tests |
+| DSP-12 | Resampling | Verified frequency and amplitude behavior | High | Met: `resampler` tests of frequency, level and what folds back |
 | DSP-13 | Denormal handling | No pathological CPU slowdown | High | Met: `dsp` tests; what is too small to hear becomes zero |
 | DSP-14 | Numerical safety | No unintended NaN/Inf propagation | High | Met: `dsp` tests |
-| DSP-15 | SIMD | Optimized implementations compared against scalar reference | High | Not met |
+| DSP-15 | SIMD | Optimized implementations compared against scalar reference | High | Met: `tb_dsp_dot` is held to plain C, to the bit, by a `resampler` test |
 | DSP-16 | Block independence | Equivalent output across supported processing block sizes | High | Met: `dsp` tests, to the bit |
 
 ## Instruments

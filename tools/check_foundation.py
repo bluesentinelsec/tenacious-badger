@@ -315,6 +315,8 @@ AUTHORIZED = {
         {'<emmintrin.h>'}, 'implements the validation kernel of badger/utf8.h for x64'),
     'src/core/utf8_neon.c': (
         {'<arm_neon.h>'}, 'implements the validation kernel of badger/utf8.h for 64-bit ARM'),
+    'src/audio/dsp/dsp_dot_sse2.c': ({'<emmintrin.h>'}, 'implements tb_dsp_dot() for x64'),
+    'src/audio/dsp/dsp_dot_neon.c': ({'<arm_neon.h>'}, 'implements tb_dsp_dot() for 64-bit ARM'),
     'src/rhi/software/lanes/sse2/soft_lanes_kernel.h': (
         {'<emmintrin.h>'}, "implements the software renderer's lanes for x64"),
     'src/rhi/software/lanes/neon/soft_lanes_kernel.h': (

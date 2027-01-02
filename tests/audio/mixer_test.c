@@ -28,14 +28,14 @@ TB_TEST(audio_mixer, converted_clips_outlive_the_source_and_finish_at_the_last_f
 {
     const tb_audio_format format = {.sample_rate = 16000, .channels = 2};
     tb_mixer *const mixer = tb_mixer_create(&format, 2, NULL);
-    const float source[] = {-1.0f, 1.0f};
+    const float source[] = {-1.0f, -1.0f};
     tb_mixer_clip *const clip = make_clip(mixer, source, 2, NULL);
     tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
     desc.pan = 1.0f;
     desc.gain = 0.5f;
     const tb_mixer_voice voice = tb_mixer_play(mixer, clip, &desc);
     float output[12] = {0};
-    const float expected[] = {0, -0.5f, 0, 0, 0, 0.5f, 0, 0.5f, 0, 0, 0, 0};
+    const float expected[] = {0, -0.5f, 0, -0.5f, 0, -0.5f, 0, -0.5f, 0, 0, 0, 0};
     TB_TEST_REQUIRE(tb_mixer_voice_active(mixer, voice));
     TB_TEST_EXPECT(!tb_mixer_clip_destroy(clip));
     tb_mixer_render(mixer, output, 2, 2);
