@@ -360,6 +360,7 @@ void tb_bench_xml(tb_bench *bench);
 void tb_bench_dsp(tb_bench *bench);
 /** @brief Benchmarks of effects of the engine's types. */
 void tb_bench_effect(tb_bench *bench);
+void tb_bench_sound_graph(tb_bench *bench);
 
 /** @brief Benchmarks of instruments of the engine's types, playing and idle. */
 void tb_bench_instrument(tb_bench *bench);

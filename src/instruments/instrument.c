@@ -6,9 +6,12 @@
  * for.
  *
  * A program is a preset with the memory of its voices. Programs are made and released by the
- * controlling thread. They reach the rendering thread through `incoming` and come back through
- * `outgoing`, each of which holds one. */
+ * controlling thread. They reach the rendering thread through `incoming`, which holds one, and come
+ * back through `outgoing`. */
 #include "instrument_internal.h"
+
+#include "../sound/event_queue.h"
+#include "../sound/returned.h"
 
 #include "badger/assert.h"
 #include "badger/dsp.h"
@@ -19,7 +22,6 @@
 
 #define TICK ((size_t)TB_VOICE_MOST_FRAMES)
 TB_STATIC_ASSERT(TB_VOICE_MOST_FRAMES == TB_EFFECT_MOST_FRAMES, "voices and effects tick as one");
-#define QUEUE_SIZE ((size_t)256)
 #define MOST_KEYS 32
 #define FADE_SECONDS 0.005f
 #define SMOOTH_SECONDS 0.005f
@@ -78,6 +80,7 @@ typedef struct layer_mix
 
 typedef struct program
 {
+    tb_returned returned; /* First, as what is handed back has it. */
     tb_instrument_preset *preset;
     uint32_t generation;
     float *values; /* As they are now, moving to the preset's. */
@@ -104,12 +107,6 @@ typedef struct key
     tb_articulation articulation;
 } key;
 
-typedef struct queued
-{
-    tb_music_event event;
-    uint32_t generation;
-} queued;
-
 struct tb_instrument
 {
     tb_blocks blocks;
@@ -122,13 +119,10 @@ struct tb_instrument
 
     /* Between the two. */
     tb_platform_atomic_pointer incoming;
-    tb_platform_atomic_pointer outgoing;
-    queued queue[QUEUE_SIZE];
-    tb_platform_atomic_size queue_read;
-    tb_platform_atomic_size queue_written;
+    tb_platform_atomic_pointer outgoing; /* A list of what was replaced. */
+    tb_event_queue queue;
     tb_platform_atomic_size voices_sounding;
     tb_platform_atomic_size stolen;
-    tb_platform_atomic_size dropped;
     tb_platform_atomic_size faults;
     tb_platform_atomic_u32 ringing; /* A replaced program still sounds. */
     tb_platform_atomic_u32 sounds;  /* A voice or an effect does. */
@@ -373,6 +367,17 @@ tb_instrument_result tb_instrument_create(const tb_instrument_preset *preset, fl
     return TB_INSTRUMENT_OK;
 }
 
+static void release_returned(tb_instrument *instrument)
+{
+    tb_returned *next = tb_returned_take(&instrument->outgoing);
+    while (next != NULL)
+    {
+        program *const done = (program *)next;
+        next = next->next;
+        program_destroy(&instrument->blocks, done);
+    }
+}
+
 void tb_instrument_destroy(tb_instrument *instrument)
 {
     if (instrument == NULL)
@@ -380,8 +385,8 @@ void tb_instrument_destroy(tb_instrument *instrument)
         return;
     }
     const tb_blocks blocks = instrument->blocks;
+    release_returned(instrument);
     program_destroy(&blocks, (program *)tb_platform_atomic_pointer_load(&instrument->incoming));
-    program_destroy(&blocks, (program *)tb_platform_atomic_pointer_load(&instrument->outgoing));
     program_destroy(&blocks, instrument->now);
     program_destroy(&blocks, instrument->old);
     tb_instrument_preset_destroy(instrument->preset);
@@ -399,8 +404,7 @@ tb_instrument_result tb_instrument_replace(tb_instrument *instrument,
 {
     TB_ASSERT(instrument != NULL);
     TB_ASSERT(preset != NULL);
-    program_destroy(&instrument->blocks,
-                    (program *)tb_platform_atomic_pointer_exchange(&instrument->outgoing, NULL));
+    release_returned(instrument);
     if (tb_platform_atomic_pointer_load(&instrument->incoming) != NULL)
     {
         return TB_INSTRUMENT_BUSY;
@@ -420,18 +424,7 @@ bool tb_instrument_send(tb_instrument *instrument, const tb_music_event *event)
 {
     TB_ASSERT(instrument != NULL);
     TB_ASSERT(event != NULL);
-    const size_t written = tb_platform_atomic_size_load(&instrument->queue_written);
-    if (written - tb_platform_atomic_size_load(&instrument->queue_read) == QUEUE_SIZE)
-    {
-        (void)tb_platform_atomic_size_add(&instrument->dropped, 1);
-        return false;
-    }
-    queued *const slot = &instrument->queue[written % QUEUE_SIZE];
-    slot->event = *event;
-    slot->event.frame = 0;
-    slot->generation = instrument->generation;
-    tb_platform_atomic_size_store(&instrument->queue_written, written + 1);
-    return true;
+    return tb_event_queue_send(&instrument->queue, event, instrument->generation);
 }
 
 bool tb_instrument_set(tb_instrument *instrument, size_t index, float value)
@@ -457,7 +450,7 @@ void tb_instrument_get_status(const tb_instrument *instrument, tb_instrument_sta
     *status = TB_LITERAL(tb_instrument_status){
         .voices = tb_platform_atomic_size_load(&instrument->voices_sounding),
         .stolen = tb_platform_atomic_size_load(&instrument->stolen),
-        .dropped = tb_platform_atomic_size_load(&instrument->dropped),
+        .dropped = tb_platform_atomic_size_load(&instrument->queue.dropped),
         .faults = tb_platform_atomic_size_load(&instrument->faults),
         .silent = tb_platform_atomic_u32_load(&instrument->sounds) == 0,
         .settled = tb_platform_atomic_pointer_load(&instrument->incoming) == NULL &&
@@ -1185,9 +1178,9 @@ static size_t render_piece(tb_instrument *instrument, float *left, float *right,
         tb_dsp_multiply(old_right, levels, count);
         tb_dsp_mix(left, old_left, 1.0f, count);
         tb_dsp_mix(right, old_right, 1.0f, count);
-        if (is_over && tb_platform_atomic_pointer_load(&instrument->outgoing) == NULL)
+        if (is_over)
         {
-            tb_platform_atomic_pointer_store(&instrument->outgoing, instrument->old);
+            tb_returned_add(&instrument->outgoing, &instrument->old->returned);
             instrument->old = NULL;
             tb_platform_atomic_u32_store(&instrument->ringing, 0);
         }
@@ -1202,7 +1195,7 @@ static size_t render_piece(tb_instrument *instrument, float *left, float *right,
 static void take_up(tb_instrument *instrument)
 {
     program *const given = (program *)tb_platform_atomic_pointer_load(&instrument->incoming);
-    if (given == NULL || tb_platform_atomic_pointer_load(&instrument->outgoing) != NULL)
+    if (given == NULL)
     {
         return;
     }
@@ -1213,7 +1206,7 @@ static void take_up(tb_instrument *instrument)
         instrument->now->generation = given->generation;
         instrument->now->moving = true;
         given->preset = before;
-        tb_platform_atomic_pointer_store(&instrument->outgoing, given);
+        tb_returned_add(&instrument->outgoing, &given->returned);
         tb_platform_atomic_pointer_store(&instrument->incoming, NULL);
         return;
     }
@@ -1239,11 +1232,9 @@ static void take_up(tb_instrument *instrument)
 
 static void take_events(tb_instrument *instrument)
 {
-    size_t read = tb_platform_atomic_size_load(&instrument->queue_read);
-    const size_t written = tb_platform_atomic_size_load(&instrument->queue_written);
-    while (read != written)
+    for (const tb_sent_event *next = tb_event_queue_next(&instrument->queue); next != NULL;
+         next = tb_event_queue_next(&instrument->queue))
     {
-        const queued *const next = &instrument->queue[read % QUEUE_SIZE];
         if (is_before(instrument->now->generation, next->generation))
         {
             break; /* For a preset that is not taken up yet. */
@@ -1253,9 +1244,8 @@ static void take_events(tb_instrument *instrument)
         {
             happen(instrument, &next->event);
         }
-        read++;
+        tb_event_queue_take(&instrument->queue);
     }
-    tb_platform_atomic_size_store(&instrument->queue_read, read);
 }
 
 void tb_instrument_render(tb_instrument *instrument, const tb_music_event *events,
@@ -1350,8 +1340,7 @@ void tb_instrument_reset(tb_instrument *instrument)
     instrument->master_known = false;
     tb_ramp_set(&instrument->bend, 0.0f);
     tb_ramp_set(&instrument->expression, 1.0f);
-    tb_platform_atomic_size_store(&instrument->queue_read,
-                                  tb_platform_atomic_size_load(&instrument->queue_written));
+    tb_event_queue_empty(&instrument->queue);
     tb_platform_atomic_size_store(&instrument->voices_sounding, 0);
     tb_platform_atomic_u32_store(&instrument->sounds, 0);
 }

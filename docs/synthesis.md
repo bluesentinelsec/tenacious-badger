@@ -205,3 +205,70 @@ otherwise; at 1 they fold, cost least and are not late.
 
 None of these is a model of one machine. The amplifier is a guitar amplifier's parts in their order,
 and the cabinet is a speaker's shape made with six filters, not a recording of one.
+
+## Routing
+
+[`badger/sound_graph.h`](../include/badger/sound_graph.h) says where each sound goes. A **graph** is
+a mixer as data: inputs, effects, buses and outputs, and the connections between them. A **rack** is
+a graph at work.
+
+```c
+static const char *const strip[] = {"equalizer", "compressor"};
+tb_sound_graph *graph = tb_sound_graph_create(NULL);
+tb_sound_graph_add_channel(graph, types, "lead", strip, 2, "master");
+tb_sound_graph_add_effect(graph, types, "reverb", "room");
+tb_sound_graph_send(graph, "lead", "room", -12.0f);
+tb_sound_graph_send(graph, "room", "master", 0.0f);
+
+tb_sound_rack *rack = NULL;
+tb_sound_rack_create(graph, 48000.0f, NULL, &rack);
+tb_sound_rack_process(rack, NULL, 0, inputs, 1, outputs, 1, frames);
+```
+
+| To have | Do |
+| --- | --- |
+| A chain | Connect one effect to the next |
+| A parallel path | Connect one node to two, and both to a third |
+| An effect that several share | Connect each of them to it, by as much as it sends |
+| A side chain | Connect with `key` |
+| A stem | Add an output, and connect to it too |
+| An echo that passes through effects | Connect back with `delay` |
+
+`tb_sound_graph_add` and `tb_sound_graph_connect` are the primitives.
+`tb_sound_graph_add_channel` is the productivity layer: a mixer's channel in one call, made of them.
+
+Parameters are found by name: `"lead.level"`, `"room.decay"`, and `"lead>room.level"` for how much
+goes that way. `tb_sound_rack_set` moves one while the rack works, and an event moves one at its
+frame.
+
+As a file, a graph is:
+
+```json
+{
+  "format": "badger-sound-graph",
+  "version": 1,
+  "nodes": [
+    {"name": "master", "kind": "output"},
+    {"name": "lead", "kind": "input", "parameters": {"pan": -0.25}},
+    {"name": "room", "kind": "effect", "type": "reverb", "parameters": {"decay": 2.5, "mix": 1}}
+  ],
+  "connections": [
+    {"from": "lead", "to": "master"},
+    {"from": "lead", "to": "room", "level": -12},
+    {"from": "room", "to": "master"}
+  ]
+}
+```
+
+What a rack promises:
+
+- **A loop without a delay is refused** when it is connected or read, with its place in the file. One
+  with a delay is held to 12 dB above full scale, so that it cannot run away.
+- **What parts arrives together.** An effect that is late has whatever runs beside it wait, and every
+  output is as late as the latest, which `tb_sound_rack_latency` tells.
+- **A graph is replaced while it sounds.** What comes in moves to the new one within 5 ms, and what
+  rings in the old one rings out.
+- **The size of a block changes nothing**, and what is silent costs next to nothing.
+- **Processing allocates nothing and waits for nothing.**
+
+A shared reverb or delay has its `mix` at 1, since the sound itself has a way of its own.

@@ -75,7 +75,7 @@ TB_API tb_music_event tb_music_note_off(uint32_t frame, uint32_t id);
 TB_API tb_music_event tb_music_control(uint32_t frame, tb_music_event_kind kind, float value);
 
 /** @brief A parameter moves. @param frame When. @param index Which, as
- * tb_instrument_find_parameter() numbers them. @param value Where to. @return The event. */
+ * tb_instrument_preset_find() numbers them. @param value Where to. @return The event. */
 TB_API tb_music_event tb_music_parameter(uint32_t frame, uint32_t index, float value);
 
 /** @brief The name of an articulation. @param articulation One. @return As `"normal"`; static,

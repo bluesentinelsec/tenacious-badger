@@ -195,6 +195,7 @@ set(TB_TEST_CASE_SOURCES
     audio/mixer_test.c
     audio/resampler_test.c
     effects/effect_test.c
+    effects/sound_graph_test.c
     instruments/instrument_effect_test.c
     instruments/instrument_preset_test.c
     instruments/instrument_test.c
