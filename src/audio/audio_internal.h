@@ -82,6 +82,10 @@ struct tb_audio
     tb_audio_device *device;
     tb_mixer *mixer;
     bool device_lost;
+    /* Of the device's thread and the caller's: whether one of them is in the mixer, and whether the
+     * device has asked for anything since the last update. */
+    tb_platform_atomic_u32 rendering;
+    tb_platform_atomic_u32 pulled;
     /* Where files come from. */
     struct tb_vfs *vfs;
     tb_audio_open_file_function *open_file;
@@ -117,7 +121,7 @@ struct tb_audio
     bool focused;
     bool paused;
     unsigned pause_categories;
-    /* A silent facade's sink. */
+    /* Where sound goes that nothing plays. */
     float *scratch;
     double silent_remainder;
     tb_audio_error error;

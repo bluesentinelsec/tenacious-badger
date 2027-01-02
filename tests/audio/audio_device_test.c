@@ -200,6 +200,46 @@ TB_TEST(audio_device, without_a_device_it_runs_silent_and_says_so)
     TB_TEST_EXPECT(tb_mixer_clip_destroy(clip));
 }
 
+/* While a device is unplugged, what plays goes on unheard: a sound ends when it would have, and its
+ * voice is free. A device that still asks for frames is not helped along, and neither is one that
+ * has come back. */
+TB_TEST(audio_device, sounds_go_on_while_the_device_is_lost)
+{
+    fake_backend backend = TB_ZERO;
+    tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
+    const tb_audio_options options = {.format = {.sample_rate = 8000, .channels = 1},
+                                      .system = system};
+    tb_audio *audio = NULL;
+    tb_mixer_voice voice = {0};
+    const tb_mixer_play_desc usual = TB_MIXER_PLAY_INIT;
+    float heard[800] = {0};
+
+    TB_TEST_REQUIRE_UINT(tb_audio_open(&options, &audio, NULL), ==, TB_AUDIO_OK);
+    tb_mixer_clip *const clip = play_tone(audio, 0.5f, 4000, &voice);
+    tb_mixer *const mixer = tb_audio_get_mixer(audio);
+    tb_audio_device_render(backend.device, heard, 800, 1);
+    TB_TEST_EXPECT_UINT(tb_mixer_frame(mixer), ==, 800);
+    tb_audio_device_report(backend.device, TB_AUDIO_DEVICE_EVENT_LOST, NULL);
+    /* The device asked since the last update, and may yet: nothing more goes by. */
+    tb_audio_update(audio, 0.1);
+    TB_TEST_EXPECT_UINT(tb_mixer_frame(mixer), ==, 800);
+    tb_audio_update(audio, 0.1);
+    TB_TEST_EXPECT_UINT(tb_mixer_frame(mixer), ==, 1600);
+    TB_TEST_EXPECT(tb_mixer_voice_active(mixer, voice));
+    tb_audio_update(audio, 0.4);
+    TB_TEST_EXPECT(!tb_mixer_voice_active(mixer, voice));
+
+    tb_audio_device_report(backend.device, TB_AUDIO_DEVICE_EVENT_CHANGED, "Headphones");
+    tb_audio_update(audio, 0.5);
+    TB_TEST_EXPECT_UINT(tb_mixer_frame(mixer), ==, 4800);
+    (void)tb_mixer_play(mixer, clip, &usual);
+    tb_audio_device_render(backend.device, heard, 800, 1);
+    TB_TEST_EXPECT_FLOAT(heard[799], ==, 0.5f);
+    tb_audio_close(audio);
+    tb_audio_system_close(system);
+    TB_TEST_EXPECT(tb_mixer_clip_destroy(clip));
+}
+
 /* A program that must have sound asks for a failure instead of silence. */
 TB_TEST(audio_device, a_required_device_that_is_missing_fails_with_the_reason)
 {

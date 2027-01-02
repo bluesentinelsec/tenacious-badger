@@ -632,6 +632,55 @@ TB_TEST(audio, follows_the_settings_volumes_each_update_until_told_not_to)
     files_free(&files);
 }
 
+/* What a player chose in one run is heard in the next: the volumes are settings, in the player's
+ * file, and a facade that follows them asks for nothing else. */
+TB_TEST(audio, a_players_volumes_are_kept_from_one_run_to_the_next)
+{
+    test_files files = TB_ZERO;
+    char path[600] = {0};
+    char directory[512] = {0};
+    const float ones[] = {1, 1, 1, 1};
+    tb_audio_play_options options = TB_AUDIO_PLAY_INIT;
+
+    options.loop = true;
+    files_add_wav(&files, "tone.wav", ones, 4, NULL);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
+    (void)tb_fmt_buffer(path, sizeof(path), "%s/settings.cfg", directory);
+    for (size_t run = 0; run < 2; run++)
+    {
+        tb_settings *const settings = tb_settings_create();
+        tb_engine_settings engine = TB_ZERO;
+        tb_engine_settings_add(settings, NULL, &engine);
+        if (run == 1)
+        {
+            TB_TEST_REQUIRE_UINT(tb_settings_load_file(settings, TB_SETTING_LAYER_PLAYER_FILE,
+                                                       tb_path_from_string(path), NULL, NULL),
+                                 ==, TB_FS_OK);
+        }
+        const tb_audio_options with_settings = {.settings = &engine};
+        tb_audio *const audio = open_offline(&files, &with_settings);
+        if (run == 0)
+        {
+            TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.audio.master_volume, 0.5), ==,
+                                 TB_SETTING_OK);
+            TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.audio.effects_volume, 0.5), ==,
+                                 TB_SETTING_OK);
+            TB_TEST_REQUIRE_UINT(tb_settings_save_file(settings, tb_path_from_string(path)), ==,
+                                 TB_FS_OK);
+        }
+        TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "tone.wav", &options, NULL), ==, TB_AUDIO_OK);
+        tb_audio_update(audio, 0.0);
+        expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.25f), 1);
+        tb_audio_close(audio);
+        tb_settings_destroy(settings);
+    }
+    TB_TEST_EXPECT_UINT(tb_fs_remove(tb_path_from_string(path)), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(tb_path_from_string(directory)), ==, TB_FS_OK);
+    files_free(&files);
+}
+
 /* A game's pause holds its effects where they are and leaves the
  * interface's sounds playing; which categories it holds is an option. */
 TB_TEST(audio, a_pause_holds_everything_but_the_interface)

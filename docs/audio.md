@@ -47,6 +47,11 @@ facade opens no device at all, and its caller pulls the frames with
 `tb_audio_render`: that is how every test of the facade hears what would
 have played.
 
+**Nor is one whose device goes.** A game on the default device moves with it, as
+when headphones are unplugged. Where nothing is left to play on, the status says
+`device_lost`, and sounds and music go on unheard: an effect that began then has
+ended by the time a device comes, and the music is where it would have been.
+
 **A sound is decoded once.** The first play of a path decodes the file into
 the mixer's format and keeps it; later plays read nothing. The cache holds
 64 MiB of decoded samples by default (`cache_bytes`), and past that lets go

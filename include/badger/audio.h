@@ -281,7 +281,7 @@ TB_API void tb_audio_close(tb_audio *audio);
 /**
  * @brief Do a frame's work: feed streamed music, follow the settings'
  * volumes, let go of sounds no longer needed, and take the device's events.
- * A silent facade lets `seconds` of sound go by.
+ * A silent facade lets `seconds` of sound go by, and so does one whose device is lost.
  * @param audio Required. @param seconds Time since the last update, 0 or more.
  */
 TB_API void tb_audio_update(tb_audio *audio, double seconds);
@@ -300,13 +300,15 @@ TB_API void tb_audio_render(tb_audio *audio, float *samples, size_t frame_count)
 typedef struct tb_audio_status
 {
     tb_audio_output output; /**< Where the frames go. */
-    bool device_lost;       /**< The device reported that it has nothing to play on. */
-    bool paused;            /**< tb_audio_set_paused() holds its categories. */
-    size_t cached_sounds;   /**< Sounds the cache keeps. */
-    size_t cached_bytes;    /**< Bytes of their decoded samples. */
-    bool music_playing;     /**< A track is current. */
-    bool music_paused;      /**< tb_audio_pause_music() holds it. */
-    bool music_streamed;    /**< The current track is read a part at a time. */
+    /** The device has nothing to play on: it was unplugged, and there is no other. Sounds and music
+     * go on unheard, and are heard again from where they are by then when one comes. */
+    bool device_lost;
+    bool paused;          /**< tb_audio_set_paused() holds its categories. */
+    size_t cached_sounds; /**< Sounds the cache keeps. */
+    size_t cached_bytes;  /**< Bytes of their decoded samples. */
+    bool music_playing;   /**< A track is current. */
+    bool music_paused;    /**< tb_audio_pause_music() holds it. */
+    bool music_streamed;  /**< The current track is read a part at a time. */
     /** The current track's path, or ""; valid until the music changes. */
     const char *music_path;
     /** Seconds of the current track played since it started, loops included. */

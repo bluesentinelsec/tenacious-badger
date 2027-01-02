@@ -63,7 +63,7 @@ Each part knows only those it is built on.
 | RT-04 | Stable playback | No underruns under defined reference workloads | Critical | Not met |
 | RT-05 | Thread-safe commands | Game thread can schedule audio without data races | Critical | Not met |
 | RT-06 | Independent timing | Audio remains stable during variable game FPS | Critical | Not met |
-| RT-07 | Device recovery | Recover from supported device changes | High | Not met |
+| RT-07 | Device recovery | Recover from supported device changes | High | Met: each platform's backend moves a stream to the device there is; `audio_device.sounds_go_on_while_the_device_is_lost` for when there is none |
 | RT-08 | Sample-rate conversion | Correct playback across supported sample rates | High | Met: `audio_mixer_stream.a_stream_at_another_rate_is_the_same_sound`, `resampler` tests |
 | RT-09 | Voice management | Predictable voice allocation and stealing | High | Met: `audio_mixer.important_sounds_keep_their_voices`, `instrument` tests |
 | RT-10 | Streaming | Bounded-memory playback of long audio | High | Met: `audio.music_is_streamed_from_its_file_and_repeats` |
@@ -267,8 +267,8 @@ Each part knows only those it is built on.
 | GAME-11 | Crossfading | Smooth transitions between tracks | High | Met: `audio.music_crossfades_to_the_next_track_over_seconds` |
 | GAME-12 | Streaming | Long music plays without full-file loading | High | Met: `audio.music_is_streamed_from_its_file_and_repeats`, `audio.music_is_fed_on_a_worker_when_given_a_scheduler` |
 | GAME-13 | Silent mode | Game audio progresses without a device | High | Met: `audio_device.without_a_device_it_runs_silent_and_says_so` |
-| GAME-14 | Device loss | Recover without crashing | High | Not met |
-| GAME-15 | Settings persistence | Audio preferences survive restart | High | Not met |
+| GAME-14 | Device loss | Recover without crashing | High | Met: `audio_device.sounds_go_on_while_the_device_is_lost` |
+| GAME-15 | Settings persistence | Audio preferences survive restart | High | Met: `audio.a_players_volumes_are_kept_from_one_run_to_the_next` |
 | GAME-16 | Custom mixer | Replace default routing without abandoning facade | High | Met: `audio_mixer_unit.a_bus_is_changed_by_the_unit_on_it` |
 
 ## Budgets
