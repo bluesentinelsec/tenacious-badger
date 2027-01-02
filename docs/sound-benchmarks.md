@@ -148,15 +148,15 @@ Each part knows only those it is built on.
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| FX-01 | Compressor | Threshold, ratio, attack, release, makeup gain | High | Not met |
-| FX-02 | Reverb | Size/decay, damping, wet/dry | High | Not met |
-| FX-03 | Phaser | Rate, depth, feedback, stages | High | Not met |
-| FX-04 | Flanger | Rate, depth, feedback, wet/dry | High | Not met |
-| FX-05 | Chorus | Rate, depth, voices, wet/dry | High | Not met |
-| FX-06 | Delay | Time, feedback, filtering, wet/dry | High | Not met |
-| FX-07 | Distortion | Drive, tone, output level | High | Not met |
-| FX-08 | Equalizer | Frequency, gain, bandwidth | High | Not met |
-| FX-09 | Limiter | Threshold, release | High | Not met |
+| FX-01 | Compressor | Threshold, ratio, attack, release, makeup gain | High | Passed: `tests/effects/effect_test.c` |
+| FX-02 | Reverb | Size/decay, damping, wet/dry | High | Passed: `tests/effects/effect_test.c` |
+| FX-03 | Phaser | Rate, depth, feedback, stages | High | Passed: `tests/effects/effect_test.c` |
+| FX-04 | Flanger | Rate, depth, feedback, wet/dry | High | Passed: `tests/effects/effect_test.c` |
+| FX-05 | Chorus | Rate, depth, voices, wet/dry | High | Passed: `tests/effects/effect_test.c` |
+| FX-06 | Delay | Time, feedback, filtering, wet/dry | High | Passed: `tests/effects/effect_test.c` |
+| FX-07 | Distortion | Drive, tone, output level | High | Passed: `tests/effects/effect_test.c` |
+| FX-08 | Equalizer | Frequency, gain, bandwidth | High | Passed: `tests/effects/effect_test.c` |
+| FX-09 | Limiter | Threshold, release | High | Passed: `tests/effects/effect_test.c` |
 | FX-10 | Arpeggiator | Rate, note order, gate, octave range | High | Not met |
 
 ## Routing
@@ -168,12 +168,12 @@ Each part knows only those it is built on.
 | ROUTE-03 | Auxiliary buses | Multiple instruments share effects | High | Not met |
 | ROUTE-04 | Sidechains | Processor receives independent control signal | High | Not met |
 | ROUTE-05 | Master bus | All output routes through configurable master | High | Not met |
-| ROUTE-06 | Bypass | Effects can be disabled without losing configuration | High | Not met |
+| ROUTE-06 | Bypass | Effects can be disabled without losing configuration | High | Passed: bypass keeps every parameter, `tests/effects/effect_test.c` |
 | ROUTE-07 | Hot replacement | Effects graph can change safely during playback | High | Not met |
 | ROUTE-08 | Cycle detection | Invalid instantaneous feedback loops rejected | High | Not met |
-| ROUTE-09 | Latency reporting | Each processor reports processing latency | High | Not met |
-| ROUTE-10 | Tail handling | Reverb and delay tails continue after source stops | High | Not met |
-| ROUTE-11 | Automation | Parameters change without clicks | High | Not met |
+| ROUTE-09 | Latency reporting | Each processor reports processing latency | High | Passed: `tests/effects/effect_test.c` |
+| ROUTE-10 | Tail handling | Reverb and delay tails continue after source stops | High | Passed: `tests/effects/effect_test.c` |
+| ROUTE-11 | Automation | Parameters change without clicks | High | Partial: parameters move smoothly; scheduling them comes with the sequencer |
 | ROUTE-12 | Graph serialization | Save/load preserves routing and parameters | High | Not met |
 
 ## Musical events and sequencing

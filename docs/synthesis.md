@@ -140,3 +140,48 @@ tb_instrument_types_add(types, &organ);
 `render` is told the pitch of every frame, with bends, glide and vibrato in it, and writes at most 32
 frames. What it works out less often than every frame it works out when `since_tick` is 0, so that
 blocks still change nothing.
+
+## Effects
+
+[`badger/sound_effect.h`](../include/badger/sound_effect.h) changes stereo sound. As with
+instruments, a **type** is a table of functions and one of parameters, in a registry that a program
+adds to, and an **effect** is one of a type at work.
+
+```c
+tb_effect *room = NULL;
+tb_effect_create(tb_effect_type_reverb(), 48000.0f, NULL, NULL, &room);
+tb_effect_set(room, tb_effect_find(room, "decay"), 2.5f);
+tb_effect_process(room, left, right, NULL, NULL, frames);
+```
+
+| Type | What it does |
+| --- | --- |
+| `compressor` | Turns down what is loud: threshold, ratio, knee, attack, release, makeup, mix; it may listen to a key |
+| `limiter` | Lets nothing above its threshold; it looks 1.5 ms ahead, and is that late |
+| `gate` | Silences what is soft; it may listen to a key |
+| `equalizer` | A low and a high shelf, two bands with their width, and two cuts |
+| `filter` | One filter that stands, sweeps, or opens as the player plays harder |
+| `distortion` | Five shapes, with drive, tone and level, at up to 8 times the rate |
+| `amplifier` | A guitar amplifier: one to four valves, tone controls, and a power stage that gives way |
+| `cabinet` | The speaker and its box, which an amplifier needs after it |
+| `crusher` | Fewer bits and fewer samples |
+| `delay` | Echoes, filtered as they repeat, in place or from side to side |
+| `reverb` | A room: size, decay, damping, predelay, motion, width, mix |
+| `chorus`, `flanger`, `phaser`, `tremolo` | What a slow oscillator moves |
+
+What holds for all of them:
+
+- **The size of a block changes nothing**, and a parameter that is set moves there smoothly.
+- **Latency is reported** (`tb_effect_latency`), and an effect that is bypassed is as late as one
+  that is not, so that nothing beside it is put out of step.
+- **A tail is reported** (`tb_effect_tail`). Once it has ended and nothing enters, an effect rests,
+  and costs next to nothing.
+- **Nothing runs away**, at any setting and any rate. What is no number becomes silence.
+- **Processing allocates nothing and waits for nothing.**
+
+What bends a wave makes new tones, and those above half the rate would fold back as tones that
+belong to nothing. `distortion` and `amplifier` work at 4 times the rate unless `quality` says
+otherwise; at 1 they fold, cost least and are not late.
+
+None of these is a model of one machine. The amplifier is a guitar amplifier's parts in their order,
+and the cabinet is a speaker's shape made with six filters, not a recording of one.

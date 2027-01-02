@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3455 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3488 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4448,6 +4448,44 @@ Acceleration structures: what the GPU traces rays through.
 - `void tb_rhi_ray_instances_write(device, buffer, offset, instances, count)`: Write instances to a buffer
 - `void tb_rhi_cmd_build_accelerations(list, builds, count)`: Build structures on the GPU, in any order and at once
 - `void tb_rhi_cmd_acceleration_barrier(tb_rhi_command_list *list)`: Have what comes after wait for every build before
+
+### `badger/sound_effect.h`
+
+Effects: what changes a sound, each with parameters that are described, and a registry to add to.
+
+- `const char *tb_effect_result_name(tb_effect_result result)`: The name of a result
+- `tb_effect_types *tb_effect_types_create(const tb_allocator *allocator)`: Make a registry with the engine's types in it
+- `void tb_effect_types_destroy(tb_effect_types *types)`: Release a registry
+- `tb_effect_result tb_effect_types_add(tb_effect_types *types, const tb_effect_type *type)`: Add a type
+- `tb_effect_result tb_effect_types_remove(tb_effect_types *types, const char *name)`: Remove a type
+- `const tb_effect_type *tb_effect_types_find(const tb_effect_types *types, const char *name)`: Find a type
+- `size_t tb_effect_types_count(const tb_effect_types *types)`: How many types there are
+- `const tb_effect_type *tb_effect_types_at(const tb_effect_types *types, size_t index)`: A type by its place
+- `tb_effect_result tb_effect_create(type, rate, values, allocator, effect)`: Make an effect
+- `void tb_effect_destroy(tb_effect *effect)`: Release an effect
+- `size_t tb_effect_find(const tb_effect *effect, const char *name)`: Find a parameter by its name
+- `bool tb_effect_set(tb_effect *effect, size_t index, float value)`: Move a parameter
+- `float tb_effect_get(const tb_effect *effect, size_t index)`: Where a parameter goes
+- `void tb_effect_bypass(tb_effect *effect, bool bypassed)`: Let sound through as it is
+- `void tb_effect_process(effect, left, right, key_left, key_right, frames)`: Change some frames
+- `size_t tb_effect_latency(const tb_effect *effect)`: How late what leaves an effect is
+- `float tb_effect_tail(const tb_effect *effect)`: How long an effect sounds after what enters it ends
+- `void tb_effect_reset(tb_effect *effect)`: Forget every sound
+- `const tb_effect_type *tb_effect_type_compressor(void)`: What is loud is made softer
+- `const tb_effect_type *tb_effect_type_limiter(void)`: Nothing leaves it above its ceiling
+- `const tb_effect_type *tb_effect_type_gate(void)`: What is soft is made silent
+- `const tb_effect_type *tb_effect_type_equalizer(void)`: Two shelves, two bands and two cuts
+- `const tb_effect_type *tb_effect_type_filter(void)`: One filter that may sweep
+- `const tb_effect_type *tb_effect_type_distortion(void)`: A waveshaper, from warm to broken
+- `const tb_effect_type *tb_effect_type_amplifier(void)`: A guitar amplifier without its speaker
+- `const tb_effect_type *tb_effect_type_cabinet(void)`: The speaker and its box
+- `const tb_effect_type *tb_effect_type_crusher(void)`: Fewer bits and fewer samples
+- `const tb_effect_type *tb_effect_type_delay(void)`: Echoes: `delay`
+- `const tb_effect_type *tb_effect_type_reverb(void)`: A room: `reverb`
+- `const tb_effect_type *tb_effect_type_chorus(void)`: Several of a sound, each a little off
+- `const tb_effect_type *tb_effect_type_flanger(void)`: A sound and its near echo, sweeping
+- `const tb_effect_type *tb_effect_type_phaser(void)`: Notches that sweep
+- `const tb_effect_type *tb_effect_type_tremolo(void)`: Loudness that comes and goes, on both sides or from side to side
 
 ### `badger/sound_parameter.h`
 

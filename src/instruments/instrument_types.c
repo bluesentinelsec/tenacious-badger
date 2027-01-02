@@ -19,7 +19,7 @@ const char *tb_instrument_result_name(tb_instrument_result result)
     case TB_INSTRUMENT_OK:
         return "ok";
     case TB_INSTRUMENT_INVALID:
-        return "invalid";
+        return "invalid argument";
     case TB_INSTRUMENT_DUPLICATE:
         return "duplicate";
     case TB_INSTRUMENT_NOT_FOUND:
@@ -35,7 +35,7 @@ const char *tb_instrument_result_name(tb_instrument_result result)
     case TB_INSTRUMENT_OUTPUT_FAILED:
         return "output failed";
     }
-    return "unknown";
+    return "unknown result";
 }
 
 tb_instrument_types *tb_instrument_types_create(const tb_allocator *allocator)
