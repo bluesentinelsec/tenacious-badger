@@ -207,7 +207,8 @@ typedef struct tb_audio_device_desc
     /** Frames the device asks for at a time, as a hint: fewer for less
      * latency, more for fewer wake-ups. 0 asks for the backend's default,
      * about 10 ms. The system rounds it to what it can do; the latency says
-     * what it chose. */
+     * what it chose. With a hint no more than that is kept queued, so a
+     * render function must be quick: 128 suits an instrument played live. */
     uint32_t period_frames;
     /** The stream's name in the system's mixer, as the volume mixer of
      * Windows and PipeWire's tools show it: UTF-8, borrowed for the call;

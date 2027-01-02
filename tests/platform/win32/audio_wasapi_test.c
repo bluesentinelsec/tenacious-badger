@@ -84,3 +84,35 @@ TB_TEST(platform_audio_wasapi, times_become_frames)
     TB_TEST_EXPECT_UINT(tb_wasapi_frames(-5, 48000), ==, 0);
     TB_TEST_EXPECT_UINT(tb_wasapi_frames(INT64_MAX, 384000), ==, UINT32_MAX);
 }
+
+TB_TEST(platform_audio_wasapi, a_hint_becomes_a_period_that_the_driver_has)
+{
+    TB_TEST_EXPECT_UINT(tb_wasapi_period(64, 16, 128, 480), ==, 128);
+    TB_TEST_EXPECT_UINT(tb_wasapi_period(128, 16, 128, 480), ==, 128);
+    TB_TEST_EXPECT_UINT(tb_wasapi_period(129, 16, 128, 480), ==, 144);
+    TB_TEST_EXPECT_UINT(tb_wasapi_period(479, 16, 128, 480), ==, 480);
+    TB_TEST_EXPECT_UINT(tb_wasapi_period(UINT32_MAX, 16, 128, 480), ==, 480);
+    TB_TEST_EXPECT_UINT(tb_wasapi_period(64, 480, 480, 480), ==, 480);
+    TB_TEST_EXPECT_UINT(tb_wasapi_period(64, 0, 0, 0), ==, 0);
+}
+
+TB_TEST(platform_audio_wasapi, a_hint_keeps_no_more_queued_than_it_asks)
+{
+    TB_TEST_EXPECT_UINT(tb_wasapi_queued(0, 480, 1056), ==, 1056);
+    TB_TEST_EXPECT_UINT(tb_wasapi_queued(128, 480, 1056), ==, 480);
+    TB_TEST_EXPECT_UINT(tb_wasapi_queued(600, 480, 1056), ==, 600);
+    TB_TEST_EXPECT_UINT(tb_wasapi_queued(4096, 480, 1056), ==, 1056);
+}
+
+TB_TEST(platform_audio_wasapi, only_the_same_format_needs_no_conversion)
+{
+    const WAVEFORMATEXTENSIBLE stereo = tb_wasapi_wave_format(48000, 2);
+    const WAVEFORMATEXTENSIBLE slower = tb_wasapi_wave_format(44100, 2);
+    const WAVEFORMATEXTENSIBLE mono = tb_wasapi_wave_format(48000, 1);
+    WAVEFORMATEXTENSIBLE plain = stereo;
+    plain.Format.wFormatTag = WAVE_FORMAT_PCM;
+    TB_TEST_EXPECT(tb_wasapi_is_same_format(&stereo.Format, &stereo));
+    TB_TEST_EXPECT(!tb_wasapi_is_same_format(&slower.Format, &stereo));
+    TB_TEST_EXPECT(!tb_wasapi_is_same_format(&mono.Format, &stereo));
+    TB_TEST_EXPECT(!tb_wasapi_is_same_format(&plain.Format, &stereo));
+}

@@ -48,6 +48,9 @@ static const GUID tb_wasapi_iid_enumerator = {
 /* {1CB9AD4C-DBFA-4C32-B178-C2F568A703B2} */
 static const GUID tb_wasapi_iid_audio_client = {
     0x1cb9ad4c, 0xdbfa, 0x4c32, {0xb1, 0x78, 0xc2, 0xf5, 0x68, 0xa7, 0x03, 0xb2}};
+/* {7ED4EE07-8E67-4CD4-8C1A-2B7A5987AD42}: of Windows 10 and later. */
+static const GUID tb_wasapi_iid_audio_client_3 = {
+    0x7ed4ee07, 0x8e67, 0x4cd4, {0x8c, 0x1a, 0x2b, 0x7a, 0x59, 0x87, 0xad, 0x42}};
 /* {F294ACFC-3146-4483-A7BF-ADDCA7C260E2} */
 static const GUID tb_wasapi_iid_render_client = {
     0xf294acfc, 0x3146, 0x4483, {0xa7, 0xbf, 0xad, 0xdc, 0xa7, 0xc2, 0x60, 0xe2}};
@@ -128,6 +131,7 @@ struct tb_wasapi_stream
     IAudioRenderClient *render;
     HANDLE buffer_event;
     UINT32 buffer_frames;
+    UINT32 queued_frames; /* How much of the buffer is kept filled. */
 };
 
 /* ---------------------------------------------------------------------------
@@ -226,6 +230,43 @@ uint32_t tb_wasapi_frames(LONGLONG duration, uint32_t rate)
         return UINT32_MAX;
     }
     return (uint32_t)(frames + 0.5);
+}
+
+uint32_t tb_wasapi_period(uint32_t hint, uint32_t step, uint32_t least, uint32_t most)
+{
+    if (step == 0 || least > most)
+    {
+        return 0;
+    }
+    if (hint <= least)
+    {
+        return least;
+    }
+    if (hint >= most)
+    {
+        return most;
+    }
+    const uint32_t steps = hint / step + (hint % step != 0 ? 1u : 0u);
+    return steps < most / step ? steps * step : most;
+}
+
+uint32_t tb_wasapi_queued(uint32_t hint, uint32_t period, uint32_t buffer)
+{
+    const uint32_t wanted = hint > period ? hint : period;
+    return hint == 0 || wanted > buffer || wanted == 0 ? buffer : wanted;
+}
+
+bool tb_wasapi_is_same_format(const WAVEFORMATEX *mix, const WAVEFORMATEXTENSIBLE *format)
+{
+    const WAVEFORMATEXTENSIBLE *const other = (const WAVEFORMATEXTENSIBLE *)mix;
+
+    return mix->wFormatTag == WAVE_FORMAT_EXTENSIBLE &&
+           mix->cbSize >= sizeof(*other) - sizeof(*mix) &&
+           mix->nSamplesPerSec == format->Format.nSamplesPerSec &&
+           mix->nChannels == format->Format.nChannels &&
+           mix->wBitsPerSample == format->Format.wBitsPerSample &&
+           other->dwChannelMask == format->dwChannelMask &&
+           memcmp(&other->SubFormat, &format->SubFormat, sizeof(other->SubFormat)) == 0;
 }
 
 static LONGLONG tb_wasapi_duration(uint32_t frames, uint32_t rate)
@@ -553,7 +594,7 @@ static bool tb_wasapi_fill(tb_wasapi_stream *stream)
     {
         return false;
     }
-    const UINT32 room = stream->buffer_frames - padding;
+    const UINT32 room = stream->queued_frames > padding ? stream->queued_frames - padding : 0;
     if (room == 0)
     {
         return true;
@@ -603,6 +644,44 @@ static tb_audio_device_result tb_wasapi_find_endpoint(tb_wasapi_stream *stream,
     return TB_AUDIO_DEVICE_OK;
 }
 
+/* Open a client whose period is as short as the caller's hint, or as near as the device's driver
+ * goes, in place of the stream's own. An ordinary client has the system's period, 10 ms, whatever
+ * it asks for. This one converts nothing, so it is for a stream in the very format that the device
+ * mixes in. Returns the period in frames, or 0 when the stream's client is as it was. */
+static UINT32 tb_wasapi_initialize_short(tb_wasapi_stream *stream, const WAVEFORMATEX *mix,
+                                         const WAVEFORMATEXTENSIBLE *format)
+{
+    IAudioClient3 *client = NULL;
+    UINT32 normal = 0;
+    UINT32 step = 0;
+    UINT32 least = 0;
+    UINT32 most = 0;
+    UINT32 period = 0;
+
+    if (stream->period_frames == 0 || !tb_wasapi_is_same_format(mix, format) ||
+        FAILED(IMMDevice_Activate(stream->endpoint, TB_COM_ID(tb_wasapi_iid_audio_client_3),
+                                  CLSCTX_ALL, NULL, (void **)&client)))
+    {
+        return 0;
+    }
+    if (SUCCEEDED(
+            IAudioClient3_GetSharedModeEnginePeriod(client, mix, &normal, &step, &least, &most)))
+    {
+        period = tb_wasapi_period(stream->period_frames, step, least, most);
+    }
+    /* At the system's own period the ordinary client does as well, and converts. */
+    if (period == 0 || period >= normal ||
+        FAILED(IAudioClient3_InitializeSharedAudioStream(client, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+                                                         period, &format->Format, NULL)))
+    {
+        IAudioClient3_Release(client);
+        return 0;
+    }
+    IAudioClient_Release(stream->client);
+    stream->client = (IAudioClient *)client;
+    return period;
+}
+
 /* Open the client on the endpoint found, in the stream's format, and start
  * it with a buffer of silence or of the render's samples. */
 static tb_audio_device_result tb_wasapi_start_client(tb_wasapi_stream *stream,
@@ -619,6 +698,8 @@ static tb_audio_device_result tb_wasapi_start_client(tb_wasapi_stream *stream,
     REFERENCE_TIME default_period = 0;
     REFERENCE_TIME minimum_period = 0;
     REFERENCE_TIME stream_latency = 0;
+    UINT32 short_period = 0;
+    UINT32 period = 0;
     LPWSTR id = NULL;
     HRESULT result = IMMDevice_Activate(stream->endpoint, TB_COM_ID(tb_wasapi_iid_audio_client),
                                         CLSCTX_ALL, NULL, (void **)&stream->client);
@@ -643,16 +724,20 @@ static tb_audio_device_result tb_wasapi_start_client(tb_wasapi_stream *stream,
                                       ? mix->nChannels
                                       : TB_AUDIO_DEVICE_MAX_CHANNELS;
     }
-    wasapi->co_task_mem_free(mix);
     format = tb_wasapi_wave_format(stream->format.sample_rate, stream->format.channels);
     requested = stream->period_frames == 0
                     ? 0
                     : tb_wasapi_duration(stream->period_frames, stream->format.sample_rate);
-    result = IAudioClient_Initialize(stream->client, AUDCLNT_SHAREMODE_SHARED, flags, requested, 0,
-                                     &format.Format, NULL);
-    if (FAILED(result))
+    short_period = tb_wasapi_initialize_short(stream, mix, &format);
+    wasapi->co_task_mem_free(mix);
+    if (short_period == 0)
     {
-        goto failed;
+        result = IAudioClient_Initialize(stream->client, AUDCLNT_SHAREMODE_SHARED, flags, requested,
+                                         0, &format.Format, NULL);
+        if (FAILED(result))
+        {
+            goto failed;
+        }
     }
     result = IAudioClient_SetEventHandle(stream->client, stream->buffer_event);
     if (FAILED(result))
@@ -674,9 +759,10 @@ static tb_audio_device_result tb_wasapi_start_client(tb_wasapi_stream *stream,
     (void)IAudioClient_GetDevicePeriod(stream->client, &default_period, &minimum_period);
     (void)IAudioClient_GetStreamLatency(stream->client, &stream_latency);
     rate = stream->format.sample_rate;
-    latency =
-        tb_audio_device_latency_of(tb_wasapi_frames(default_period, rate), stream->buffer_frames,
-                                   rate, (double)stream_latency / TB_WASAPI_UNITS_PER_SECOND);
+    period = short_period != 0 ? short_period : tb_wasapi_frames(default_period, rate);
+    stream->queued_frames = tb_wasapi_queued(stream->period_frames, period, stream->buffer_frames);
+    latency = tb_audio_device_latency_of(period, stream->queued_frames, rate,
+                                         (double)stream_latency / TB_WASAPI_UNITS_PER_SECOND);
     tb_audio_device_set_latency(stream->device, &latency);
     if (!tb_wasapi_fill(stream))
     {
