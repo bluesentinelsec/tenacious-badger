@@ -70,6 +70,10 @@ typedef struct tb_mx_part
     tb_mx_changes times; /* Of tb_musicxml_time. */
     tb_mx_changes clefs; /* Of tb_musicxml_clef. */
     tb_mx_changes transpositions; /* Of tb_musicxml_transposition. */
+    tb_musicxml_span *slurs;
+    size_t slur_count; /* Until they are found, how many ends of one the notes have. */
+    tb_musicxml_span *tuplets;
+    size_t tuplet_count; /* The same. */
 } tb_mx_part;
 
 struct tb_musicxml_score
@@ -135,6 +139,16 @@ bool tb_mx_place_attributes(const tb_musicxml_score *score, tb_mx_part *part);
 /* Find what each note of a part sounds as, once all are in the order of time. */
 tb_musicxml_result tb_mx_sound_notes(const tb_musicxml_score *score, tb_mx_part *part,
                                      tb_musicxml_error *error);
+
+/* Read what an element of a note, `tie` or `notations`, says of ties, and count the ends of slurs
+ * and tuplets in it. */
+void tb_mx_read_tie(const tb_xml_document *document, tb_xml_node node, tb_musicxml_note *note);
+void tb_mx_read_notations(const tb_xml_document *document, tb_mx_part *part, tb_xml_node node,
+                          tb_musicxml_note *note);
+
+/* Find what each tie, slur and tuplet of a part joins, once its notes are in the order of time.
+ * false when there is no more memory. */
+bool tb_mx_join_notes(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena);
 
 /* Read the notes of every part, whose measures are found, and when each measure begins. */
 tb_musicxml_result tb_mx_read_notes(tb_musicxml_score *score, tb_arena *arena,

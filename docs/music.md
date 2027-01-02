@@ -4,8 +4,8 @@ MusicXML is how notation programs exchange scores. `badger/musicxml.h` reads ver
 the steps issue [#999](https://github.com/bluesentinelsec/tenacious-badger/issues/999) lists
 ([decision 0067](decisions/0067-musicxml.md)). What exists today reads a score's structure: whether
 it is what the format allows, its parts, its measures, what it says of itself, and its notes in
-exact time, with the keys, time signatures, clefs and transpositions that hold for them. Ties and
-chord symbols come next.
+exact time, with the keys, time signatures, clefs and transpositions that hold for them, and the
+ties, slurs and tuplets that join them. Chord symbols and repeats come next.
 
 ## Reading a score
 
@@ -66,6 +66,26 @@ for (size_t index = 0; index < count; index++)
 A part that never gives its `divisions` has one to a quarter note, as notation programs take it. A
 note that joins a chord where there is none, and a `backup` to before its measure began, are
 invalid. Some programs read past the second; here it would put notes at the wrong time unsaid.
+
+## Ties, slurs and tuplets
+
+A file writes one voice after another, so an end may come before its beginning. These are joined once
+the notes are in the order of time.
+
+- **A tie** makes one sound of two notes. `tied_to` and `tied_from` are the positions of the notes on
+  either side, and `tb_musicxml_tied_length` is how long the whole sounds. To play a part, strike the
+  notes without a `tied_from`. A tie goes to a note of the same sound that begins as the first ends:
+  in the same voice if it can, in another if not, and whatever the letter, so an A sharp is tied to
+  a B flat. A note of a broken chord may be held past the others, into the chord that follows.
+- **A slur** is a curve over notes that are each struck. `tb_musicxml_slurs` gives each one's first
+  and last note. No slur is ever a tie.
+- **A tuplet** is a bracket and a number to draw, and `tb_musicxml_tuplets` gives its first and last
+  note. How long its notes last is in their `duration`, exactly, and a note's ratio is that of all the
+  tuplets it is in.
+
+**What lacks an end is kept, and is no error.** A tie or a slur into a second ending has no beginning
+beside it, and one left to ring has no end. A note still says `begins_tie` or `ends_tie`, and a span
+has `TB_MUSICXML_NO_NOTE` for the end it lacks, so a program that wants them all whole can look.
 
 ## Keys, time signatures, clefs and transposition
 

@@ -17,6 +17,8 @@ to, in five milestones ([#999](https://github.com/bluesentinelsec/tenacious-badg
 - **Presentation never stops a parse.** What a score says of fonts, colors and positions is checked
   and, where nothing uses it, left alone.
 - **The written score and the order it is played in are both kept.**
+- **A tie or a slur without its other end is kept, and is no error.** Repeats and endings make them
+  in right scores. The note says so, and a program may ask for more.
 - **Parts have the same measures.** A score whose parts differ in how many they have is
   unsupported: nothing says which of them belong together.
 - **It neither draws nor plays.** Notation and sound stand on it.

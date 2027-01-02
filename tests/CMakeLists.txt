@@ -244,6 +244,7 @@ set(TB_TEST_CASE_SOURCES
     music/musicxml_notes_test.c
     music/musicxml_schema_test.c
     music/musicxml_score_test.c
+    music/musicxml_spans_test.c
     demo/level_world_test.c
     demo/level_edit_test.c
     demo/level_tools_test.c

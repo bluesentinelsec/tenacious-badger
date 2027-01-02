@@ -199,6 +199,9 @@ typedef struct tb_musicxml_measure
     size_t note_count;  /**< How many of them are its. */
 } tb_musicxml_measure;
 
+/** @brief No note, where the position of one among tb_musicxml_notes() is given. */
+#define TB_MUSICXML_NO_NOTE SIZE_MAX
+
 /** @brief What a note is. */
 typedef enum tb_musicxml_note_kind
 {
@@ -265,7 +268,26 @@ typedef struct tb_musicxml_note
     uint32_t actual_notes;      /**< In a tuplet, how many notes come in the time of */
     uint32_t normal_notes;      /**< this many: 3 and 2 in a triplet; 1 and 1 outside. */
     tb_text accidental;         /**< The accidental printed, as `sharp`; empty when none is. */
+    bool begins_tie;            /**< The file says that a tie begins here. */
+    bool ends_tie;              /**< The file says that a tie ends here. */
+    size_t tied_to;             /**< The note that its tie goes to, or #TB_MUSICXML_NO_NOTE. */
+    size_t tied_from;           /**< The note whose tie comes to it, or #TB_MUSICXML_NO_NOTE. */
 } tb_musicxml_note;
+
+/**
+ * @brief A slur or a tuplet: what reaches from one note to another.
+ *
+ * Its ends are positions among tb_musicxml_notes(). One that the file begins
+ * and never ends, or the reverse, as a slur into a second ending, has
+ * #TB_MUSICXML_NO_NOTE for the end it lacks.
+ */
+typedef struct tb_musicxml_span
+{
+    size_t first_note; /**< The note it begins at. */
+    size_t last_note;  /**< The note it ends at. */
+    uint32_t number;   /**< The number the file tells it from others by, 1 to 16. */
+    tb_xml_node node;  /**< The element that begins it, or ends it when nothing does. */
+} tb_musicxml_span;
 
 /**
  * @brief Read a score from a file's bytes.
@@ -378,6 +400,40 @@ TB_API bool tb_musicxml_find_measure(const tb_musicxml_score *score, tb_fraction
  */
 TB_API bool tb_musicxml_written_length(tb_musicxml_note_type type, uint32_t dots,
                                        tb_fraction *length);
+
+/**
+ * @brief How long a note sounds with all the notes it is tied to after it.
+ *
+ * A note's `duration` is its own. A note with a `tied_from` is not struck
+ * again: what is played begins at the first note of a tie and lasts this long,
+ * to the end of the last.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param note A position among the part's tb_musicxml_notes(); anything else is a contract
+ * violation.
+ * @param[out] length Required; quarter notes, unchanged on failure.
+ * @return false when the length is beyond what can be held.
+ */
+TB_API bool tb_musicxml_tied_length(const tb_musicxml_score *score, size_t part, size_t note,
+                                    tb_fraction *length);
+
+/** @brief The slurs of a part, in the order they begin.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_span *tb_musicxml_slurs(const tb_musicxml_score *score, size_t part,
+                                                 size_t *count);
+
+/** @brief The tuplets drawn in a part, in the order they begin: one in another comes after it.
+ *
+ * These are brackets and numbers to draw. How long notes last is theirs to say.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_span *tb_musicxml_tuplets(const tb_musicxml_score *score, size_t part,
+                                                   size_t *count);
 
 /* -------------------------------------------------------------------------
  * Keys, time signatures, clefs and transpositions.
