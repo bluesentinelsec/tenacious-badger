@@ -73,9 +73,35 @@ them, a sequencer, a keyboard or a game, no instrument knows.
 | Type | What it is |
 | --- | --- |
 | `subtractive` | Two oscillators, one of them up to seven out of tune with each other, a square an octave below, noise, drive, a filter with an envelope and a slow oscillator |
+| `c64` | The Commodore 64: triangle, sawtooth, a pulse whose width moves, noise; a second oscillator that syncs or rings; a filter |
+| `gameboy` | The Game Boy: four pulses, waves of 32 steps, noise of two lengths |
+| `nes` | The Nintendo Entertainment System: four pulses, a triangle of 32 steps, noise of two lengths, recordings told as steps |
+| `snes` | The Super Nintendo: a small recording in blocks of 4 bits a sample, read by a soft curve |
+| `genesis` | The Sega Genesis's FM: four operators in eight arrangements |
+| `psg` | The Genesis's and the Master System's squares and noise |
+| `opl` | MS-DOS sound cards' FM: two or four operators of eight waves |
+| `pc_speaker` | The speaker of early PCs |
 
 A program lists them, with the name, unit, range and normal value of every parameter, through
 `tb_instrument_types_at`.
+
+#### The chips
+
+These make sound as the chips did: each from its own steps, shift registers, operators or blocks, which
+the tests hold to what is documented of them. They are not emulators, and none has the limits of its
+machine: a chip plays up to 64 notes at once, at any rate, with bends, and through any effects. What
+each does unlike its machine is written at the top of its source.
+
+- **A step of a wave folds nothing back.** What falls between two frames is drawn with the tones that
+  the rate has room for.
+- **Fast chords** are `arpeggio_1`, `arpeggio_2` and `arpeggio_rate`, and lasers and drums are `slide`
+  and `slide_time`, as those machines' programs made them.
+- **`authentic_pitch`** has a chip that divides a clock as far out of tune as it was. It is off unless
+  asked for.
+- **FM is set by operator**: `level_1` is how loud the first is, or how far it pushes others. Times to
+  fall are for the whole range of 96 dB.
+- **`snes`, and `delta` of `nes`, play samples** that the layer carries, and a small wave of the
+  engine's own when it carries none.
 
 ### A preset
 

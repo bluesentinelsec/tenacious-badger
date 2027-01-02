@@ -1457,6 +1457,14 @@ tb_instrument_reset
 tb_instrument_result_name
 tb_instrument_send
 tb_instrument_set
+tb_instrument_type_c64
+tb_instrument_type_gameboy
+tb_instrument_type_genesis
+tb_instrument_type_nes
+tb_instrument_type_opl
+tb_instrument_type_pc_speaker
+tb_instrument_type_psg
+tb_instrument_type_snes
 tb_instrument_type_subtractive
 tb_instrument_types_add
 tb_instrument_types_at

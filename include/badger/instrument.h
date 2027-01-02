@@ -438,6 +438,36 @@ TB_API void tb_instrument_get_status(const tb_instrument *instrument, tb_instrum
 /** @brief Two waves, a third an octave below and noise, through a filter: `subtractive`.
  * @return Static, never NULL. */
 TB_API const tb_instrument_type *tb_instrument_type_subtractive(void);
+
+/** @brief A voice of the Commodore 64: `c64`. @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_c64(void);
+
+/** @brief A voice of the Game Boy, a pulse, a wave or noise: `gameboy`.
+ * @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_gameboy(void);
+
+/** @brief A voice of the Nintendo Entertainment System, a pulse, a triangle, noise or a stepped
+ * recording: `nes`. @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_nes(void);
+
+/** @brief A voice of the Super Nintendo, a small recording as it kept them: `snes`.
+ * @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_snes(void);
+
+/** @brief The FM of the Sega Genesis, four operators in eight arrangements: `genesis`. Its squares
+ * and noise are `psg`. @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_genesis(void);
+
+/** @brief The squares and noise of the Sega Genesis and the Master System: `psg`.
+ * @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_psg(void);
+
+/** @brief The FM of MS-DOS sound cards, two or four operators of eight waves: `opl`.
+ * @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_opl(void);
+
+/** @brief The speaker of early PCs: `pc_speaker`. @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_pc_speaker(void);
 /** @} */
 
 #endif

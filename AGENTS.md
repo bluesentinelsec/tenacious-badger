@@ -1321,6 +1321,8 @@ Tests and agents may run on the author's real devices.
 | Rack | A sound graph at work: it is given the sound of its inputs and writes that of its outputs |
 | Bus | A node of a sound graph where sounds meet |
 | Stem | The sound of one part of a mix, from an output of its own |
+| Operator (of FM) | A wave with its own loudness, which is heard or pushes the phase of others |
+| Arpeggio (of a chip) | One voice going round the notes of a chord many times a second |
 
 ## Open Questions
 

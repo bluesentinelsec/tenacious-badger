@@ -41,7 +41,12 @@ const char *tb_instrument_result_name(tb_instrument_result result)
 
 tb_instrument_types *tb_instrument_types_create(const tb_allocator *allocator)
 {
-    const tb_instrument_type *const engine[] = {tb_instrument_type_subtractive()};
+    const tb_instrument_type *const engine[] = {
+        tb_instrument_type_subtractive(), tb_instrument_type_c64(),
+        tb_instrument_type_gameboy(),     tb_instrument_type_nes(),
+        tb_instrument_type_snes(),        tb_instrument_type_genesis(),
+        tb_instrument_type_psg(),         tb_instrument_type_opl(),
+        tb_instrument_type_pc_speaker()};
     const tb_blocks blocks = tb_blocks_make(allocator);
     tb_instrument_types *const types = TB_BLOCKS_NEW(&blocks, tb_instrument_types);
     types->blocks = blocks;
