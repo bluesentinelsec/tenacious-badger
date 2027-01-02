@@ -33,6 +33,36 @@ void tb_mx_read_tie(const tb_xml_document *document, tb_xml_node node, tb_musicx
     note->ends_tie = note->ends_tie || tb_text_equal(type, TB_TEXT("stop"));
 }
 
+/* Read the tremolo among the ornaments of a note. */
+static void tb_mx_read_tremolo(const tb_xml_document *document, tb_xml_node ornaments,
+                               tb_musicxml_note *note)
+{
+    const tb_xml_node node = tb_xml_child(document, ornaments, TB_TEXT("tremolo"));
+    tb_fraction marks = TB_FRACTION_ZERO;
+    tb_text type = TB_TEXT("");
+    if (node == TB_XML_NO_NODE)
+    {
+        return;
+    }
+    type = tb_mx_attribute_of(document, node, TB_TEXT("type"));
+    note->tremolo = TB_MUSICXML_TREMOLO_SINGLE;
+    if (tb_text_equal(type, TB_TEXT("start")))
+    {
+        note->tremolo = TB_MUSICXML_TREMOLO_START;
+    }
+    else if (tb_text_equal(type, TB_TEXT("stop")))
+    {
+        note->tremolo = TB_MUSICXML_TREMOLO_STOP;
+    }
+    else if (tb_text_equal(type, TB_TEXT("unmeasured")))
+    {
+        note->tremolo = TB_MUSICXML_TREMOLO_UNMEASURED;
+    }
+    /* The schema has it from 0 to 8. */
+    (void)tb_fraction_from_text(tb_mx_trim(tb_xml_text(document, node)), &marks);
+    note->tremolo_marks = (uint32_t)marks.numerator;
+}
+
 void tb_mx_read_notations(const tb_xml_document *document, tb_mx_part *part, tb_xml_node node,
                           tb_musicxml_note *note)
 {
@@ -55,6 +85,11 @@ void tb_mx_read_notations(const tb_xml_document *document, tb_mx_part *part, tb_
         else if (tb_text_equal(name, TB_TEXT("fermata")))
         {
             note->has_fermata = true;
+        }
+        else if (tb_text_equal(name, TB_TEXT("ornaments")) &&
+                 note->tremolo == TB_MUSICXML_TREMOLO_NONE)
+        {
+            tb_mx_read_tremolo(document, child, note);
         }
     }
 }

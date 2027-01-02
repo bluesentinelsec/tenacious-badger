@@ -94,6 +94,7 @@ typedef enum tb_mx_field
     TB_MX_FIELD_REST,
     TB_MX_FIELD_DURATION,
     TB_MX_FIELD_TIE,
+    TB_MX_FIELD_INSTRUMENT,
     TB_MX_FIELD_VOICE,
     TB_MX_FIELD_TYPE,
     TB_MX_FIELD_DOT,
@@ -106,22 +107,10 @@ typedef enum tb_mx_field
 } tb_mx_field;
 
 /* In the order the schema holds them to, by which each is sought only after the last. */
-static const char *const tb_mx_field_names[TB_MX_FIELD_COUNT] = {"grace",
-                                                                 "cue",
-                                                                 "chord",
-                                                                 "pitch",
-                                                                 "unpitched",
-                                                                 "rest",
-                                                                 "duration",
-                                                                 "tie",
-                                                                 "voice",
-                                                                 "type",
-                                                                 "dot",
-                                                                 "accidental",
-                                                                 "time-modification",
-                                                                 "notehead",
-                                                                 "staff",
-                                                                 "notations"};
+static const char *const tb_mx_field_names[TB_MX_FIELD_COUNT] = {
+    "grace",    "cue",        "chord",    "pitch", "unpitched", "rest",       "duration",
+    "tie",      "instrument", "voice",    "type",  "dot",       "accidental", "time-modification",
+    "notehead", "staff",      "notations"};
 
 static const char *const tb_mx_type_names[] = {"1024th", "512th", "256th",  "128th",   "64th",
                                                "32nd",   "16th",  "eighth", "quarter", "half",
@@ -244,6 +233,8 @@ static tb_musicxml_result tb_mx_read_field(const tb_mx_cursor *cursor, tb_mx_par
     case TB_MX_FIELD_TIE:
         tb_mx_read_tie(document, node, note);
         break;
+    case TB_MX_FIELD_INSTRUMENT:
+        return tb_mx_read_instrument_of(cursor, part, node, note);
     case TB_MX_FIELD_VOICE:
         note->voice = tb_mx_trim(tb_xml_text(document, node));
         break;
@@ -322,6 +313,7 @@ static tb_musicxml_result tb_mx_read_note(tb_mx_cursor *cursor, tb_mx_part *part
     note->voice = TB_TEXT("1");
     note->staff = 1;
     note->actual_notes = 1;
+    note->instrument = TB_MUSICXML_NO_INSTRUMENT;
     note->tied_to = TB_MUSICXML_NO_NOTE;
     note->tied_from = TB_MUSICXML_NO_NOTE;
     note->normal_notes = 1;
@@ -335,6 +327,10 @@ static tb_musicxml_result tb_mx_read_note(tb_mx_cursor *cursor, tb_mx_part *part
             return result;
         }
         from = field == TB_MX_FIELD_COUNT ? from : field;
+    }
+    if (note->instrument == TB_MUSICXML_NO_INSTRUMENT && part->instrument_count == 1)
+    {
+        note->instrument = 0;
     }
     return tb_mx_place_note(cursor, note);
 }
@@ -559,8 +555,9 @@ tb_musicxml_result tb_mx_read_notes(tb_musicxml_score *score, tb_arena *arena,
     }
     for (size_t part = 0; part < score->part_count; part++)
     {
-        tb_musicxml_result result = TB_MUSICXML_OK;
-        if (score->parts[part].measures != NULL)
+        tb_musicxml_result result =
+            tb_mx_read_instruments(score->document, &score->parts[part], arena, error);
+        if (result == TB_MUSICXML_OK && score->parts[part].measures != NULL)
         {
             result = tb_mx_read_part(score, &score->parts[part], arena, error);
         }

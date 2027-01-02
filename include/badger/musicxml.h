@@ -92,7 +92,8 @@ typedef enum tb_musicxml_fault
     TB_MUSICXML_FAULT_CHORD,          /**< A note joins a chord where there is none to join. */
     TB_MUSICXML_FAULT_POSITION,       /**< Time goes back to before the measure began. */
     TB_MUSICXML_FAULT_RANGE,          /**< A number is beyond what can be held. */
-    TB_MUSICXML_FAULT_REPEAT          /**< A repeat, an ending or a jump leads nowhere. */
+    TB_MUSICXML_FAULT_REPEAT,         /**< A repeat, an ending or a jump leads nowhere. */
+    TB_MUSICXML_FAULT_INSTRUMENT_REFERENCE /**< A note is for no instrument of its part. */
 } tb_musicxml_fault;
 
 /** @brief Room for a name or a value in an error, with its terminator. */
@@ -200,6 +201,31 @@ typedef struct tb_musicxml_measure
     size_t note_count;  /**< How many of them are its. */
 } tb_musicxml_measure;
 
+/**
+ * @brief An instrument of a part, as a program that plays it should sound.
+ *
+ * A part mostly has one. A drummer's has one for each drum, and a doubler's one
+ * for each horn. Its texts are the score's. The numbers are the file's, which
+ * counts all of MIDI from 1: one more than what is sent.
+ */
+typedef struct tb_musicxml_instrument
+{
+    tb_text id;    /**< Its ID. */
+    tb_text name;  /**< Its name: `Acoustic Snare`. */
+    tb_text sound; /**< What it sounds like, of the format's list: `wind.reed.saxophone.alto`;
+                        empty when the file does not say. */
+    uint32_t midi_channel;   /**< The channel, 1 to 16; 0 when the file does not say. */
+    uint32_t midi_bank;      /**< The bank, 1 to 16384; or 0. */
+    uint32_t midi_program;   /**< The program, 1 to 128; or 0. */
+    uint32_t midi_unpitched; /**< The note that a drum is played by, 1 to 128; or 0. */
+    tb_fraction volume;      /**< A percentage of the loudest; 100 when the file does not say. */
+    tb_fraction pan;         /**< Degrees from straight ahead, -90 at the left; or 0. */
+    tb_xml_node node;        /**< Its `score-instrument` element. */
+} tb_musicxml_instrument;
+
+/** @brief No instrument, where the position of one among tb_musicxml_instruments() is given. */
+#define TB_MUSICXML_NO_INSTRUMENT SIZE_MAX
+
 /** @brief No note, where the position of one among tb_musicxml_notes() is given. */
 #define TB_MUSICXML_NO_NOTE SIZE_MAX
 
@@ -230,6 +256,17 @@ typedef enum tb_musicxml_note_type
     TB_MUSICXML_TYPE_LONG,    /**< Four. */
     TB_MUSICXML_TYPE_MAXIMA   /**< Eight. */
 } tb_musicxml_note_type;
+
+/** @brief How a note is repeated fast. */
+typedef enum tb_musicxml_tremolo
+{
+    TB_MUSICXML_TREMOLO_NONE,      /**< It is not. */
+    TB_MUSICXML_TREMOLO_SINGLE,    /**< By itself. */
+    TB_MUSICXML_TREMOLO_START,     /**< In turns with the note that the next STOP is at. Both are
+                                        written as long as the two of them last. */
+    TB_MUSICXML_TREMOLO_STOP,      /**< It is the second of such a pair. */
+    TB_MUSICXML_TREMOLO_UNMEASURED /**< As fast as can be: a drum's roll. */
+} tb_musicxml_tremolo;
 
 /**
  * @brief A note, or a rest.
@@ -270,11 +307,16 @@ typedef struct tb_musicxml_note
     uint32_t normal_notes;      /**< this many: 3 and 2 in a triplet; 1 and 1 outside. */
     tb_text accidental;         /**< The accidental printed, as `sharp`; empty when none is. */
     tb_text notehead;           /**< The head it is drawn with, as `slash`; empty for the usual. */
-    bool has_fermata;           /**< It is held: a fermata is over it, or under it. */
-    bool begins_tie;            /**< The file says that a tie begins here. */
-    bool ends_tie;              /**< The file says that a tie ends here. */
-    size_t tied_to;             /**< The note that its tie goes to, or #TB_MUSICXML_NO_NOTE. */
-    size_t tied_from;           /**< The note whose tie comes to it, or #TB_MUSICXML_NO_NOTE. */
+    size_t instrument;          /**< Which of tb_musicxml_instruments() it is for: the one it names,
+                                     or the part's only one; #TB_MUSICXML_NO_INSTRUMENT when the file
+                                     does not say. */
+    tb_musicxml_tremolo tremolo; /**< How it is repeated. */
+    uint32_t tremolo_marks;      /**< Strokes through its stem, 0 to 8: 3 repeats it in 32nds. */
+    bool has_fermata;            /**< It is held: a fermata is over it, or under it. */
+    bool begins_tie;             /**< The file says that a tie begins here. */
+    bool ends_tie;               /**< The file says that a tie ends here. */
+    size_t tied_to;              /**< The note that its tie goes to, or #TB_MUSICXML_NO_NOTE. */
+    size_t tied_from;            /**< The note whose tie comes to it, or #TB_MUSICXML_NO_NOTE. */
 } tb_musicxml_note;
 
 /**
@@ -420,6 +462,14 @@ TB_API bool tb_musicxml_written_length(tb_musicxml_note_type type, uint32_t dots
 TB_API bool tb_musicxml_tied_length(const tb_musicxml_score *score, size_t part, size_t note,
                                     tb_fraction *length);
 
+/** @brief The instruments of a part, in the order of the file.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_instrument *tb_musicxml_instruments(const tb_musicxml_score *score,
+                                                             size_t part, size_t *count);
+
 /** @brief The slurs of a part, in the order they begin.
  * @param score Required.
  * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
@@ -550,6 +600,25 @@ TB_API const tb_musicxml_transposition *tb_musicxml_transpositions(const tb_musi
  */
 TB_API const tb_musicxml_key *tb_musicxml_key_at(const tb_musicxml_score *score, size_t part,
                                                  uint32_t staff, tb_fraction time);
+
+/**
+ * @brief Find how a note would be read if no accidental were printed at it.
+ *
+ * An accidental holds for its line or space until the measure ends; without one
+ * the key signature holds. A note needs an accidental where its `alter` is
+ * another than this, unless it is tied from the measure before, which needs none
+ * and after which the key holds again. What is found is of the notes' pitches and
+ * not of what the file prints, so that a file without accidentals has them.
+ *
+ * It looks back through the note's measure, and no further.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param note A position among the part's tb_musicxml_notes(); anything else is a contract
+ * violation.
+ * @return Semitones, as a note's `alter`; 0 for a note without pitch and a rest.
+ */
+TB_API tb_fraction tb_musicxml_alter_in_force(const tb_musicxml_score *score, size_t part,
+                                              size_t note);
 
 /** @brief The time signature that holds on a staff at a time.
  * @param score Required.

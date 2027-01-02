@@ -1698,6 +1698,7 @@ tb_module_result_name
 tb_module_runtime
 tb_mouse_button_name
 tb_move_and_slide2d
+tb_musicxml_alter_in_force
 tb_musicxml_chord_at
 tb_musicxml_chord_kind_name
 tb_musicxml_chords
@@ -1712,6 +1713,7 @@ tb_musicxml_find_measure
 tb_musicxml_find_note
 tb_musicxml_find_part
 tb_musicxml_info_of
+tb_musicxml_instruments
 tb_musicxml_key_at
 tb_musicxml_keys
 tb_musicxml_mark_is_for

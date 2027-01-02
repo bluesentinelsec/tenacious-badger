@@ -679,6 +679,50 @@ const tb_musicxml_key *tb_musicxml_key_at(const tb_musicxml_score *score, size_t
                                                    sizeof(tb_musicxml_key), staff, time);
 }
 
+/* Whether a note is the end of a tie from the measure before, by itself or with others between: its
+ * accidental is that of the note it is tied to, and holds for no other. */
+static bool tb_mx_is_carried_over(const tb_musicxml_note *notes, const tb_musicxml_note *note)
+{
+    const size_t measure = note->measure;
+    while (note->tied_from != TB_MUSICXML_NO_NOTE && notes[note->tied_from].measure == measure)
+    {
+        note = &notes[note->tied_from];
+    }
+    return note->tied_from != TB_MUSICXML_NO_NOTE;
+}
+
+tb_fraction tb_musicxml_alter_in_force(const tb_musicxml_score *score, size_t part, size_t note)
+{
+    const tb_fraction zero = TB_FRACTION_ZERO;
+    const tb_musicxml_note *notes = NULL;
+    const tb_musicxml_note *read = NULL;
+    const tb_musicxml_key *key = NULL;
+    TB_ASSERT(score != NULL && part < score->part_count && note < score->parts[part].note_count);
+    notes = score->parts[part].notes;
+    read = &notes[note];
+    if (read->kind != TB_MUSICXML_PITCHED)
+    {
+        return zero;
+    }
+    key = tb_musicxml_key_at(score, part, read->staff, read->onset);
+    for (size_t index = note; index > 0 && notes[index - 1].measure == read->measure; index--)
+    {
+        const tb_musicxml_note *const before = &notes[index - 1];
+        if (key != NULL && tb_fraction_compare(before->onset, key->place.onset) < 0)
+        {
+            /* The key changed since. */
+            break;
+        }
+        if (before->kind == TB_MUSICXML_PITCHED && before->step == read->step &&
+            before->octave == read->octave && before->staff == read->staff &&
+            !tb_mx_is_carried_over(notes, before))
+        {
+            return before->alter;
+        }
+    }
+    return key != NULL ? key->alters[tb_mx_letter(read->step)] : zero;
+}
+
 const tb_musicxml_time *tb_musicxml_time_at(const tb_musicxml_score *score, size_t part,
                                             uint32_t staff, tb_fraction time)
 {

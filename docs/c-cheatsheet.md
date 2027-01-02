@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3360 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3362 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2222,6 +2222,7 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `bool tb_musicxml_find_measure(const tb_musicxml_score *score, tb_fraction time, size_t *index)`: Find the measure a time is in, by binary search
 - `bool tb_musicxml_written_length(tb_musicxml_note_type type, uint32_t dots, tb_fraction *length)`: How long a written note is, before a tuplet changes it
 - `bool tb_musicxml_tied_length(score, part, note, length)`: How long a note sounds with all the notes it is tied to after it
+- `const tb_musicxml_instrument *tb_musicxml_instruments(score, part, count)`: The instruments of a part, in the order of the file
 - `const tb_musicxml_span *tb_musicxml_slurs(score, part, count)`: The slurs of a part, in the order they begin
 - `const tb_musicxml_span *tb_musicxml_tuplets(score, part, count)`: The tuplets drawn in a part, in the order they begin
 - `const tb_musicxml_key *tb_musicxml_keys(score, part, count)`: The key signatures of a part, in the order of time
@@ -2229,6 +2230,7 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `const tb_musicxml_clef *tb_musicxml_clefs(score, part, count)`: The clefs of a part, in the order of time, without those drawn in addition to another
 - `const tb_musicxml_transposition *tb_musicxml_transpositions(score, part, count)`: The transpositions of a part, in the order of time
 - `const tb_musicxml_key *tb_musicxml_key_at(score, part, staff, time)`: The key signature that holds on a staff at a time
+- `tb_fraction tb_musicxml_alter_in_force(const tb_musicxml_score *score, size_t part, size_t note)`: Find how a note would be read if no accidental were printed at it
 - `const tb_musicxml_time *tb_musicxml_time_at(score, part, staff, time)`: The time signature that holds on a staff at a time
 - `const tb_musicxml_clef *tb_musicxml_clef_at(score, part, staff, time)`: The clef that holds on a staff at a time
 - `const tb_musicxml_transposition *tb_musicxml_transposition_at(score, part, staff, time)`: The transposition that holds on a staff at a time
