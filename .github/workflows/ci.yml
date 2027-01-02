@@ -335,6 +335,7 @@ jobs:
             os: ubuntu-26.04
             compiler: GCC
             cc: gcc
+            configuration: Debug
           - platform: Linux
             os: ubuntu-26.04
             compiler: Clang
@@ -348,6 +349,9 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx || (matrix.cc == 'gcc' && 'g++' || matrix.cc) }}
+      # One compiler builds Debug, which has sources that Release leaves out: the
+      # Ruby debugger.
+      CONFIGURATION: ${{ matrix.configuration || 'Release' }}
       CMAKE_GENERATOR: ${{ matrix.platform == 'Windows' && 'Visual Studio 18 2026' || 'Unix Makefiles' }}
       CMAKE_GENERATOR_PLATFORM: ${{ matrix.platform == 'Windows' && 'x64' || '' }}
     steps:
@@ -357,16 +361,18 @@ jobs:
       # The project is C17 and is shipped as C. This compiles, links and tests the
       # same sources as C++20 (decision 0058). Nothing of it is packaged.
       - name: Configure every source to be compiled as C++
+        shell: bash
         run: >
-          cmake -S . -B build/cpp -DCMAKE_BUILD_TYPE=Release -DTB_BUILD_AS_CPP=ON
+          cmake -S . -B build/cpp -DCMAKE_BUILD_TYPE="$CONFIGURATION" -DTB_BUILD_AS_CPP=ON
           -DTB_WINDOWS_SELF_SIGN=OFF
       - name: Build
         shell: bash
         run: >
-          cmake --build build/cpp --config Release
+          cmake --build build/cpp --config "$CONFIGURATION"
           --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
       - name: Test
-        run: ctest --test-dir build/cpp -C Release --output-on-failure --no-tests=error --parallel --timeout 300
+        shell: bash
+        run: ctest --test-dir build/cpp -C "$CONFIGURATION" --output-on-failure --no-tests=error --parallel --timeout 300
 
   benchmarks:
     name: Benchmarks against the base / ${{ matrix.platform }} / ${{ matrix.compiler }}

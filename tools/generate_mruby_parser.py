@@ -135,7 +135,8 @@ def make_engine_code(generated, digest):
     text = LINE_DIRECTIVE.sub('', generated)
     text = rewrite_skeleton(text)
     text = mruby_config.unifdef(text, 'y.tab.c')
-    return record_line(digest) + text
+    # C asks that a file end with a newline, and lrama's skeleton does not.
+    return record_line(digest) + text.rstrip('\n') + '\n'
 
 
 def check():
