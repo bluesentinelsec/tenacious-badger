@@ -218,7 +218,7 @@ static void render_in_blocks(tb_instrument *instrument, const tb_music_event *ev
     size_t next = 0;
     for (size_t at = 0; at < frames; at += block)
     {
-        tb_music_event now[130] = {{TB_MUSIC_NOTE_ON}};
+        tb_music_event now[130] = TB_ZERO;
         size_t taken = 0;
         const size_t size = block < frames - at ? block : frames - at;
         while (next < count && events[next].frame < at + size)
@@ -235,7 +235,7 @@ static void render_in_blocks(tb_instrument *instrument, const tb_music_event *ev
 TB_TEST(instrument, the_size_of_blocks_changes_no_sample)
 {
     static const size_t blocks[] = {1, 7, 32, 63, 256, 479, 4096};
-    tb_music_event events[130] = {{TB_MUSIC_NOTE_ON}};
+    tb_music_event events[130] = TB_ZERO;
     const size_t count = passage(events);
     const size_t frames = 20 * 1777 + 4000;
     tb_instrument_preset *const preset = preset_of(NULL, "subtractive");
@@ -265,7 +265,7 @@ TB_TEST(instrument, the_size_of_blocks_changes_no_sample)
 
 TB_TEST(instrument, after_a_reset_it_is_as_new)
 {
-    tb_music_event events[130] = {{TB_MUSIC_NOTE_ON}};
+    tb_music_event events[130] = TB_ZERO;
     const size_t count = passage(events);
     tb_instrument_preset *const preset = preset_of(NULL, "subtractive");
     set_value(preset, "noise_level", 0.3f);
@@ -613,7 +613,7 @@ TB_TEST(instrument, rendering_allocates_nothing)
 {
     tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
-    tb_music_event events[130] = {{TB_MUSIC_NOTE_ON}};
+    tb_music_event events[130] = TB_ZERO;
     const size_t count = passage(events);
     tb_instrument_preset *const preset = preset_of(NULL, "subtractive");
     tb_instrument *instrument = NULL;
@@ -693,7 +693,7 @@ TB_TEST(instrument, a_rate_out_of_range_is_refused)
 
 TB_TEST(instrument, every_form_of_a_preset_sounds_the_same)
 {
-    tb_music_event events[130] = {{TB_MUSIC_NOTE_ON}};
+    tb_music_event events[130] = TB_ZERO;
     const size_t count = passage(events);
     tb_instrument_types *const types = tb_instrument_types_create(NULL);
     tb_instrument_preset *const preset = preset_of(NULL, "subtractive");
@@ -731,7 +731,7 @@ TB_TEST(instrument, every_form_of_a_preset_sounds_the_same)
 
 TB_TEST(instrument, a_faulty_one_leaves_the_others_as_they_are)
 {
-    tb_music_event events[130] = {{TB_MUSIC_NOTE_ON}};
+    tb_music_event events[130] = TB_ZERO;
     const size_t count = passage(events);
     tb_instrument_preset *const sound = preset_of(NULL, "subtractive");
     tb_instrument_preset *const broken = preset_of(&probe, "probe");
