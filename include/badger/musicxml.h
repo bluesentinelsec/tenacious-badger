@@ -893,6 +893,102 @@ TB_API tb_musicxml_result tb_musicxml_unfold(const tb_musicxml_score *score,
 TB_API const tb_musicxml_passage *tb_musicxml_passage_at(const tb_musicxml_order *order,
                                                          tb_fraction played, tb_fraction *written);
 
+/* -------------------------------------------------------------------------
+ * Playback: what sounds, when, in seconds.
+ * ------------------------------------------------------------------------- */
+
+/** @brief From when on a score is played at a tempo. */
+typedef struct tb_musicxml_tempo
+{
+    tb_fraction played; /**< When it begins as the score is played, in quarter notes. */
+    double seconds;     /**< The same in seconds. */
+    tb_fraction tempo;  /**< Quarter notes a minute. */
+} tb_musicxml_tempo;
+
+/** @brief A note that is struck, and held for all it is tied to. */
+typedef struct tb_musicxml_event
+{
+    double seconds;       /**< When it is struck, in seconds from the beginning. */
+    double duration;      /**< How many seconds it is held; 0 for a grace note. */
+    tb_fraction played;   /**< When it is struck as the score is played, in quarter notes. */
+    tb_fraction quarters; /**< How many quarter notes it is held. */
+    size_t part;          /**< The position of its part. */
+    size_t note;          /**< Its position among tb_musicxml_notes() of the part: its voice, staff
+                               and measure, and the pitch it is `sounding` at. */
+    uint32_t time;        /**< Which time its music is played, from 1. */
+} tb_musicxml_event;
+
+/** @brief How a score is played where it does not say. Zeros are the defaults. */
+typedef struct tb_musicxml_playing
+{
+    double tempo;     /**< Quarter notes a minute until the score gives a tempo; 0 for 120. */
+    bool is_straight; /**< Play even notes where the score asks for swing. */
+} tb_musicxml_playing;
+
+/**
+ * @brief A score as it is played.
+ *
+ * All of it is worked out. Reading it allocates nothing and takes no lock, so
+ * that an audio callback may walk its events.
+ */
+typedef struct tb_musicxml_playback
+{
+    tb_musicxml_order order;         /**< The order its music is played in. */
+    const tb_musicxml_tempo *tempos; /**< At least one, the first at 0, in the order of time. */
+    size_t tempo_count;              /**< How many there are. */
+    /** In the order they are struck; those struck together by part, and then as they are written.
+     * NULL when there are none. */
+    const tb_musicxml_event *events;
+    size_t event_count; /**< How many there are. */
+    double duration;    /**< How many seconds the whole lasts. */
+} tb_musicxml_playback;
+
+/** @brief The most events a playback may have. More are TB_MUSICXML_TOO_LARGE. */
+#define TB_MUSICXML_MOST_EVENTS ((size_t)1 << 22)
+
+/**
+ * @brief Work out what sounds when a score is played.
+ *
+ * It follows tb_musicxml_unfold(), and then:
+ * - The tempo is what the file says to play at, or the number of a metronome
+ *   mark where it says nothing more. Music that comes round again is at the
+ *   tempo it was written at.
+ * - Notes that are tied are one event, over a repeat and into an ending too.
+ * - Where the score asks for swing, what begins or ends on the second of two
+ *   notes is moved: an off-beat quarter as much as an eighth. Tuplets and
+ *   shorter notes are left alone.
+ * - Cue notes are not played. Fermatas and dynamics are the caller's to play.
+ * @param score Required.
+ * @param playing How to play what the score does not say, or NULL for the defaults.
+ * @param allocator Where memory to work in comes from until the call returns, or NULL for the heap.
+ * @param arena Required; what the playback is kept in. As it was when the call fails.
+ * @param[out] playback Required; empty on failure.
+ * @param[out] error Optional; what is wrong; result OK and reason "" when nothing is.
+ * @return OK; INVALID with #TB_MUSICXML_FAULT_REPEAT when a repeat, an ending or a jump leads
+ * nowhere; TOO_LARGE; or NO_MEMORY.
+ */
+TB_API tb_musicxml_result tb_musicxml_play(const tb_musicxml_score *score,
+                                           const tb_musicxml_playing *playing,
+                                           const tb_allocator *allocator, tb_arena *arena,
+                                           tb_musicxml_playback *playback,
+                                           tb_musicxml_error *error);
+
+/** @brief When something is played, in seconds, by its tempos.
+ * @param playback Required, and filled by tb_musicxml_play().
+ * @param played Quarter notes as the score is played. @return The seconds. */
+TB_API double tb_musicxml_seconds_at(const tb_musicxml_playback *playback, tb_fraction played);
+
+/** @brief How far the playing is at a time: tb_musicxml_seconds_at() the other way round.
+ * @param playback Required, and filled by tb_musicxml_play().
+ * @param seconds Seconds from the beginning. @return Quarter notes as the score is played. */
+TB_API double tb_musicxml_played_at(const tb_musicxml_playback *playback, double seconds);
+
+/** @brief Find the first event that is struck at a time or after it, by halves.
+ * @param playback Required, and filled by tb_musicxml_play().
+ * @param seconds Seconds from the beginning.
+ * @return Its position among the events, or their count when all are struck before. */
+TB_API size_t tb_musicxml_find_event(const tb_musicxml_playback *playback, double seconds);
+
 /**
  * @brief Name a result, for a log or a message: "invalid score", "unsupported".
  * @param result Any value; one that is no result is named "unknown result".

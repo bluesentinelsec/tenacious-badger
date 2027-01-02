@@ -1707,6 +1707,7 @@ tb_musicxml_concert_letter
 tb_musicxml_concert_pitch
 tb_musicxml_document
 tb_musicxml_fault_name
+tb_musicxml_find_event
 tb_musicxml_find_measure
 tb_musicxml_find_note
 tb_musicxml_find_part
@@ -1722,8 +1723,11 @@ tb_musicxml_notes
 tb_musicxml_part_at
 tb_musicxml_part_count
 tb_musicxml_passage_at
+tb_musicxml_play
+tb_musicxml_played_at
 tb_musicxml_read
 tb_musicxml_result_name
+tb_musicxml_seconds_at
 tb_musicxml_slurs
 tb_musicxml_tied_length
 tb_musicxml_time_at

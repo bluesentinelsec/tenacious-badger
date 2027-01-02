@@ -1,0 +1,23 @@
+chord 0 3 D major-seventh 0 4 7 11
+chord 3 3 E minor-seventh 0 3 7 10
+chord 6 2 A suspended-fourth 0 5 7 10
+chord 8 1 A dominant 0 4 7 10
+chord 9 3 D major-sixth 0 4 7 9
+chord 12 3 F+1 half-diminished /C 0 3 6 10
+chord 15 3 D major-minor 0 3 7 11
+passage 0 12 time 1
+passage 3 9 time 2
+passage 12 18 time 1
+tempo 0 90
+tempo 18 60
+note 0 3 72
+note 3 1 74
+note 4 4 69
+note 8 1 67
+note 9 3 72
+note 12 1 74
+note 13 4 69
+note 17 1 67
+note 18 2 70
+note 21 3 72
+milliseconds 18000
