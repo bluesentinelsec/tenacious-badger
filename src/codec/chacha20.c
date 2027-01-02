@@ -247,7 +247,12 @@ tb_stream_result tb_chacha20_open_stream(tb_stream *inner, const uint8_t key[TB_
             return told;
         }
     }
-    state = TB_ALLOCATOR_NEW(&resolved, tb_chacha20_stream);
+    state = (tb_chacha20_stream *)tb_allocator_try_calloc(&resolved, 1, sizeof(tb_chacha20_stream),
+                                                          TB_ALIGN_OF(tb_chacha20_stream));
+    if (state == NULL)
+    {
+        return TB_STREAM_NO_MEMORY;
+    }
     state->functions = TB_LITERAL(tb_stream_functions){
         .read_bytes = offered->read_bytes != NULL ? tb_chacha20_stream_read : NULL,
         .write_bytes = offered->write_bytes != NULL ? tb_chacha20_stream_write : NULL,

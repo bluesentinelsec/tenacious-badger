@@ -183,7 +183,13 @@ static tb_package_result tb_package_check_overlaps(tb_package *package)
     {
         return TB_PACKAGE_OK;
     }
-    order = TB_ALLOCATOR_NEW_ARRAY(&package->allocator, tb_package_record *, package->count);
+    order = (tb_package_record **)tb_allocator_try_calloc(&package->allocator, package->count,
+                                                          sizeof(tb_package_record *),
+                                                          TB_ALIGN_OF(tb_package_record *));
+    if (order == NULL)
+    {
+        return TB_PACKAGE_NO_MEMORY;
+    }
     for (size_t index = 0; index < package->count; index++)
     {
         order[index] = &package->records[index];
@@ -233,12 +239,19 @@ static tb_package_result tb_package_read_index(tb_package *package, uint64_t siz
         return TB_PACKAGE_TOO_LARGE;
     }
     package->count = (size_t)count;
-    package->records = TB_ALLOCATOR_NEW_ARRAY(&package->allocator, tb_package_record,
-                                              package->count == 0 ? 1 : package->count);
+    package->records = (tb_package_record *)tb_allocator_try_calloc(
+        &package->allocator, package->count == 0 ? 1 : package->count, sizeof(tb_package_record),
+        TB_ALIGN_OF(tb_package_record));
     /* Every name and its NUL fit in the index's own size. */
     package->names_capacity = (size_t)index_size + 1;
-    package->names = (char *)tb_allocator_alloc(&package->allocator, package->names_capacity, 1);
-    index = (unsigned char *)tb_allocator_alloc(&package->allocator, (size_t)index_size + 1, 1);
+    package->names =
+        (char *)tb_allocator_try_alloc(&package->allocator, package->names_capacity, 1);
+    index = (unsigned char *)tb_allocator_try_alloc(&package->allocator, (size_t)index_size + 1, 1);
+    if (package->records == NULL || package->names == NULL || index == NULL)
+    {
+        tb_allocator_free(&package->allocator, index, (size_t)index_size + 1, 1);
+        return TB_PACKAGE_NO_MEMORY;
+    }
     result = tb_package_read_at(package, index_offset, index, (size_t)index_size);
     if (result == TB_PACKAGE_OK && package->obfuscated)
     {
@@ -284,7 +297,12 @@ tb_package_result tb_package_open(tb_stream *source, const uint8_t *key,
     {
         return TB_PACKAGE_MALFORMED;
     }
-    opened = TB_ALLOCATOR_NEW(&resolved, tb_package);
+    opened = (tb_package *)tb_allocator_try_calloc(&resolved, 1, sizeof(tb_package),
+                                                   TB_ALIGN_OF(tb_package));
+    if (opened == NULL)
+    {
+        return TB_PACKAGE_NO_MEMORY;
+    }
     opened->source = *source;
     opened->allocator = resolved;
     result = tb_package_read_header(opened, key);
@@ -305,7 +323,8 @@ tb_package_result tb_package_open(tb_stream *source, const uint8_t *key,
             &opened->source, opened->key, tb_package_nonce, &resolved, &opened->restored);
         if (restored != TB_STREAM_OK)
         {
-            result = TB_PACKAGE_INPUT_FAILED;
+            result =
+                restored == TB_STREAM_NO_MEMORY ? TB_PACKAGE_NO_MEMORY : TB_PACKAGE_INPUT_FAILED;
         }
     }
     if (result != TB_PACKAGE_OK)

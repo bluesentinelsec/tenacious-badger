@@ -33,7 +33,8 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   `TB_STREAM_NO_MEMORY`, and a file of a mounted archive is `TB_VFS_NO_MEMORY`, where each ended the
   process. `tb_table_try_create`, `tb_inflater_try_create` and `tb_stream_try_open_memory` are new.
   `tb_package_open_entry` returns a `tb_package_result`, where it returned nothing: check it before
-  reading the stream.
+  reading the stream. `tb_package_open`, `tb_chacha20_open_stream` and the functions that mount a
+  package or a ZIP archive report it too.
 - **An archive of many directories is read right.** A directory's name could be copied from memory
   already given back, as the reader made room for it.
 

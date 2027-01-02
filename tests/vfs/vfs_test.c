@@ -16,6 +16,8 @@
 #include "badger/vfs.h"
 #include "badger/zip.h"
 
+#include "test_allocator.h"
+
 #include <stdbool.h>
 #include <string.h>
 
@@ -341,6 +343,48 @@ TB_TEST(vfs, an_archive_with_an_unsafe_name_is_not_mounted)
         TB_TEST_EXPECT_UINT(tb_vfs_mount_archive_memory(vfs, "", 0, bytes, length, NULL, 0), ==,
                             TB_VFS_UNSAFE_NAME);
         tb_vfs_destroy(vfs);
+        (void)tb_stream_close(&buffer);
+    }
+}
+
+/* Each allocation that a mount takes refused in turn: nothing is mounted or kept, and the next try
+ * is as the first. What a TAR archive is read with cannot report it. */
+TB_TEST(vfs, a_mount_without_memory_is_reported)
+{
+    static const archive_kind kinds[] = {ARCHIVE_PACKAGE, ARCHIVE_OBFUSCATED_PACKAGE, ARCHIVE_ZIP};
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(kinds); index++)
+    {
+        const uint8_t *const key = kinds[index] == ARCHIVE_OBFUSCATED_PACKAGE ? game_key : NULL;
+        size_t length = 0;
+        size_t refused = 0;
+        tb_stream buffer = {0};
+        tb_vfs_info info = TB_ZERO;
+        tb_test_allocator tracker = TB_ZERO;
+        const tb_allocator allocator = tb_test_allocator_start(&tracker);
+        tb_vfs *const vfs = tb_vfs_create(&allocator);
+        tb_vfs_result result = TB_VFS_NO_MEMORY;
+        const unsigned char *const bytes =
+            make_archive(kinds[index], files, TB_TEST_COUNT_OF(files), &buffer, &length);
+        TB_TEST_CONTEXT("%s", archive_names[kinds[index]]);
+        while (result == TB_VFS_NO_MEMORY && refused < 64)
+        {
+            tb_test_allocator_fail_after(&tracker, refused);
+            result = tb_vfs_mount_archive_memory(vfs, "data", 4, bytes, length, key, 0);
+            refused += result == TB_VFS_NO_MEMORY ? 1 : 0;
+            if (result == TB_VFS_NO_MEMORY)
+            {
+                /* The VFS, and the room for mounts that it may have made. */
+                TB_TEST_EXPECT_UINT(tracker.live_block_count, <=, 2);
+                TB_TEST_EXPECT_UINT(tb_vfs_query(vfs, "data", 4, &info), ==, TB_VFS_NOT_FOUND);
+            }
+        }
+        tb_test_allocator_stop_failing(&tracker);
+        TB_TEST_EXPECT_UINT(result, ==, TB_VFS_OK);
+        TB_TEST_EXPECT_UINT(refused, >=, 8);
+        TB_TEST_EXPECT_UINT(tb_vfs_query(vfs, "data/textures/rock.txt", 22, &info), ==, TB_VFS_OK);
+        tb_vfs_destroy(vfs);
+        TB_TEST_EXPECT_UINT(tracker.live_block_count, ==, 0);
+        TB_TEST_EXPECT_STRING(tracker.first_violation, ==, "none");
         (void)tb_stream_close(&buffer);
     }
 }

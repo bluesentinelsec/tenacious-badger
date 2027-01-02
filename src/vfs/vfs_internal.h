@@ -44,13 +44,13 @@ typedef struct tb_vfs_index
 void tb_vfs_index_init(tb_vfs_index *index, const tb_allocator *allocator);
 void tb_vfs_index_free(tb_vfs_index *index);
 
-/* Add a file or a directory. Its name must already be valid. */
-void tb_vfs_index_add(tb_vfs_index *index, const char *name, size_t length, tb_vfs_kind kind,
+/* Add a file or a directory. Its name must already be valid. false when there is no more memory. */
+bool tb_vfs_index_add(tb_vfs_index *index, const char *name, size_t length, tb_vfs_kind kind,
                       uint64_t size, uint64_t locator);
 
 /* Add the directories that names imply, sort, and merge names that repeat:
  * directories with directories, and files with files (the later wins). A
- * name that is both a file and a directory is MALFORMED. */
+ * name that is both a file and a directory is MALFORMED. Or NO_MEMORY. */
 tb_vfs_result tb_vfs_index_finish(tb_vfs_index *index);
 
 /* The node of a name, or NULL. The root is not a node. */

@@ -126,8 +126,11 @@ static tb_vfs_result tb_vfs_index_package(tb_vfs_mounted *archive, const uint8_t
         {
             return TB_VFS_UNSAFE_NAME;
         }
-        tb_vfs_index_add(&archive->index, entry.name, entry.name_length, TB_VFS_FILE, entry.size,
-                         index);
+        if (!tb_vfs_index_add(&archive->index, entry.name, entry.name_length, TB_VFS_FILE,
+                              entry.size, index))
+        {
+            return TB_VFS_NO_MEMORY;
+        }
     }
     return TB_VFS_OK;
 }
@@ -153,9 +156,12 @@ static tb_vfs_result tb_vfs_index_zip(tb_vfs_mounted *archive)
         {
             continue;
         }
-        tb_vfs_index_add(&archive->index, entry.name, entry.name_length,
-                         entry.type == TB_ZIP_DIRECTORY ? TB_VFS_DIRECTORY : TB_VFS_FILE,
-                         entry.size, index);
+        if (!tb_vfs_index_add(&archive->index, entry.name, entry.name_length,
+                              entry.type == TB_ZIP_DIRECTORY ? TB_VFS_DIRECTORY : TB_VFS_FILE,
+                              entry.size, index))
+        {
+            return TB_VFS_NO_MEMORY;
+        }
     }
     return TB_VFS_OK;
 }
@@ -183,16 +189,17 @@ static tb_vfs_result tb_vfs_index_tar(tb_vfs_mounted *archive)
             result = TB_VFS_UNSAFE_NAME;
             break;
         }
-        if (entry.type == TB_TAR_FILE)
+        if (entry.type != TB_TAR_FILE && entry.type != TB_TAR_DIRECTORY)
         {
-            /* The reader's offset is of the entry's own header; its data follows it. */
-            tb_vfs_index_add(&archive->index, entry.name, entry.name_length, TB_VFS_FILE,
-                             entry.size, tb_tar_reader_offset(reader) + TB_VFS_TAR_BLOCK);
+            continue;
         }
-        else if (entry.type == TB_TAR_DIRECTORY)
+        /* The reader's offset is of the entry's own header; a file's data follows it. */
+        if (!tb_vfs_index_add(&archive->index, entry.name, entry.name_length,
+                              entry.type == TB_TAR_FILE ? TB_VFS_FILE : TB_VFS_DIRECTORY,
+                              entry.size, tb_tar_reader_offset(reader) + TB_VFS_TAR_BLOCK))
         {
-            tb_vfs_index_add(&archive->index, entry.name, entry.name_length, TB_VFS_DIRECTORY, 0,
-                             0);
+            result = TB_VFS_NO_MEMORY;
+            break;
         }
     }
     tb_tar_reader_destroy(reader);
@@ -314,8 +321,14 @@ tb_vfs_result tb_vfs_archive_source(const tb_allocator *allocator, tb_stream *st
                                     const uint8_t *key, tb_vfs_source *source)
 {
     const tb_allocator resolved = tb_allocator_resolve(allocator);
-    tb_vfs_mounted *const archive = TB_ALLOCATOR_NEW(&resolved, tb_vfs_mounted);
+    tb_vfs_mounted *const archive = (tb_vfs_mounted *)tb_allocator_try_calloc(
+        &resolved, 1, sizeof(tb_vfs_mounted), TB_ALIGN_OF(tb_vfs_mounted));
     tb_vfs_result result = TB_VFS_OK;
+    if (archive == NULL)
+    {
+        (void)tb_stream_close(stream);
+        return TB_VFS_NO_MEMORY;
+    }
     archive->allocator = resolved;
     archive->stream = *stream;
     *stream = TB_LITERAL(tb_stream){0};
