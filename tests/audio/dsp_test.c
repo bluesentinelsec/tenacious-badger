@@ -317,7 +317,7 @@ TB_TEST(dsp, an_envelope_bends_restarts_and_ends_by_itself)
     (void)tb_envelope_render(&envelope, &desc, 1000.0f, wave, 1);
     TB_TEST_EXPECT(wave[0] > before && wave[0] < before + 0.1f);
     /* One whose every time is none is over at once. */
-    envelope = TB_LITERAL(tb_envelope){0};
+    envelope = TB_LITERAL(tb_envelope) TB_ZERO;
     tb_envelope_start(&envelope, &none, 48000.0f);
     TB_TEST_EXPECT_UINT(tb_envelope_render(&envelope, &none, 48000.0f, wave, 8), ==, 0);
 }
