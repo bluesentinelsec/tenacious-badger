@@ -133,16 +133,16 @@ Each part knows only those it is built on.
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| CHIP-01 | Platform-specific synthesis | Each family has its own generator model | High | Not met |
-| CHIP-02 | Unlimited modern polyphony | No mandatory historical channel limits | High | Not met |
-| CHIP-03 | Modern sample rates | Render at 44.1, 48, and 96 kHz | High | Not met |
-| CHIP-04 | Modern effects | Any chip instrument can use normal effects chains | High | Not met |
-| CHIP-05 | Parameter exposure | Chip-specific controls available through standard API | High | Not met |
-| CHIP-06 | Preset portability | Definitions load on all supported platforms | High | Not met |
-| CHIP-07 | Determinism | Identical offline output on same build/platform | High | Not met |
-| CHIP-08 | Reference comparison | Compare characteristic waveforms against reference fixtures | High | Not met |
-| CHIP-09 | Mixed synthesis | Chip and acoustic instruments play together | High | Not met |
-| CHIP-10 | Independent registration | Adding a chip family requires no mixer changes | High | Not met |
+| CHIP-01 | Platform-specific synthesis | Each family has its own generator model | High | Passed: eight types, each a generator of its own, `tests/instruments/chip_test.c` |
+| CHIP-02 | Unlimited modern polyphony | No mandatory historical channel limits | High | Passed: 64 notes, `tests/instruments/chip_test.c` |
+| CHIP-03 | Modern sample rates | Render at 44.1, 48, and 96 kHz | High | Passed: `tests/instruments/chip_test.c` |
+| CHIP-04 | Modern effects | Any chip instrument can use normal effects chains | High | Passed: `tests/instruments/chip_test.c` |
+| CHIP-05 | Parameter exposure | Chip-specific controls available through standard API | High | Passed: every control is a parameter of its type |
+| CHIP-06 | Preset portability | Definitions load on all supported platforms | High | Passed: `tests/instruments/chip_test.c`; CI runs it on the three platforms |
+| CHIP-07 | Determinism | Identical offline output on same build/platform | High | Passed: `tests/instruments/chip_test.c` |
+| CHIP-08 | Reference comparison | Compare characteristic waveforms against reference fixtures | High | Passed: steps, registers, duties, loudness, FM and waves beside what is documented, `tests/instruments/chip_test.c` |
+| CHIP-09 | Mixed synthesis | Chip and acoustic instruments play together | High | Partial: both are layers of one preset, and inputs of one graph; the example programs are to come |
+| CHIP-10 | Independent registration | Adding a chip family requires no mixer changes | High | Passed: a file and a registration |
 
 ## Effects
 
@@ -306,12 +306,12 @@ articulations, and kept as a file to be listened to.
 | Bass guitar, clean | Low end, pluck, fingers, mutes, slides, velocity, controlled decay | Not met |
 | Jazz drums | Kick, snare, closed and open hi-hat, ride and its bell, crash, toms, cross-stick, brushes; choke groups | Not met |
 | Lead synthesizer, jazz fusion | A smooth, singing tone, bends, vibrato, legato, a moving filter, chorus and delay | Not met |
-| Commodore 64 | Pulse, saw, triangle, noise and its filter | Not met |
-| Game Boy | Duty cycles, wave tables, noise | Not met |
-| NES | Pulse, triangle, noise and DPCM | Not met |
-| SNES | Small samples as its BRR kept them, with pitch modulation | Not met |
-| Sega Genesis | Four-operator FM, and PSG voices | Not met |
-| MS-DOS | The speaker, and two- and four-operator FM | Not met |
+| Commodore 64 | Pulse, saw, triangle, noise and its filter | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
+| Game Boy | Duty cycles, wave tables, noise | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
+| NES | Pulse, triangle, noise and DPCM | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
+| SNES | Small samples as its BRR kept them, with pitch modulation | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
+| Sega Genesis | Four-operator FM, and PSG voices | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
+| MS-DOS | The speaker, and two- and four-operator FM | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
 
 ## The programs that prove it
 
