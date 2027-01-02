@@ -60,6 +60,15 @@ typedef struct tb_audio_placed
     tb_spatial_source source;
 } tb_audio_placed;
 
+/* A program's own sound, and the unit that the mixer calls it through. */
+typedef struct tb_audio_unit
+{
+    struct tb_audio_unit *next;
+    void *context;
+    tb_mixer_unit *unit;
+    tb_mixer_voice voice;
+} tb_audio_unit;
+
 struct tb_audio
 {
     /* Where the facade and what it makes come from: its mixer, its sounds,
@@ -94,6 +103,7 @@ struct tb_audio
     bool no_cache;
     uint64_t use_counter;
     /* Music. */
+    tb_audio_unit *units;
     double music_buffer_seconds;
     struct tb_jobs *jobs;
     tb_audio_track *music;    /* The current track, or NULL. */
@@ -138,6 +148,12 @@ tb_audio_result tb_audio_decode_clip(tb_audio *audio, const char *path, tb_mixer
 tb_audio_result tb_audio_load_sound(tb_audio *audio, const char *path, tb_audio_sound **loaded);
 void tb_audio_settle_sound(tb_audio *audio, tb_audio_sound *sound);
 void tb_audio_trim_cache(tb_audio *audio);
+
+/* Let go of the units that no voice has; of all, once the mixer is gone. */
+void tb_audio_trim_units(tb_audio *audio);
+
+/* Whether the options of a play are within their ranges. */
+bool tb_audio_play_options_valid(const tb_audio_play_options *options);
 
 /* Music: a frame's work, its part of the status, and its end. */
 void tb_audio_music_update(tb_audio *audio, double seconds);

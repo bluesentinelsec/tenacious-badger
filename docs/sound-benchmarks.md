@@ -34,9 +34,9 @@ Each part knows only those it is built on.
 | --- | --- | --- | --- | --- |
 | API-01 | Independent consumption | External C17 program synthesizes audio using installed SDK | Critical | Not met |
 | API-02 | Primitive independence | Generate PCM without device, GUI, Ruby, or host | Critical | Not met |
-| API-03 | Productivity independence | Play sounds using facade without studio or scenes | Critical | Not met |
+| API-03 | Productivity independence | Play sounds using facade without studio or scenes | Critical | Met: `audio_unit.a_band_plays_on_the_music_volume_until_it_is_released`, with no scene, studio or command line |
 | API-04 | Composability | Mix custom DSP with built-in instruments and effects | Critical | Not met |
-| API-05 | Explicit ownership | Counting allocator validates resource lifetimes | Critical | Not met |
+| API-05 | Explicit ownership | Counting allocator validates resource lifetimes | Critical | Met: every allocation goes back to a counting allocator in the tests of bands, instruments, mixers and the facade |
 | API-06 | Error transparency | Invalid operations return actionable errors | Critical | Not met |
 | API-07 | Thread contracts | Every public function documents permitted threads | Critical | Not met |
 | API-08 | Runtime registration | Register a new instrument without editing core code | Critical | Met: `instrument` tests register a type from outside |
@@ -46,9 +46,9 @@ Each part knows only those it is built on.
 | API-12 | C17 portability | MSVC, GCC, Clang builds | Critical | Not met |
 | API-13 | C++ compatibility | Public headers and source compile under required C++ configurations | High | Not met |
 | API-14 | FFI compatibility | Python ctypes calls audio primitives | High | Not met |
-| API-15 | Independent allocation | Audio subsystem accepts its own allocator | Critical | Partial: instruments and oversamplers; `instrument.rendering_allocates_nothing` |
+| API-15 | Independent allocation | Audio subsystem accepts its own allocator | Critical | Met: `instrument.rendering_allocates_nothing`, `band.rendering_allocates_nothing_and_everything_is_given_back`, on a counting allocator |
 | API-16 | No hidden initialization | Instrument creation does not initialize unrelated systems | Critical | Not met |
-| API-17 | Configurable defaults | Replace any facade policy independently | Critical | Not met |
+| API-17 | Configurable defaults | Replace any facade policy independently | Critical | Partial: a band's types, allocator, rate, graph, player and instruments are each replaced alone (`band` tests); the same synthesizer three ways comes later |
 | API-18 | Data migration | Versioned instrument definitions migrate correctly | High | Met: `instrument_preset.an_older_file_is_brought_up_to_date` |
 | API-19 | Documentation | Doxygen and examples cover every public operation | High | Not met |
 | API-20 | Shared/static parity | Identical audio results from both library variants | High | Not met |
@@ -189,7 +189,7 @@ Each part knows only those it is built on.
 | SEQ-07 | Looping | No unintended gaps at loop boundaries | High | Met: `sequencer.a_loop_has_no_gap_and_does_not_drift`, a thousand times round |
 | SEQ-08 | Seeking | Correct note/controller state after seek | High | Met: `sequencer.a_jump_sets_everything_as_it_is_there` |
 | SEQ-09 | Pause/resume | No stuck notes | High | Met: `sequencer.a_pause_lets_go_and_playing_on_takes_up_again`, `sequencer.commands_at_random_leave_nothing_sounding` |
-| SEQ-10 | Instrument changes | Correct sound selection at event boundary | High | Partial: the change is an event at its frame, and comes before the notes there; what holds the instruments comes later |
+| SEQ-10 | Instrument changes | Correct sound selection at event boundary | High | Met: `band.a_change_of_instrument_takes_the_notes_from_there_on` |
 | SEQ-11 | Automation | Scheduled parameter changes | High | Met: `sequencer.a_slow_change_moves_in_steps_until_the_next` |
 | SEQ-12 | Deterministic playback | Same events produce same offline result | High | Met: `sequencer.advancing_takes_no_memory_and_repeats_itself` |
 | SEQ-13 | Event processors | Arpeggiators and transposers operate independently | High | Met: `event_processor.the_transposer_moves_notes_and_nothing_else`, `event_processor.types_are_registered_found_and_removed` |
@@ -277,13 +277,13 @@ Measured by `tb_bench` and by tests, on the hardware we own.
 
 | What | Target | Stands |
 | --- | --- | --- |
-| Internal format | 32-bit float | Not met |
+| Internal format | 32-bit float | Met: everything between a voice and the device is float, summed in double |
 | Rates | 44.1, 48 and 96 kHz; 48 kHz unless told otherwise | Not met |
 | Blocks | 64 to 2048 frames; 256 unless told otherwise | Not met |
-| Voices at once | 256 | Not met |
-| Instruments at once | 64 | Not met |
+| Voices at once | 256 | Met: 256 of a mixer take 1% to 13% of a core (`tb_bench mixer`) |
+| Instruments at once | 64 | Partial: 64 that rest take 6% of a core; 64 of the catalog with three notes each and their effects take about 80% (`tb_bench band`) |
 | Time to process a block | Below half of what the block lasts, in the worst case measured | Not met |
-| Allocations and waits in the callback | None | Not met |
+| Allocations and waits in the callback | None | Met: `band.rendering_allocates_nothing_and_everything_is_given_back`, `mixer` and `instrument` tests; nothing that renders takes a lock |
 | A synthesized preset | Under 64 KB | Met: `catalog.every_instrument_loads_and_is_small` |
 | A chip preset | Under 16 KB | Met: `catalog.every_instrument_loads_and_is_small` |
 | The catalog | Under 10 MB, with no library of samples to fetch | Met: `catalog.every_instrument_loads_and_is_small` |

@@ -1,0 +1,65 @@
+# Bands
+
+[`badger/band.h`](../include/badger/band.h) puts [instruments](synthesis.md), a
+[piece](sequences.md), live playing and a [mix](synthesis.md#routing) together. It is the
+productivity layer of music: each of the four is used alone as well, and a band hands out its own.
+
+```c
+tb_audio *audio = NULL;
+tb_band *band = NULL;
+tb_audio_open(NULL, &audio, NULL);
+const tb_band_options options = {.rate = (float)tb_audio_get_format(audio).sample_rate};
+tb_band_create(&options, &band);
+tb_band_add(band, "lead", "jazz-guitar", NULL);
+tb_band_add(band, "bass", "bass-guitar", NULL);
+tb_band_add(band, "drums", "jazz-drums", NULL);
+tb_audio_play_unit(audio, tb_band_render, band, NULL, NULL);
+tb_band_play(band, piece);
+/* ... once a frame: tb_audio_update(audio, seconds); ... */
+tb_audio_close(audio);      /* the sound first, */
+tb_band_destroy(band);      /* and then what makes it */
+```
+
+| Task | Calls | Which |
+| --- | --- | --- |
+| Add an instrument | 1 | `tb_band_add` |
+| Play a piece | 1 | `tb_band_play` |
+| Hear it | 1 | `tb_audio_play_unit`, or `tb_band_render` into any buffer |
+| Play a note by hand | 1 | `tb_band_send` |
+| Play from a MIDI keyboard | 1 | `tb_band_listen` |
+| Pause, seek, loop, slow down | 1 | the calls of `tb_band_sequencer` |
+
+## Parts
+
+A part has a name, a volume and a side, and plays the track of its own number. It has one or more
+instruments, each with a number, and one plays at a time.
+
+- **A change of instrument** in a piece, or a MIDI program, picks the one of its number for the
+  notes from there on. The one before keeps the notes it has until they end. All of them follow the
+  wheel, the pedal and the volume, so that whichever plays next has them where they are.
+- **A number that a part was not given** changes nothing, and is counted in the status.
+- **A parameter in a piece has a name**, and each instrument that has one of that name moves its own.
+  This holds over a preset that is replaced while the piece plays.
+
+## Live
+
+What is sent is heard in the next block, and nothing else is in between: a MIDI port that a part
+listens to is read by the thread that renders. Live notes have numbers of their own, so that no key
+ends a note of the piece. A part's wheel, pedal and volume are shared by both: give live playing a
+part of its own where the piece moves those.
+
+How soon a key is heard is up to the device. `tb_audio_options::period_frames` asks it for small
+buffers ([audio](audio.md)).
+
+## The mix
+
+Without a graph the parts are added up. `tb_band_make_graph` makes the usual one, a channel for each
+part, a room that they share and a limiter, for a program to change and to give to
+`tb_band_set_graph`. The first input of a graph is part 0, and so on, whatever they are called. A
+graph's outputs past `master` are stems, which `tb_band_process` writes.
+
+## What it costs
+
+Rendering allocates nothing and waits for nothing. On the machine that the engine is developed on, a
+part that plays three notes takes 1% to 3% of a core, its own effects included, and a part that
+rests 0.1%.

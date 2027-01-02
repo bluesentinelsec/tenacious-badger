@@ -391,6 +391,13 @@ TB_API void tb_instrument_destroy(tb_instrument *instrument);
 TB_API void tb_instrument_render(tb_instrument *instrument, const tb_music_event *events,
                                  size_t event_count, float *left, float *right, size_t frames);
 
+/** @brief Find a parameter by its name, in the preset that the next block is rendered with: for
+ * what knows names and no numbers, as a piece of music does. That block takes up no other.
+ * @param instrument Required. @param name As tb_instrument_preset_find().
+ * @return Its number, or one that no parameter has, which changes nothing.
+ * @par Threading Stage-owned: the rendering thread's. It neither allocates nor waits. */
+TB_API size_t tb_instrument_find_playing(tb_instrument *instrument, const char *name);
+
 /** @brief Send an event from the controlling thread: it happens at the beginning of the next block.
  * @param instrument Required. @param event Required; its frame means nothing.
  * @return false when 256 are waiting, and this one is dropped and counted.

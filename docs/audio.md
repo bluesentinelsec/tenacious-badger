@@ -357,7 +357,7 @@ does. Only then does what its context points to go.
 A clip is decoded whole before it plays. A **stream** is fed while it plays:
 `tb_mixer_stream_create` makes a ring of float frames in the mixer's channels,
 at a sample rate of the stream's own, which the mixer converts as it plays with a
-[resampler](instruments.md) (by linear interpolation where it is read at over four times its speed). One thread, the stream's *feeder*, writes
+[resampler](synthesis.md) (by linear interpolation where it is read at over four times its speed). One thread, the stream's *feeder*, writes
 frames with `tb_mixer_stream_write`, which never waits and never allocates:
 it takes what the ring has room for and says how many frames that was. One
 voice plays it (`tb_mixer_play_stream`, `tb_mixer_crossfade_stream`). The

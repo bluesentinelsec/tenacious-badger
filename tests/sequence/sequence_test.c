@@ -57,6 +57,19 @@ TB_TEST(sequence, keeps_what_it_is_given)
     tb_sequence_destroy(piece);
 }
 
+TB_TEST(sequence, a_change_that_names_no_length_is_at_once)
+{
+    tb_sequence *const piece = tb_sequence_create(NULL);
+    const tb_sequence_change pedal = {
+        .at = tb_sequence_time(1, 1), .kind = TB_MUSIC_SUSTAIN, .value = 1.0f};
+    (void)tb_sequence_add_track(piece, "one", NULL);
+    TB_TEST_REQUIRE_INT(tb_sequence_add_change(piece, 0, &pedal), ==, TB_SEQUENCE_OK);
+    TB_TEST_EXPECT_INT(
+        tb_fraction_compare(tb_sequence_change_at(piece, 0, 0).length, tb_sequence_time(0, 1)), ==,
+        0);
+    tb_sequence_destroy(piece);
+}
+
 TB_TEST(sequence, refuses_what_is_out_of_range)
 {
     tb_sequence *const piece = tb_sequence_create(NULL);

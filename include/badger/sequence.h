@@ -75,8 +75,8 @@ typedef struct tb_sequence_note
 typedef struct tb_sequence_change
 {
     tb_fraction at; /**< When. */
-    /** Over how long it goes from `from` to `value`; zero for at once, as a pedal and an
-     * instrument are. The next change of the same thing ends it. */
+    /** Over how long it goes from `from` to `value`; zero, or nothing set, for at
+     * once, as a pedal and an instrument are. The next change of the same thing ends it. */
     tb_fraction length;
     /** What: #TB_MUSIC_BEND, #TB_MUSIC_PRESSURE, #TB_MUSIC_EXPRESSION, #TB_MUSIC_MODULATION,
      * #TB_MUSIC_SUSTAIN, #TB_MUSIC_PARAMETER or #TB_MUSIC_INSTRUMENT. */

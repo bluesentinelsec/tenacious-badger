@@ -355,6 +355,7 @@ void tb_audio_close(tb_audio *audio)
     tb_audio_release_system(audio);
     tb_audio_music_wait(audio);
     tb_mixer_destroy(audio->mixer);
+    tb_audio_trim_units(audio);
     tb_audio_music_release(audio);
     for (size_t index = 0; index < audio->sound_count; index++)
     {
@@ -596,7 +597,7 @@ size_t tb_audio_unload(tb_audio *audio, const char *path)
  * Playing.
  * ------------------------------------------------------------------------- */
 
-static bool tb_audio_play_options_valid(const tb_audio_play_options *options)
+bool tb_audio_play_options_valid(const tb_audio_play_options *options)
 {
     return (unsigned)options->category < TB_AUDIO_CATEGORY_COUNT && options->gain >= 0.0f &&
            options->gain <= 1.0f && options->pan >= -1.0f && options->pan <= 1.0f &&
@@ -831,6 +832,7 @@ void tb_audio_update(tb_audio *audio, double seconds)
         tb_audio_pass_silently(audio, seconds);
     }
     tb_audio_trim_cache(audio);
+    tb_audio_trim_units(audio);
 }
 
 void tb_audio_render(tb_audio *audio, float *samples, size_t frame_count)

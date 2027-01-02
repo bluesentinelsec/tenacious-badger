@@ -2,6 +2,7 @@
  * log or a message. The names are checked as a set: each result has one,
  * no two results of a module share one, and a value that is no result is
  * named as such and not as its neighbour. */
+#include "badger/band.h"
 #include "badger/base64.h"
 #include "badger/cli.h"
 #include "badger/deflate.h"
@@ -32,6 +33,11 @@
 #include <stddef.h>
 
 typedef const char *name_function(int result);
+
+static const char *name_of_band(int result)
+{
+    return tb_band_result_name((tb_band_result)result);
+}
 
 static const char *name_of_base64(int result)
 {
@@ -177,6 +183,7 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"sound_graph", name_of_sound_graph, TB_SOUND_GRAPH_OUTPUT_FAILED},
         {"event_processor", name_of_event_processor, TB_EVENT_PROCESSOR_NOT_FOUND},
         {"midi", name_of_midi, TB_MIDI_FAILED},
+        {"band", name_of_band, TB_BAND_BUSY},
         {"sequence", name_of_sequence, TB_SEQUENCE_OUTPUT_FAILED},
         {"stream", name_of_stream, TB_STREAM_OS_ERROR},
         {"system", name_of_system, TB_SYSTEM_OS_ERROR},

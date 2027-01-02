@@ -70,6 +70,7 @@ typedef struct rack_program
     float *line_memory;
     size_t line_size;
     size_t latency;
+    size_t input_count;
     size_t *ports_before; /* For each node of the graph before it: its port in this one. */
     tb_ramp entering;
     tb_ramp leaving;
@@ -154,6 +155,7 @@ static void create_nodes(const tb_sound_rack *rack, rack_program *made)
                                         effect_values(made, node));
         }
     }
+    made->input_count = inputs;
     if (size == 0)
     {
         return;
@@ -943,6 +945,12 @@ void tb_sound_rack_destroy(tb_sound_rack *rack)
     program_destroy(&blocks, rack->old);
     tb_sound_graph_destroy(rack->graph);
     tb_blocks_free(&blocks, rack);
+}
+
+size_t tb_sound_rack_inputs(const tb_sound_rack *rack)
+{
+    TB_ASSERT(rack != NULL);
+    return rack->now->input_count;
 }
 
 const tb_sound_graph *tb_sound_rack_get_graph(const tb_sound_rack *rack)
