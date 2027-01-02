@@ -323,5 +323,5 @@ Each uses the library as an outside project does.
 | Chiptune composer | Chip instruments and effects together, an arrangement saved and loaded | Met: `examples/chiptune` |
 | MusicXML player | A score played, rendered and written again | Met: `examples/score_player` |
 | Game sound | Places in space, music, priorities, volumes, crossfades, pause, a device that goes | Met: `examples/game_sound` |
-| Instrument workshop | Parameters shown and edited, notes played, presets reloaded, WAV written | Not met |
+| Instrument workshop | Parameters shown and edited, notes played, presets reloaded, WAV written | Met: `examples/instrument_workshop` |
 | One small synthesizer, three ways | From primitives, on the productivity layer, and with its oscillator and mixing replaced: the same music, about half the code, within 5% of the time | Not met |
