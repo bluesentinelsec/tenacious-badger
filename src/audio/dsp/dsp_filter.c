@@ -99,7 +99,7 @@ void tb_filter_render(tb_filter *filter, const tb_filter_desc *desc, float rate,
     TB_ASSERT(filter != NULL);
     TB_ASSERT(desc != NULL);
     TB_ASSERT((from != NULL && samples != NULL) || count == 0);
-    const double frames = tb_dsp_within((double)rate, TB_DSP_MIN_RATE, TB_DSP_MAX_RATE);
+    const double frames = tb_dsp_rate(rate);
     const double least = 1.0 / frames;
     const double frequency =
         tb_dsp_within((double)desc->frequency / frames, least, TB_FILTER_HIGHEST);
