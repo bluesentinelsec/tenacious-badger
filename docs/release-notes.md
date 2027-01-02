@@ -26,6 +26,9 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   tempo and swing, the order the score is played in, and what sounds when, in seconds. It holds the
   score to the schema of MusicXML 4.0 and says what is wrong, where, and what was expected
   ([music](music.md)).
+- **Sound is made, and not only played.** `badger/dsp.h` has oscillators, noise, envelopes, filters,
+  delay lines and slow movements, for a program's own instruments and effects, with no device
+  ([synthesis](synthesis.md)).
 - **Exact fractions.** `badger/fraction.h` holds thirds and sevenths without drift, and tells of
   overflow where it cannot.
 - **A ZIP archive that runs out of memory says so.** `tb_zip_open` and `tb_zip_open_entry` return

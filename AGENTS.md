@@ -1290,6 +1290,10 @@ Tests and agents may run on the author's real devices.
 | Flash (of a picture) | A rise and a fall of a tenth of white's luminance or more, or a change to a saturated red and back, as WCAG counts them |
 | Paper white | The brightness, in nits, that the interface's white is shown at in high dynamic range |
 | Starved | Of a GPU: having nothing to do as a frame's work arrives |
+| Envelope | How a sound rises, falls, is held and ends, as a signal from 0 to 1 |
+| Ramp | A value on its way to another in a straight line, so that a change does not click |
+| Low-frequency oscillator | A wave too slow to hear, which moves a parameter of a sound |
+| Fold back | Of a tone above half the sample rate: to be heard as another below it, which is aliasing |
 | Transmission | How much of the light a surface does not reflect goes through its material, bent, blurred and tinted: glass, water |
 | Detail normals | A second layer of a material's normals, with texture coordinates of their own |
 | Live directory | A directory of a project that its program reads where it is, in a build for development, in place of a packed copy |

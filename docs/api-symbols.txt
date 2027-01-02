@@ -613,6 +613,10 @@ tb_deflater_destroy
 tb_deflater_finished
 tb_deflater_reset
 tb_deflater_run
+tb_delay_line_init
+tb_delay_line_read
+tb_delay_line_read_between
+tb_delay_line_write
 tb_dependencies_cache_checksum
 tb_dependencies_cache_fill
 tb_dependencies_cache_find
@@ -702,6 +706,18 @@ tb_dock_set_title
 tb_dock_show
 tb_dock_workspace_path
 tb_drag_source
+tb_dsp_beat_frequency
+tb_dsp_clean
+tb_dsp_clear
+tb_dsp_decibels
+tb_dsp_gain
+tb_dsp_mix
+tb_dsp_mix_channel
+tb_dsp_multiply
+tb_dsp_note_frequency
+tb_dsp_peak
+tb_dsp_scale
+tb_dsp_sine
 tb_dxc_close
 tb_dxc_compile
 tb_dxc_open
@@ -768,6 +784,9 @@ tb_engine_settings_window_options
 tb_engine_version_read
 tb_entry
 tb_entry_class
+tb_envelope_release
+tb_envelope_render
+tb_envelope_start
 tb_environment_get
 tb_environment_get_string
 tb_environment_result_name
@@ -835,6 +854,7 @@ tb_file_tell
 tb_file_try_lock
 tb_file_write
 tb_file_write_at
+tb_filter_render
 tb_first_person_basis
 tb_first_person_clamp_pitch
 tb_first_person_event
@@ -1451,6 +1471,8 @@ tb_label_class
 tb_labelframe
 tb_labelframe_class
 tb_latency_reflex
+tb_lfo_render
+tb_lfo_start
 tb_library_bind
 tb_library_close
 tb_library_find_data
@@ -1758,6 +1780,8 @@ tb_name_identifier
 tb_name_module
 tb_name_namespace
 tb_name_result_name
+tb_noise_render
+tb_noise_start
 tb_notebook
 tb_notebook_add
 tb_notebook_class
@@ -1780,6 +1804,7 @@ tb_options_menu_switch_renderer
 tb_options_menu_update
 tb_orientation_name
 tb_orientation_of
+tb_oscillator_render
 tb_pack_write
 tb_pack_write_file
 tb_package_add
@@ -1936,6 +1961,10 @@ tb_radial
 tb_radial_class
 tb_radiobutton
 tb_radiobutton_class
+tb_ramp_apply
+tb_ramp_render
+tb_ramp_set
+tb_ramp_to
 tb_random_bytes
 tb_ray_at
 tb_ray_intersect_aabb
