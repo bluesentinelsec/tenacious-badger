@@ -2,7 +2,7 @@
   "format": "badger-instrument",
   "version": 1,
   "name": "Piano",
-  "parameters": {"volume": -9, "voices": 32, "velocity": 0.75},
+  "parameters": {"volume": -12, "voices": 32, "velocity": 0.75},
   "layers": [
     {
       "name": "middle",

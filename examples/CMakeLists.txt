@@ -10,3 +10,12 @@ foreach(tb_example_list IN LISTS tb_example_lists)
     cmake_path(GET tb_example_directory FILENAME tb_example_name)
     add_subdirectory("${tb_example_name}")
 endforeach()
+
+# The tour runs every program of sound, one after the other, for a person; here it runs them unseen
+# and unheard.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND AND TARGET piano)
+    add_test(NAME examples.sound_tour.runs_every_program
+        COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/sound_tour.py" --check
+            --bin "$<TARGET_FILE_DIR:piano>" --files "${CMAKE_CURRENT_BINARY_DIR}/sound-tour")
+endif()

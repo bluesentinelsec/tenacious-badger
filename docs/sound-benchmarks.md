@@ -297,22 +297,24 @@ gives the time, the worst block, the memory and the allocations of each: what th
 ## The catalog
 
 Each instrument has a phrase of its own, rendered by a test that checks pitch, envelope and its
-articulations, and kept as a file to be listened to.
+articulations. Whether it sounds as it should is for a listener: `examples/listening` writes 35
+phrases to WAV files, the same each time, with a page that plays them and says what to listen for.
+A row is met once the author has listened and agreed.
 
 | Instrument | What it must do | Stands |
 | --- | --- | --- |
-| Jazz guitar | Pluck, natural decay, a tone that follows velocity, damping, vibrato, legato, pickup and tone | Partial: `catalog.jazz_guitar_plays_a_melody_and_chords`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
-| Electric guitar, overdriven | Drive, sustain, pickup, vibrato, bends, palm muting, power chords; an amplifier and a cabinet that can be replaced | Partial: `catalog.an_overdriven_guitar_is_clean_or_dirty_by_its_amplifier`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
-| Lead guitar, distorted | More gain, sustained leads, legato, bends, vibrato, control of noise | Partial: `catalog.a_lead_guitar_sings_and_bends`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
-| Bass guitar, clean | Low end, pluck, fingers, mutes, slides, velocity, controlled decay | Partial: `catalog.a_bass_walks_with_every_note_apart`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
-| Jazz drums | Kick, snare, closed and open hi-hat, ride and its bell, crash, toms, cross-stick, brushes; choke groups | Partial: `catalog.drums_swing_together_and_a_closed_hat_chokes_an_open_one`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
-| Lead synthesizer, jazz fusion | A smooth, singing tone, bends, vibrato, legato, a moving filter, chorus and delay | Partial: `catalog.a_fusion_lead_moves_from_note_to_note_without_a_break`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
-| Commodore 64 | Pulse, saw, triangle, noise and its filter | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
-| Game Boy | Duty cycles, wave tables, noise | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
-| NES | Pulse, triangle, noise and DPCM | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
-| SNES | Small samples as its BRR kept them, with pitch modulation | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
-| Sega Genesis | Four-operator FM, and PSG voices | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
-| MS-DOS | The speaker, and two- and four-operator FM | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
+| Jazz guitar | Pluck, natural decay, a tone that follows velocity, damping, vibrato, legato, pickup and tone | Partial: `catalog.jazz_guitar_plays_a_melody_and_chords`; `examples/listening` writes its phrases to be judged, and nobody has judged them yet |
+| Electric guitar, overdriven | Drive, sustain, pickup, vibrato, bends, palm muting, power chords; an amplifier and a cabinet that can be replaced | Partial: `catalog.an_overdriven_guitar_is_clean_or_dirty_by_its_amplifier`; `examples/listening` writes its phrases to be judged, and nobody has judged them yet |
+| Lead guitar, distorted | More gain, sustained leads, legato, bends, vibrato, control of noise | Partial: `catalog.a_lead_guitar_sings_and_bends`; `examples/listening` writes its phrases to be judged, and nobody has judged them yet |
+| Bass guitar, clean | Low end, pluck, fingers, mutes, slides, velocity, controlled decay | Partial: `catalog.a_bass_walks_with_every_note_apart`; `examples/listening` writes its phrases to be judged, and nobody has judged them yet |
+| Jazz drums | Kick, snare, closed and open hi-hat, ride and its bell, crash, toms, cross-stick, brushes; choke groups | Partial: `catalog.drums_swing_together_and_a_closed_hat_chokes_an_open_one`; `examples/listening` writes its phrases to be judged, and nobody has judged them yet |
+| Lead synthesizer, jazz fusion | A smooth, singing tone, bends, vibrato, legato, a moving filter, chorus and delay | Partial: `catalog.a_fusion_lead_moves_from_note_to_note_without_a_break`; `examples/listening` writes its phrases to be judged, and nobody has judged them yet |
+| Commodore 64 | Pulse, saw, triangle, noise and its filter | Partial: `chip` and `catalog` tests, with presets of each; `examples/listening` writes their phrases to be judged, and nobody has judged them yet |
+| Game Boy | Duty cycles, wave tables, noise | Partial: `chip` and `catalog` tests, with presets of each; `examples/listening` writes their phrases to be judged, and nobody has judged them yet |
+| NES | Pulse, triangle, noise and DPCM | Partial: `chip` and `catalog` tests, with presets of each; `examples/listening` writes their phrases to be judged, and nobody has judged them yet |
+| SNES | Small samples as its BRR kept them, with pitch modulation | Partial: `chip` and `catalog` tests, with presets of each; `examples/listening` writes their phrases to be judged, and nobody has judged them yet |
+| Sega Genesis | Four-operator FM, and PSG voices | Partial: `chip` and `catalog` tests, with presets of each; `examples/listening` writes their phrases to be judged, and nobody has judged them yet |
+| MS-DOS | The speaker, and two- and four-operator FM | Partial: `chip` and `catalog` tests, with presets of each; `examples/listening` writes their phrases to be judged, and nobody has judged them yet |
 
 ## The programs that prove it
 

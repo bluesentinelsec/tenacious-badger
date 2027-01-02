@@ -2,7 +2,7 @@
   "format": "badger-instrument",
   "version": 1,
   "name": "Acoustic guitar",
-  "parameters": {"volume": -6, "voices": 12},
+  "parameters": {"volume": -11, "voices": 12},
   "layers": [
     {
       "type": "plucked",
