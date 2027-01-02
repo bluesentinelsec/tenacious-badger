@@ -95,6 +95,13 @@ set(TB_AUDIO_DEVICE_SOURCES
 target_sources(badger PRIVATE ${TB_AUDIO_DEVICE_SOURCES})
 target_sources(badger_static PRIVATE ${TB_AUDIO_DEVICE_SOURCES})
 
+# MIDI ports: Core MIDI, loaded at run time, behind the front in src/midi.
+# They are built on the foundation modules, as windowing is.
+set(TB_MIDI_PORT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/midi.c"
+    CACHE INTERNAL "Selected MIDI port sources")
+target_sources(badger PRIVATE ${TB_MIDI_PORT_SOURCES})
+target_sources(badger_static PRIVATE ${TB_MIDI_PORT_SOURCES})
+
 # The shader compilers, DXC and D3DCompiler, which are unavailable here:
 # DXIL runs only on D3D12, and DXBC only on D3D11. They are built on the
 # foundation modules, as windowing is.

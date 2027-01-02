@@ -1328,6 +1328,10 @@ Tests and agents may run on the author's real devices.
 | Change (of a sequence) | Something of a track that changes while notes sound: a bend, a pedal, a parameter, the instrument |
 | Event processor | What changes musical events on their way to an instrument, as an arpeggiator does (`badger/event_processor.h`) |
 | Musical clock | Musical time during some frames in which the tempo holds: where they begin, and how fast it goes (`tb_music_clock`) |
+| MIDI message | What a MIDI device says, as a value: a key, a controller, the wheel, with its channel and when it came (`badger/midi.h`) |
+| MIDI map | What makes musical events of MIDI messages, and says which controller moves which parameter (`badger/midi_map.h`) |
+| MIDI port | Where MIDI messages come from or go to: a device's, another program's, or a virtual one (`badger/midi_port.h`) |
+| Virtual port | A MIDI port that a program makes for itself, plays and hears, with no device |
 | One-shot | Of a layer: sounding to its end though its note is let go, as a drum does |
 | Physical model | An instrument made by working out how the thing that sounds moves, and not by adding waves |
 | Wash (of a cymbal) | The noise that swells after a strike, as its energy goes to its high tones |
