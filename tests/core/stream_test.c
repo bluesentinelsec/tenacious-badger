@@ -900,6 +900,24 @@ TB_TEST(core_stream, a_range_needs_reads_at_an_offset_and_passes_failures_on)
  * Files.
  * ------------------------------------------------------------------------- */
 
+TB_TEST(core_stream, a_stream_without_memory_for_its_state_stays_closed)
+{
+    tb_test_allocator tracker = TB_ZERO;
+    const tb_allocator allocator = tb_test_allocator_start(&tracker);
+    tb_stream memory = {0};
+    tb_stream range = {0};
+    tb_test_allocator_fail_after(&tracker, 0);
+    TB_TEST_EXPECT(!tb_stream_try_open_memory("text", 4, &allocator, &memory));
+    TB_TEST_EXPECT_POINTER(memory.functions, ==, NULL);
+    tb_test_allocator_fail_after(&tracker, 1);
+    TB_TEST_REQUIRE(tb_stream_try_open_memory("text", 4, &allocator, &memory));
+    TB_TEST_EXPECT_UINT(tb_stream_open_range(&memory, 0, 4, &allocator, &range), ==,
+                        TB_STREAM_NO_MEMORY);
+    TB_TEST_EXPECT_POINTER(range.functions, ==, NULL);
+    TB_TEST_EXPECT_UINT(tb_stream_close(&memory), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(tracker.live_block_count, ==, 0);
+}
+
 TB_TEST(core_stream, a_file_stream_keeps_a_position_of_its_own)
 {
     char directory[32768] = {0};

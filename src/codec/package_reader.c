@@ -405,8 +405,8 @@ bool tb_package_find(const tb_package *package, const char *name, size_t length,
     return false;
 }
 
-void tb_package_open_entry(tb_package *package, size_t index, const tb_allocator *allocator,
-                           tb_stream *stream)
+tb_package_result tb_package_open_entry(tb_package *package, size_t index,
+                                        const tb_allocator *allocator, tb_stream *stream)
 {
     const tb_allocator resolved = tb_allocator_resolve(allocator);
     const tb_package_record *record = NULL;
@@ -422,14 +422,29 @@ void tb_package_open_entry(tb_package *package, size_t index, const tb_allocator
     opened = tb_stream_open_range(package->obfuscated ? &package->restored : &package->source,
                                   record->offset, record->stored_size, &resolved,
                                   &layers.layers[layers.count]);
-    TB_ASSERT(opened == TB_STREAM_OK);
+    if (opened != TB_STREAM_OK)
+    {
+        /* Opening the package checked that every entry is a range of it. */
+        TB_ASSERT(opened == TB_STREAM_NO_MEMORY);
+        return TB_PACKAGE_NO_MEMORY;
+    }
     layers.count++;
     if (record->codec == TB_PACKAGE_DEFLATED)
     {
         opened = tb_inflate_open_stream(&layers.layers[layers.count - 1], TB_DEFLATE_RAW, &resolved,
                                         &layers.layers[layers.count]);
-        TB_ASSERT(opened == TB_STREAM_OK);
+        if (opened != TB_STREAM_OK)
+        {
+            TB_ASSERT(opened == TB_STREAM_NO_MEMORY);
+            tb_entry_layers_close(&layers);
+            return TB_PACKAGE_NO_MEMORY;
+        }
         layers.count++;
     }
-    tb_entry_stream_open(&layers, record->size, record->crc32, &resolved, stream);
+    if (!tb_entry_stream_open(&layers, record->size, record->crc32, &resolved, stream))
+    {
+        tb_entry_layers_close(&layers);
+        return TB_PACKAGE_NO_MEMORY;
+    }
+    return TB_PACKAGE_OK;
 }

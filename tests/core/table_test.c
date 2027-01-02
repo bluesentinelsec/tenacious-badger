@@ -1032,6 +1032,11 @@ TB_TEST(core_table, an_exhausted_allocator_ends_growth_and_leaves_the_table_inta
     TB_TEST_EXPECT_TRAP(reserve_a_million, table, "out of memory: 1000000 x");
     TB_TEST_EXPECT_TRAP(create_a_table, &allocator, "out of memory");
     TB_TEST_EXPECT(!tb_table_try_reserve(table, 13));
+    TB_TEST_EXPECT_POINTER(tb_table_try_create(&allocator, 0, NULL, NULL), ==, NULL);
+    tb_test_allocator_fail_after(&tracker, 1);
+    TB_TEST_EXPECT_POINTER(tb_table_try_create(&allocator, 100, NULL, NULL), ==, NULL);
+    TB_TEST_EXPECT_UINT(tracker.live_block_count, ==, live_blocks);
+    tb_test_allocator_fail_after(&tracker, 0);
     /* A key that is there is replaced without any memory. */
     TB_TEST_EXPECT_POINTER(tb_table_put(table, key_of(3), value_of(33)), ==, value_of(3));
     model.values[3] = value_of(33);

@@ -487,8 +487,12 @@ tb_stream_result tb_stream_open_range(tb_stream *parent, uint64_t offset, uint64
         return TB_STREAM_TOO_LARGE;
     }
     resolved = tb_allocator_resolve(allocator);
-    range = TB_ALLOCATOR_NEW(&resolved, tb_stream_range);
-    *range = TB_LITERAL(tb_stream_range) TB_ZERO;
+    range = (tb_stream_range *)tb_allocator_try_calloc(&resolved, 1, sizeof(*range),
+                                                       TB_ALIGN_OF(tb_stream_range));
+    if (range == NULL)
+    {
+        return TB_STREAM_NO_MEMORY;
+    }
     range->parent = *parent;
     range->offset = offset;
     range->length = length;

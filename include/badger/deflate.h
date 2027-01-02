@@ -78,6 +78,17 @@ typedef struct tb_inflater tb_inflater;
 TB_API tb_inflater *tb_inflater_create(tb_deflate_format format, const tb_allocator *allocator);
 
 /**
+ * @brief Create an inflater as tb_inflater_create() does, or report that there
+ * is no memory for it.
+ * @param format How the streams are framed; any other value is a contract violation.
+ * @param allocator Where its fixed memory comes from, or NULL for the heap.
+ * @return The inflater, ready for a stream, for tb_inflater_destroy(). NULL
+ * when the allocator cannot supply its memory.
+ * @par Threading Thread-safe; the new inflater is the caller's.
+ */
+TB_API tb_inflater *tb_inflater_try_create(tb_deflate_format format, const tb_allocator *allocator);
+
+/**
  * @brief Release an inflater. @param inflater An inflater, or NULL to do nothing.
  */
 TB_API void tb_inflater_destroy(tb_inflater *inflater);
@@ -150,8 +161,8 @@ TB_API tb_deflate_result tb_inflate(tb_deflate_format format, const void *input,
  * @param format How the data is framed.
  * @param allocator Where the stream's state is allocated, or NULL for the heap.
  * @param[out] stream Required zero stream; open on success, zero on failure.
- * @return Status. INVALID for a format that is none; UNSUPPORTED if the source cannot read.
- * @par Errors Running out of memory for the state ends the process.
+ * @return Status. INVALID for a format that is none; UNSUPPORTED if the source
+ * cannot read; NO_MEMORY if there is none for the stream's state.
  * @par Threading Thread-safe; the new stream is the caller's.
  */
 TB_API tb_stream_result tb_inflate_open_stream(tb_stream *source, tb_deflate_format format,

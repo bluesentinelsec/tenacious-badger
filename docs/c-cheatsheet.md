@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3362 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3365 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2354,6 +2354,7 @@ One interface for a source or a sink of bytes, whatever holds them.
 - `tb_stream_result tb_stream_copy_with(source, destination, options, outcome)`: Copy from one stream to another until the source ends
 - `const char *tb_stream_result_name(tb_stream_result result)`: Name a result
 - `void tb_stream_open_memory(bytes, length, allocator, stream)`: Open a stream that reads borrowed bytes
+- `bool tb_stream_try_open_memory(bytes, length, allocator, stream)`: Open a stream that reads borrowed bytes
 - `void tb_stream_open_buffer(const tb_allocator *allocator, tb_stream *stream)`: Open a stream that writes into memory it owns, growing as it goes
 - `const unsigned char *tb_stream_buffer_bytes(const tb_stream *stream, size_t *length)`: Borrow the bytes of a stream from tb_stream_open_buffer()
 - `tb_fs_result tb_stream_open_file(path, flags, allocator, stream)`: Open a file as a stream that owns its handle
@@ -2561,7 +2562,7 @@ Packages: the engine's own archive of cooked assets, compressed and optionally o
 - `size_t tb_package_count(const tb_package *package)`: The number of entries
 - `void tb_package_entry_at(const tb_package *package, size_t index, tb_package_entry *entry)`: Describe an entry
 - `bool tb_package_find(const tb_package *package, const char *name, size_t length, size_t *index)`: Find an entry by its name, compared byte for byte
-- `void tb_package_open_entry(package, index, allocator, stream)`: Open a stream of an entry's data, restored and decompressed
+- `tb_package_result tb_package_open_entry(package, index, allocator, stream)`: Open a stream of an entry's data, restored and decompressed
 - `tb_package_result tb_package_writer_create(sink, key, allocator, writer)`: Create a writer
 - `void tb_package_writer_destroy(tb_package_writer *writer)`: Destroy a writer, finished or not
 - `tb_package_result tb_package_add(writer, name, name_length, bytes, size, level)`: Add an entry, whole
@@ -2607,6 +2608,7 @@ TAR archives, read and written in order through streams: POSIX ustar and pax, an
 DEFLATE compression and decompression (RFC 1951), in zlib (RFC 1950) and gzip (RFC 1952) framing or raw.
 
 - `tb_inflater *tb_inflater_create(tb_deflate_format format, const tb_allocator *allocator)`: Create an inflater for streams of one format
+- `tb_inflater *tb_inflater_try_create(tb_deflate_format format, const tb_allocator *allocator)`: Create an inflater as tb_inflater_create() does
 - `void tb_inflater_destroy(tb_inflater *inflater)`: Release an inflater
 - `void tb_inflater_reset(tb_inflater *inflater)`: Forget the current stream, its progress and any failure
 - `tb_deflate_result tb_inflater_run(inflater, input, input_length, input_used, output, output_capacity, output_written)`: Decompress as much as the input and the room for output allow
@@ -3861,6 +3863,7 @@ A ring: a sequence that grows and shrinks at both ends.
 A hash table: values found by key in constant time on average.
 
 - `tb_table *tb_table_create(allocator, capacity_hint, hash, equal)`: Create an empty table
+- `tb_table *tb_table_try_create(allocator, capacity_hint, hash, equal)`: Create an empty table as tb_table_create() does
 - `tb_table *tb_table_copy(const tb_table *table, const tb_allocator *allocator)`: Create a table with the same entries as another
 - `void tb_table_destroy(tb_table *table)`: Destroy a table
 - `uint64_t tb_table_string_hash(const void *key)`: Hash function for keys that are NUL-terminated strings

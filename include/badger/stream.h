@@ -386,6 +386,21 @@ TB_API void tb_stream_open_memory(const void *bytes, size_t length, const tb_all
                                   tb_stream *stream);
 
 /**
+ * @brief Open a stream that reads borrowed bytes, as tb_stream_open_memory()
+ * does, or report that there is no memory for it.
+ * @param bytes Borrowed; must stay valid and unchanged until the stream is
+ * closed. NULL only at length zero.
+ * @param length Bytes in `bytes`.
+ * @param allocator Where the stream's state is allocated, or NULL for the heap.
+ * @param[out] stream Required zero stream; open on success, zero on failure.
+ * @return true when the stream is open. false when the allocator cannot supply
+ * the memory for its state, which is the one way it fails.
+ * @par Threading Thread-safe; the new stream is the caller's.
+ */
+TB_API bool tb_stream_try_open_memory(const void *bytes, size_t length,
+                                      const tb_allocator *allocator, tb_stream *stream);
+
+/**
  * @brief Open a stream that writes into memory it owns, growing as it goes, and
  * reads back what was written. It can read, write, seek, report its size, read
  * at an offset, and flush. Writing past the end after a seek fills the gap with
@@ -440,7 +455,7 @@ TB_API tb_fs_result tb_stream_open_file(tb_path_view path, unsigned flags,
  * @param allocator Where the range's state is allocated, or NULL for the heap.
  * @param[out] stream Required zero stream; open on success, zero on failure.
  * @return Status. UNSUPPORTED if the parent cannot read at an offset; TOO_LARGE
- * if the window ends past INT64_MAX.
+ * if the window ends past INT64_MAX; NO_MEMORY if there is none for its state.
  * @par Threading
  * Thread-safe; the new stream is the caller's. Reads at an offset from the
  * range are as thread-safe as those of its parent.

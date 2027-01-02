@@ -4,8 +4,6 @@
 #include "badger/assert.h"
 #include "badger/checksum.h"
 
-#include <stdbool.h>
-
 typedef struct tb_entry_stream
 {
     tb_entry_layers layers;
@@ -104,14 +102,19 @@ static const tb_stream_functions tb_entry_functions = {
     .release = tb_entry_release,
 };
 
-void tb_entry_stream_open(const tb_entry_layers *layers, uint64_t size, uint32_t crc32,
+bool tb_entry_stream_open(const tb_entry_layers *layers, uint64_t size, uint32_t crc32,
                           const tb_allocator *allocator, tb_stream *stream)
 {
     const tb_allocator resolved = tb_allocator_resolve(allocator);
     tb_entry_stream *state = NULL;
     TB_ASSERT(layers != NULL && layers->count > 0 && layers->count <= TB_ENTRY_MAX_LAYERS);
     TB_ASSERT(stream != NULL && stream->functions == NULL);
-    state = TB_ALLOCATOR_NEW(&resolved, tb_entry_stream);
+    state = (tb_entry_stream *)tb_allocator_try_calloc(&resolved, 1, sizeof(*state),
+                                                       TB_ALIGN_OF(tb_entry_stream));
+    if (state == NULL)
+    {
+        return false;
+    }
     state->layers = *layers;
     state->allocator = resolved;
     state->size = size;
@@ -119,4 +122,5 @@ void tb_entry_stream_open(const tb_entry_layers *layers, uint64_t size, uint32_t
     state->expected_crc32 = crc32;
     stream->functions = &tb_entry_functions;
     stream->state = state;
+    return true;
 }

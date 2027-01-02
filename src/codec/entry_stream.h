@@ -8,6 +8,7 @@
 #include "badger/allocator.h"
 #include "badger/stream.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -25,8 +26,9 @@ typedef struct tb_entry_layers
  * them. Data that ends early, runs long, fails to decode, or has another
  * CRC-32 is read as TB_STREAM_MALFORMED, at the latest when the size is
  * reached. The stream takes the layers and closes them, outermost first,
- * when it is closed. */
-void tb_entry_stream_open(const tb_entry_layers *layers, uint64_t size, uint32_t crc32,
+ * when it is closed. False without memory for it, with the layers still the
+ * caller's. */
+bool tb_entry_stream_open(const tb_entry_layers *layers, uint64_t size, uint32_t crc32,
                           const tb_allocator *allocator, tb_stream *stream);
 
 /* Close layers that were never given to an entry stream, outermost first. */

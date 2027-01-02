@@ -27,6 +27,14 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   ([music](music.md)).
 - **Exact fractions.** `badger/fraction.h` holds thirds and sevenths without drift, and tells of
   overflow where it cannot.
+- **A ZIP archive that runs out of memory says so.** `tb_zip_open` and `tb_zip_open_entry` return
+  `TB_ZIP_NO_MEMORY`, `tb_stream_open_range` and `tb_inflate_open_stream` return
+  `TB_STREAM_NO_MEMORY`, and a file of a mounted archive is `TB_VFS_NO_MEMORY`, where each ended the
+  process. `tb_table_try_create`, `tb_inflater_try_create` and `tb_stream_try_open_memory` are new.
+  `tb_package_open_entry` returns a `tb_package_result`, where it returned nothing: check it before
+  reading the stream.
+- **An archive of many directories is read right.** A directory's name could be copied from memory
+  already given back, as the reader made room for it.
 
 What was new in 0.14.0 is in
 [its own notes](https://github.com/bluesentinelsec/tenacious-badger/releases/tag/v0.14.0).

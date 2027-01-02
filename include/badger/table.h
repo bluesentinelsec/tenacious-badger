@@ -34,9 +34,9 @@
  * or keep the order it needs in an array.
  *
  * **Memory.** A table gets all of its memory from the allocator it was created
- * with (allocator.h). Growing fails fast; tb_table_try_reserve() is the one
- * fallible form. A table never shrinks by itself: removing entries leaves room
- * for as many again, and tb_table_shrink_to_fit() gives the room back.
+ * with (allocator.h). Growing fails fast; tb_table_try_create() and
+ * tb_table_try_reserve() are the fallible forms. A table never shrinks by itself: removing entries
+ * leaves room for as many again, and tb_table_shrink_to_fit() gives the room back.
  *
  * @par Threading
  * Externally synchronized: the caller serializes every call that names the
@@ -93,6 +93,24 @@ typedef struct tb_table_entry
  */
 TB_API tb_table *tb_table_create(const tb_allocator *allocator, size_t capacity_hint,
                                  tb_table_hash_function *hash, tb_table_equal_function *equal);
+
+/**
+ * @brief Create an empty table as tb_table_create() does, or report that it
+ * cannot be done.
+ * @param allocator Where the table gets its memory, or NULL for the engine's
+ * heap. It is copied.
+ * @param capacity_hint Number of entries the table has room for, so that
+ * putting that many in takes no more memory; 0 when unknown.
+ * @param hash Hash function for the keys, or NULL to hash a key by its
+ * address. Give both functions or neither.
+ * @param equal Equality function for the keys, or NULL to compare keys by
+ * address.
+ * @return The table, for tb_table_destroy(). NULL, with nothing allocated,
+ * when the allocator cannot supply the memory or the size in bytes overflows
+ * `size_t`.
+ */
+TB_API tb_table *tb_table_try_create(const tb_allocator *allocator, size_t capacity_hint,
+                                     tb_table_hash_function *hash, tb_table_equal_function *equal);
 
 /**
  * @brief Create a table with the same entries as another.

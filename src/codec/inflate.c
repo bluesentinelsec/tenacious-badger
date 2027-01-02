@@ -1304,19 +1304,45 @@ void tb_inflater_reset(tb_inflater *inflater)
     }
 }
 
-tb_inflater *tb_inflater_create(tb_deflate_format format, const tb_allocator *allocator)
+static void tb_inflater_check_format(tb_deflate_format format)
 {
-    tb_allocator resolved = {0};
-    tb_inflater *inflater = NULL;
     TB_ASSERT_MSG(format == TB_DEFLATE_RAW || format == TB_DEFLATE_ZLIB ||
                       format == TB_DEFLATE_GZIP,
                   "unknown DEFLATE format");
-    resolved = tb_allocator_resolve(allocator);
-    inflater = TB_ALLOCATOR_NEW(&resolved, tb_inflater);
-    inflater->allocator = resolved;
+    (void)format;
+}
+
+/* Make zeroed memory an inflater. */
+static void tb_inflater_start(tb_inflater *inflater, tb_deflate_format format,
+                              const tb_allocator *allocator)
+{
+    inflater->allocator = *allocator;
     inflater->format = format;
     tb_inflate_build_fixed_codes(inflater);
     tb_inflater_reset(inflater);
+}
+
+tb_inflater *tb_inflater_try_create(tb_deflate_format format, const tb_allocator *allocator)
+{
+    const tb_allocator resolved = tb_allocator_resolve(allocator);
+    tb_inflater *inflater = NULL;
+    tb_inflater_check_format(format);
+    inflater = (tb_inflater *)tb_allocator_try_calloc(&resolved, 1, sizeof(*inflater),
+                                                      TB_ALIGN_OF(tb_inflater));
+    if (inflater != NULL)
+    {
+        tb_inflater_start(inflater, format, &resolved);
+    }
+    return inflater;
+}
+
+tb_inflater *tb_inflater_create(tb_deflate_format format, const tb_allocator *allocator)
+{
+    const tb_allocator resolved = tb_allocator_resolve(allocator);
+    tb_inflater *inflater = NULL;
+    tb_inflater_check_format(format);
+    inflater = TB_ALLOCATOR_NEW(&resolved, tb_inflater);
+    tb_inflater_start(inflater, format, &resolved);
     return inflater;
 }
 

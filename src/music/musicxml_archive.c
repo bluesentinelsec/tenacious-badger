@@ -31,6 +31,9 @@ static tb_musicxml_result tb_mx_fail_zip(tb_musicxml_error *error, tb_zip_result
     case TB_ZIP_DUPLICATE_NAME:
         return tb_mx_fail_file(error, TB_MUSICXML_INVALID, TB_MUSICXML_FAULT_ARCHIVE,
                                "two files of the archive have one name");
+    case TB_ZIP_NO_MEMORY:
+        return tb_mx_fail_file(error, TB_MUSICXML_NO_MEMORY, TB_MUSICXML_FAULT_MEMORY,
+                               "there is no more memory");
     case TB_ZIP_OK:
     case TB_ZIP_INVALID:
     case TB_ZIP_MALFORMED:
@@ -78,8 +81,7 @@ static tb_musicxml_result tb_mx_extract(tb_zip_archive *archive, tb_text name, s
     if (read == NULL)
     {
         (void)tb_stream_close(&stream);
-        return tb_mx_fail_file(error, TB_MUSICXML_NO_MEMORY, TB_MUSICXML_FAULT_MEMORY,
-                               "there is no more memory");
+        return tb_mx_fail_zip(error, TB_ZIP_NO_MEMORY);
     }
     /* The stream checks the sum of the bytes as the last of them is read. */
     result = tb_stream_read_exact(&stream, read, size);
@@ -161,7 +163,10 @@ tb_musicxml_result tb_mx_unpack(const void *archive, size_t archive_length, size
     tb_arena *arena = NULL;
     tb_musicxml_result result = TB_MUSICXML_OK;
     tb_zip_result zip = TB_ZIP_OK;
-    tb_stream_open_memory(archive, archive_length, allocator, &source);
+    if (!tb_stream_try_open_memory(archive, archive_length, allocator, &source))
+    {
+        return tb_mx_fail_zip(error, TB_ZIP_NO_MEMORY);
+    }
     zip = tb_zip_open(&source, NULL, allocator, &opened);
     if (zip != TB_ZIP_OK)
     {
@@ -171,8 +176,7 @@ tb_musicxml_result tb_mx_unpack(const void *archive, size_t archive_length, size
     arena = tb_arena_try_create(0);
     if (arena == NULL)
     {
-        result = tb_mx_fail_file(error, TB_MUSICXML_NO_MEMORY, TB_MUSICXML_FAULT_MEMORY,
-                                 "there is no more memory");
+        result = tb_mx_fail_zip(error, TB_ZIP_NO_MEMORY);
         goto cleanup;
     }
     result = tb_mx_unpack_with(opened, max_length, allocator, arena, bytes, length, error);

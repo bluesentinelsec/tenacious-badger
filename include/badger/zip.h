@@ -65,7 +65,8 @@ typedef enum tb_zip_result
     TB_ZIP_UNSUPPORTED,    /**< Valid, but needs what this reader lacks; see the file comment. */
     TB_ZIP_DUPLICATE_NAME, /**< Two entries have one name, which is refused unless allowed. */
     TB_ZIP_INPUT_FAILED,   /**< The source stream failed. */
-    TB_ZIP_OUTPUT_FAILED   /**< The sink stream refused what it was given. */
+    TB_ZIP_OUTPUT_FAILED,  /**< The sink stream refused what it was given. */
+    TB_ZIP_NO_MEMORY       /**< The allocator had no more memory for reading. */
 } tb_zip_result;
 
 /** @brief What an entry is. */
@@ -141,9 +142,8 @@ typedef struct tb_zip_archive tb_zip_archive;
  * @param[out] archive Required; the archive on OK, for tb_zip_close(); NULL otherwise.
  * @return OK; UNSUPPORTED if the source cannot report its size or read at an
  * offset, or the archive spans volumes; MALFORMED, TOO_LARGE,
- * DUPLICATE_NAME, or INPUT_FAILED.
- * @par Errors Running out of memory ends the process. Unknown flags are a
- * contract violation.
+ * DUPLICATE_NAME, INPUT_FAILED, or NO_MEMORY.
+ * @par Errors Unknown flags are a contract violation.
  * @par Threading Thread-safe; the archive is the caller's.
  */
 TB_API tb_zip_result tb_zip_open(tb_stream *source, const tb_zip_options *options,
@@ -189,8 +189,7 @@ TB_API bool tb_zip_find(const tb_zip_archive *archive, const char *name, size_t 
  * @param[out] stream Required zero stream; open on OK, zero otherwise.
  * @return OK; UNSUPPORTED for an encrypted entry or another method; MALFORMED
  * if its local header is damaged, disagrees with the central directory, or
- * puts its data where it may not be; or INPUT_FAILED.
- * @par Errors Running out of memory ends the process.
+ * puts its data where it may not be; INPUT_FAILED; or NO_MEMORY.
  */
 TB_API tb_zip_result tb_zip_open_entry(tb_zip_archive *archive, size_t index,
                                        const tb_allocator *allocator, tb_stream *stream);

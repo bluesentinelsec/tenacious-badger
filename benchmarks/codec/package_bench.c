@@ -54,7 +54,7 @@ static void read_package(const unsigned char *bytes, size_t length, const uint8_
         {
             tb_stream entry = {0};
             size_t count = 0;
-            tb_package_open_entry(package, index, NULL, &entry);
+            (void)tb_package_open_entry(package, index, NULL, &entry);
             do
             {
                 (void)tb_stream_read(&entry, buffer, sizeof(buffer), &count);

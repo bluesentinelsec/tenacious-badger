@@ -151,9 +151,19 @@ tb_stream_result tb_inflate_open_stream(tb_stream *source, tb_deflate_format for
         return TB_STREAM_UNSUPPORTED;
     }
     resolved = tb_allocator_resolve(allocator);
-    state = TB_ALLOCATOR_NEW(&resolved, tb_inflate_stream);
+    state = (tb_inflate_stream *)tb_allocator_try_calloc(&resolved, 1, sizeof(*state),
+                                                         TB_ALIGN_OF(tb_inflate_stream));
+    if (state == NULL)
+    {
+        return TB_STREAM_NO_MEMORY;
+    }
+    state->inflater = tb_inflater_try_create(format, &resolved);
+    if (state->inflater == NULL)
+    {
+        TB_ALLOCATOR_DELETE(&resolved, tb_inflate_stream, state);
+        return TB_STREAM_NO_MEMORY;
+    }
     state->source = *source;
-    state->inflater = tb_inflater_create(format, &resolved);
     state->format = format;
     state->allocator = resolved;
     stream->functions = &tb_inflate_stream_functions;

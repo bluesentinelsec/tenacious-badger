@@ -30,9 +30,11 @@ if (tb_package_open(&file, key, NULL, NULL, &package) == TB_PACKAGE_OK)
     if (tb_package_find(package, "textures/rock.tex", 17, &index))
     {
         tb_stream entry = {0};
-        tb_package_open_entry(package, index, NULL, &entry);
-        /* ... read it ... */
-        tb_stream_close(&entry);
+        if (tb_package_open_entry(package, index, NULL, &entry) == TB_PACKAGE_OK)
+        {
+            /* ... read it ... */
+            tb_stream_close(&entry);
+        }
     }
     tb_package_close(package);
 }
