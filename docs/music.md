@@ -4,7 +4,8 @@ MusicXML is how notation programs exchange scores. `badger/musicxml.h` reads ver
 the steps issue [#999](https://github.com/bluesentinelsec/tenacious-badger/issues/999) lists
 ([decision 0067](decisions/0067-musicxml.md)). What exists today reads a score's structure: whether
 it is what the format allows, its parts, its measures, what it says of itself, and its notes in
-exact time. Keys, clefs, ties and chord symbols come next.
+exact time, with the keys, time signatures, clefs and transpositions that hold for them. Ties and
+chord symbols come next.
 
 ## Reading a score
 
@@ -58,12 +59,32 @@ for (size_t index = 0; index < count; index++)
 - **Voices, staves and chords** are told by each note's `voice`, `staff` and `is_chord`. Notes that
   begin together are in the file's order, so a grace note comes before the note it leads to.
 - **A measure is as long as its longest part**, whatever its time signature says, so pickups and
-  irregular measures need no special case. One that no part has music in lasts 0.
+  irregular measures need no special case. One that no part has music in lasts what its time
+  signature says.
 - **Finding by time** is a binary search: `tb_musicxml_find_note` and `tb_musicxml_find_measure`.
 
 A part that never gives its `divisions` has one to a quarter note, as notation programs take it. A
 note that joins a chord where there is none, and a `backup` to before its measure began, are
 invalid. Some programs read past the second; here it would put notes at the wrong time unsaid.
+
+## Keys, time signatures, clefs and transposition
+
+Each is a change that holds from its time on. `tb_musicxml_keys`, `tb_musicxml_times`,
+`tb_musicxml_clefs` and `tb_musicxml_transpositions` list a part's, in the order of time.
+`tb_musicxml_key_at` and its like find the one that holds on a staff at a time.
+
+- **For one staff or all.** A change whose `place.staff` is 0 is for every staff of the part.
+- **A key says what it alters**, letter by letter, whether it is of the circle of fifths or a list of
+  its own. A note's `alter` already has the key and the accidentals in it, as the format requires.
+- **A time signature says how long a measure is**: 7/2 quarter notes for 3+2+2/8, or for 2/4 + 3/8.
+- **What sounds is beside what is written.** A B flat trumpet's written D has a `step` of `D` and a
+  `sounding` of 60, middle C's number in MIDI, as a fraction, so quarter tones are exact.
+  `tb_musicxml_concert_pitch` spells it: `C`.
+
+A concert score's `for-part`, which says how a transposed part is to be made from it, changes nothing
+here. It stays in the document.
+
+A part may have 64 staves. A time signature that does not count in whole numbers is unsupported.
 
 ## What a part must be
 
