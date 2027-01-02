@@ -41,15 +41,24 @@ instruments, each with a number, and one plays at a time.
 - **A parameter in a piece has a name**, and each instrument that has one of that name moves its own.
   This holds over a preset that is replaced while the piece plays.
 
-## Live
+## Playing live
 
 What is sent is heard in the next block, and nothing else is in between: a MIDI port that a part
 listens to is read by the thread that renders. Live notes have numbers of their own, so that no key
 ends a note of the piece. A part's wheel, pedal and volume are shared by both: give live playing a
 part of its own where the piece moves those.
 
-How soon a key is heard is up to the device. `tb_audio_options::period_frames` asks it for small
-buffers ([audio](audio.md)).
+How soon a key is heard is three waits, one after the other:
+
+| Wait | What keeps it short | On the machine the engine is developed on |
+| --- | --- | --- |
+| For the program to see the key | `tb_app_desc::prompt_events`: between frames too, and not only as one begins | 0.7 ms on average, and 8.4 ms without it at 60 frames a second |
+| For the next block to begin | `tb_audio_options::period_frames`, 128 | 4.6 ms on average |
+| For what is queued before the speakers | The same, as far as the device goes: its driver has the last word | 10 ms |
+
+A MIDI keyboard that a part listens to has no first wait. The [`piano`](../examples/piano) example is
+an instrument on the computer's keyboard made this way, which says in its window how long its last
+key took.
 
 ## The mix
 
