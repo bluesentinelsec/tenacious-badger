@@ -1,4 +1,4 @@
-/* XML reading of a text like a score's: small elements with a short text or an
+/* XML reading, and writing back, of a text like a score's: small elements with a short text or an
  * attribute each, indented, as MusicXML is. Operations are bytes of text, so
  * the numbers are nanoseconds per byte. */
 #include "tb_bench.h"
@@ -19,6 +19,7 @@ typedef struct xml_state
     char *text;
     size_t length;
     tb_arena *arena;
+    const tb_xml_document *document; /* In an arena that is not reset. */
 } xml_state;
 
 static void run_reader(void *context)
@@ -48,14 +49,47 @@ static void run_parse(void *context)
     tb_bench_keep(document == NULL ? 0 : tb_xml_node_count(document));
 }
 
+/* The document back to a stream that keeps nothing. */
+static tb_stream_result take_bytes(void *state, const void *bytes, size_t length,
+                                   size_t *transferred)
+{
+    (void)state;
+    (void)bytes;
+    *transferred = length;
+    return TB_STREAM_OK;
+}
+
+static tb_stream_result release_nothing(void *state)
+{
+    (void)state;
+    return TB_STREAM_OK;
+}
+
+static void run_write(void *context)
+{
+    static const tb_stream_functions keeping_nothing = {.write_bytes = take_bytes,
+                                                        .release = release_nothing};
+    const xml_state *const state = (const xml_state *)context;
+    tb_stream sink = {&keeping_nothing, NULL};
+    tb_xml_writer *writer = NULL;
+    if (tb_xml_writer_create(&sink, TB_XML_INDENTED, NULL, &writer) == TB_XML_OK)
+    {
+        (void)tb_xml_write_document(writer, state->document);
+        tb_bench_keep((uint64_t)tb_xml_writer_finish(writer));
+    }
+    tb_xml_writer_destroy(writer);
+}
+
 void tb_bench_xml(tb_bench *bench)
 {
     xml_state state = {0};
+    tb_arena *kept = NULL;
     size_t notes = 0;
     size_t capacity = 0;
-    tb_bench_case cases[2] = {
+    tb_bench_case cases[3] = {
         {.name = "read a score", .variant = "tb_xml_reader_next", .run = run_reader},
         {.name = "read a score", .variant = "tb_xml_parse", .run = run_parse},
+        {.name = "write a score", .variant = "tb_xml_write_document", .run = run_write},
     };
     if (!tb_bench_wants(bench, "xml"))
     {
@@ -76,12 +110,15 @@ void tb_bench_xml(tb_bench *bench)
     }
     state.length += tb_fmt_buffer(state.text + state.length, capacity - state.length, "</score>\n");
     state.arena = tb_arena_create(0);
-    for (size_t index = 0; index < 2; index++)
+    kept = tb_arena_create(0);
+    (void)tb_xml_parse(state.text, state.length, NULL, kept, &state.document, NULL);
+    for (size_t index = 0; index < 3; index++)
     {
         cases[index].context = &state;
         cases[index].operations = (double)state.length;
     }
-    tb_bench_measure(bench, "xml", cases, 2);
+    tb_bench_measure(bench, "xml", cases, 3);
     tb_arena_destroy(state.arena);
+    tb_arena_destroy(kept);
     tb_free(state.text);
 }

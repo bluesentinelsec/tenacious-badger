@@ -174,4 +174,28 @@ It is a result, `TB_XML_NO_MEMORY`, in every function that allocates, and
 never ends the process. A mark taken before `tb_xml_parse` and rewound after
 it releases what a failed parse left in the arena.
 
-XML is not written yet (#1001).
+### Writing XML
+
+`tb_xml_writer_create` writes elements to a stream, as a JSON writer does
+values. A program may check only the last call: the first failure is kept,
+and everything after it does nothing and returns it.
+
+```c
+tb_xml_write_declaration(writer);
+tb_xml_write_begin(writer, TB_TEXT("note"));
+tb_xml_write_attribute(writer, TB_TEXT("default-x"), TB_TEXT("80"));
+tb_xml_write_element(writer, TB_TEXT("duration"), TB_TEXT("4"));
+tb_xml_write_end(writer);
+if (tb_xml_writer_finish(writer) != TB_XML_OK)
+```
+
+- **Any text is safe to give it.** What would be read as markup is escaped,
+  and so is white space that a reader would change: a carriage return, and a
+  tab or a line break in an attribute. What XML has no way to hold, such as
+  most control characters, is `TB_XML_INVALID`.
+- **Compact or indented.** Indented, an element has a line of its own, unless
+  text stands beside it, since space there would be text.
+- **A document is written back** by `tb_xml_write_document`, and a part of one
+  by `tb_xml_write_node`. Read again, it has the same nodes, attributes and
+  texts. What the parse dropped (comments and space, unless asked for, and how
+  characters were escaped) is not in it.

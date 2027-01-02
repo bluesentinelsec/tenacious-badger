@@ -245,8 +245,7 @@ bool tb_xml_is_name(tb_text text)
            tb_utf8_decode(text.bytes, text.length, 0, &scalar, &next) && tb_xml_begins_name(scalar);
 }
 
-/* Whether the character at a place of valid UTF-8 is one XML refuses. */
-static bool tb_xml_is_forbidden_at(tb_text text, size_t at)
+bool tb_xml_is_forbidden_at(tb_text text, size_t at)
 {
     const unsigned char byte = (unsigned char)text.bytes[at];
     if (byte < 0x20)
@@ -747,7 +746,7 @@ static tb_xml_result tb_xml_read_declaration(tb_xml_reader *reader, tb_xml_token
 }
 
 /* Production 13, PubidChar. */
-static bool tb_xml_is_public_character(char byte)
+bool tb_xml_is_public_character(char byte)
 {
     return (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z') ||
            (byte >= '0' && byte <= '9') ||
@@ -1321,6 +1320,8 @@ const char *tb_xml_result_name(tb_xml_result result)
         return "malformed data";
     case TB_XML_UNSUPPORTED:
         return "unsupported";
+    case TB_XML_OUTPUT_FAILED:
+        return "output failed";
     default:
         return "unknown result";
     }

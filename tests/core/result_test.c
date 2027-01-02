@@ -190,7 +190,7 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"tar", name_of_tar, TB_TAR_OUTPUT_FAILED},
         {"vfs", name_of_vfs, TB_VFS_NO_MEMORY},
         {"vm", name_of_vm, TB_VM_OS_ERROR},
-        {"xml", name_of_xml, TB_XML_UNSUPPORTED},
+        {"xml", name_of_xml, TB_XML_OUTPUT_FAILED},
         {"zip", name_of_zip, TB_ZIP_NO_MEMORY},
     };
 

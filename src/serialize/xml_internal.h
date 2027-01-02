@@ -21,4 +21,10 @@ size_t tb_xml_pass_spaces(tb_text text, size_t at);
 /* Whether a text is only white space as XML has it, the empty text included. */
 bool tb_xml_is_blank(tb_text text);
 
+/* Whether the character at a place of valid UTF-8 is one XML refuses. */
+bool tb_xml_is_forbidden_at(tb_text text, size_t at);
+
+/* Whether a public identifier may have a character. */
+bool tb_xml_is_public_character(char character);
+
 #endif
