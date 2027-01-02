@@ -218,17 +218,17 @@ Each part knows only those it is built on.
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| XML-01 | Score playback | Parsed score produces musical events | High | Not met |
-| XML-02 | Multiple parts | Parts map to independently configurable instruments | High | Not met |
-| XML-03 | Tempo | Tempo markings affect playback | High | Not met |
-| XML-04 | Dynamics | Dynamic markings influence expression | High | Not met |
-| XML-05 | Articulations | Supported articulations map to instrument controls | High | Not met |
-| XML-06 | Repeats | Correct playback sequence | High | Not met |
-| XML-07 | Transposition | Correct sounding pitch | High | Not met |
-| XML-08 | Chord symbols | Structured harmony remains accessible | High | Not met |
+| XML-01 | Score playback | Parsed score produces musical events | High | Met: `score.notes_are_played_as_they_sound` |
+| XML-02 | Multiple parts | Parts map to independently configurable instruments | High | Met: `score.a_band_is_made_for_a_score_and_plays_it`, `band` tests |
+| XML-03 | Tempo | Tempo markings affect playback | High | Met: `score.tempos_and_time_signatures_are_the_scores`, `score.a_fermata_doubles_its_note` |
+| XML-04 | Dynamics | Dynamic markings influence expression | High | Met: `score.a_dynamic_holds_until_the_next`, `score.a_hairpin_goes_to_what_follows_it`, `score.a_sudden_accent_is_of_its_note_alone` |
+| XML-05 | Articulations | Supported articulations map to instrument controls | High | Met: `score.articulations_shorten_notes`, `score.slurred_notes_are_joined`, `score.a_guitarists_hands_are_heard`, `score.bends_bend` |
+| XML-06 | Repeats | Correct playback sequence | High | Met: `score.a_repeat_is_played_out`, `musicxml_order` tests |
+| XML-07 | Transposition | Correct sounding pitch | High | Met: `score.notes_are_played_as_they_sound` |
+| XML-08 | Chord symbols | Structured harmony remains accessible | High | Met: `musicxml_chords` tests |
 | XML-09 | Export | Musical document can be written as MusicXML | High | Not met |
 | XML-10 | Round-trip | Supported score semantics survive export/import | High | Not met |
-| XML-11 | Instrument substitution | Same score plays with different instrument catalog | High | Not met |
+| XML-11 | Instrument substitution | Same score plays with different instrument catalog | High | Met: `score.a_band_is_made_for_a_score_and_plays_it` |
 | XML-12 | Headless rendering | Score renders to WAV without audio device | High | Not met |
 
 ## WAV export

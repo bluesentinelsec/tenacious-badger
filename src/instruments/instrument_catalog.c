@@ -50,6 +50,34 @@ bool tb_instrument_catalog_find(const char *name, size_t *index)
     return false;
 }
 
+const char *tb_instrument_catalog_of_program(uint32_t program)
+{
+    /* Each holds for the programs up to its last, and after those of the one before. */
+    static const struct
+    {
+        uint32_t last;
+        const char *name;
+    } programs[] = {
+        {3, "piano"},          {7, "electric-piano"},     {15, "genesis-bell"},
+        {23, "opl-organ"},     {25, "acoustic-guitar"},   {26, "jazz-guitar"},
+        {28, "clean-guitar"},  {29, "overdriven-guitar"}, {30, "lead-guitar"},
+        {31, "clean-guitar"},  {37, "bass-guitar"},       {39, "synth-bass"},
+        {45, "snes-strings"},  {46, "acoustic-guitar"},   {47, "jazz-drums"},
+        {51, "snes-strings"},  {55, "snes-choir"},        {63, "snes-brass"},
+        {67, "fusion-lead"},   {79, "snes-flute"},        {87, "fusion-lead"},
+        {103, "warm-pad"},     {107, "acoustic-guitar"},  {111, "snes-flute"},
+        {112, "genesis-bell"}, {119, "jazz-drums"},       {127, "warm-pad"},
+    };
+    for (size_t index = 0; index < sizeof(programs) / sizeof(programs[0]); index++)
+    {
+        if (program <= programs[index].last)
+        {
+            return programs[index].name;
+        }
+    }
+    return "piano";
+}
+
 tb_instrument_result tb_instrument_catalog_load(const tb_instrument_types *types, const char *name,
                                                 const tb_allocator *allocator,
                                                 tb_instrument_preset **preset)

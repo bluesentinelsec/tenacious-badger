@@ -262,6 +262,46 @@ the place in the score, for a cursor that follows the music.
 
 Time is kept as fractions until the last step, so that nothing drifts however long the score is.
 
+## A score played by instruments
+
+[`badger/score.h`](../include/badger/score.h) makes of a score what a [band](bands.md) plays:
+
+```c
+tb_sequence *piece = NULL;
+if (tb_score_perform(score, NULL, NULL, &piece, NULL) == TB_MUSICXML_OK)
+{
+    tb_score_add_parts(band, score, NULL, NULL);
+    tb_band_play(band, piece);
+    tb_sequence_destroy(piece);
+}
+```
+
+`tb_score_perform` works out what a musician adds to what is written. Each part is a track of the
+[piece](sequences.md), in the order of the score, and each group below is turned off by itself in
+`tb_score_options`:
+
+| Written | Played |
+| --- | --- |
+| Dynamics, hairpins, `sfz`, `fp`, accents; and what a file says of one note | How hard notes are struck. A hairpin goes to the dynamic that follows it, or a step further |
+| Staccato and its like | How much of its length a note is held |
+| Slurs, hammer-ons, pull-offs | Joined notes, where one is played at a time and the instrument is not struck as a piano is |
+| Slides, harmonics, stopped notes, `x` heads, heads in parentheses | Articulations: slide, harmonic, mute, ghost |
+| Bends, pre-bends and releases; scoops, plops, doits and falls | Bends of the part |
+| Trills, mordents, turns | The notes around, by the key signature, in 32nds |
+| Tremolos, of one note or two | As many notes as their strokes say |
+| Spread chords | From the lowest note up, or down |
+| Grace notes | Just before the beat |
+| Fermatas | Half the tempo for the note |
+| The pedal | The pedal |
+
+`tb_score_add_parts` gives each part the instrument of [the catalog](synthesis.md) nearest to what
+the score asks for: by the sound it names, or its MIDI program, or its name. A function of the
+program's own chooses others, for the same piece. A drum is the one that its MIDI note says, or its
+name, or else its place on the staff.
+
+Not played yet: dynamics within a note that is held, accidentals over ornaments, caesuras, and a
+fermata over a barline.
+
 ## What a part must be
 
 Beyond the schema, each part must be in the part list, and come once. Parts with different counts of
