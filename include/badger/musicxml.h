@@ -585,6 +585,145 @@ TB_API bool tb_musicxml_concert_pitch(const tb_musicxml_note *note,
                                       const tb_musicxml_transposition *transposition,
                                       tb_musicxml_pitch *pitch);
 
+/* -------------------------------------------------------------------------
+ * Chord symbols.
+ * ------------------------------------------------------------------------- */
+
+/** @brief What a chord is before its degrees change it. */
+typedef enum tb_musicxml_chord_kind
+{
+    TB_MUSICXML_CHORD_MAJOR,              /**< `C`. */
+    TB_MUSICXML_CHORD_MINOR,              /**< `Cm`. */
+    TB_MUSICXML_CHORD_AUGMENTED,          /**< `C+`. */
+    TB_MUSICXML_CHORD_DIMINISHED,         /**< `Cdim`. */
+    TB_MUSICXML_CHORD_DOMINANT,           /**< `C7`. */
+    TB_MUSICXML_CHORD_MAJOR_SEVENTH,      /**< `Cmaj7`. */
+    TB_MUSICXML_CHORD_MINOR_SEVENTH,      /**< `Cm7`. */
+    TB_MUSICXML_CHORD_DIMINISHED_SEVENTH, /**< `Cdim7`. */
+    TB_MUSICXML_CHORD_AUGMENTED_SEVENTH,  /**< `C+7`. */
+    TB_MUSICXML_CHORD_HALF_DIMINISHED,    /**< `Cm7(b5)`. */
+    TB_MUSICXML_CHORD_MAJOR_MINOR,        /**< `Cm(maj7)`. */
+    TB_MUSICXML_CHORD_MAJOR_SIXTH,        /**< `C6`. */
+    TB_MUSICXML_CHORD_MINOR_SIXTH,        /**< `Cm6`. */
+    TB_MUSICXML_CHORD_DOMINANT_NINTH,     /**< `C9`. */
+    TB_MUSICXML_CHORD_MAJOR_NINTH,        /**< `Cmaj9`. */
+    TB_MUSICXML_CHORD_MINOR_NINTH,        /**< `Cm9`. */
+    TB_MUSICXML_CHORD_DOMINANT_11TH,      /**< `C11`. */
+    TB_MUSICXML_CHORD_MAJOR_11TH,         /**< `Cmaj11`. */
+    TB_MUSICXML_CHORD_MINOR_11TH,         /**< `Cm11`. */
+    TB_MUSICXML_CHORD_DOMINANT_13TH,      /**< `C13`. */
+    TB_MUSICXML_CHORD_MAJOR_13TH,         /**< `Cmaj13`. */
+    TB_MUSICXML_CHORD_MINOR_13TH,         /**< `Cm13`. */
+    TB_MUSICXML_CHORD_SUSPENDED_SECOND,   /**< `Csus2`. */
+    TB_MUSICXML_CHORD_SUSPENDED_FOURTH,   /**< `Csus4`. */
+    TB_MUSICXML_CHORD_NEAPOLITAN,         /**< A Neapolitan sixth. */
+    TB_MUSICXML_CHORD_ITALIAN,            /**< An Italian sixth. */
+    TB_MUSICXML_CHORD_FRENCH,             /**< A French sixth. */
+    TB_MUSICXML_CHORD_GERMAN,             /**< A German sixth. */
+    TB_MUSICXML_CHORD_PEDAL,              /**< A bass held alone. */
+    TB_MUSICXML_CHORD_POWER,              /**< `C5`: root and fifth. */
+    TB_MUSICXML_CHORD_TRISTAN,            /**< The Tristan chord. */
+    TB_MUSICXML_CHORD_OTHER,              /**< What its degrees add to the root, and no more. */
+    TB_MUSICXML_CHORD_NONE                /**< No chord: `N.C.`. */
+} tb_musicxml_chord_kind;
+
+/** @brief What a degree does to a chord. */
+typedef enum tb_musicxml_degree_change
+{
+    TB_MUSICXML_DEGREE_ADD,     /**< It is there besides, as the 9 of `C(add9)`. */
+    TB_MUSICXML_DEGREE_ALTER,   /**< It is raised or lowered, as the 5 of `C7(b5)`. */
+    TB_MUSICXML_DEGREE_SUBTRACT /**< It is left out, as the 3 of `C7(no3)`. */
+} tb_musicxml_degree_change;
+
+/** @brief A degree that a chord symbol adds, alters or leaves out. */
+typedef struct tb_musicxml_degree
+{
+    tb_musicxml_degree_change change; /**< What it does. */
+    uint32_t value;                   /**< Which: 1 is the root, and 9 the ninth. */
+    tb_fraction alter;                /**< Semitones: -1 for the `b9`. */
+} tb_musicxml_degree;
+
+/** @brief A tone of a chord. */
+typedef struct tb_musicxml_tone
+{
+    uint32_t degree;       /**< Which of the chord's it is: 1 is the root, and 9 the ninth. */
+    tb_fraction semitones; /**< Above the root: 4 for a major third, 13 for a `b9`. */
+} tb_musicxml_tone;
+
+/** @brief The most degrees a chord symbol may have. More are TB_MUSICXML_TOO_LARGE. */
+#define TB_MUSICXML_MOST_DEGREES ((size_t)64)
+
+/**
+ * @brief A chord symbol, as it is above a lead sheet's staff.
+ *
+ * What it is made of is told apart, so that nobody need read `G7(b9)/B`: a
+ * `root_step` of `G`, a `kind` of DOMINANT, a degree 9 altered by -1, a
+ * `bass_step` of `B`, and tones 1, 3, 5, 7 and 9 of 0, 4, 7, 10 and 13
+ * semitones. Roots and basses are as written, so a transposed part's are too
+ * (tb_musicxml_concert_letter()).
+ */
+typedef struct tb_musicxml_chord
+{
+    tb_musicxml_place place;     /**< When it begins, its offset counted, and its element. */
+    tb_fraction length;          /**< Until the part's next, or the end of the score. */
+    bool is_alternate;           /**< It is said to be another reading of the one before. */
+    uint32_t stack;              /**< In a polychord, 0 for the first and 1 for the one under it. */
+    char root_step;              /**< The root's letter; 0 when a numeral or a function is given. */
+    tb_fraction root_alter;      /**< Semitones the root is altered by, or the numeral. */
+    uint32_t numeral;            /**< The degree of the key it is on, 1 to 7; 0 when a root is. */
+    tb_text function;            /**< A Roman numeral as older files write it: `V`; or empty. */
+    tb_musicxml_chord_kind kind; /**< What it is, before its degrees. */
+    tb_text kind_text;           /**< How the file would have the kind shown: `maj7`; or empty. */
+    int32_t inversion;           /**< 0 for none, 1 for the first; -1 when the file does not say. */
+    char bass_step;              /**< The letter after the slash; 0 when there is none. */
+    tb_fraction bass_alter;      /**< Semitones the bass is altered by. */
+    const tb_musicxml_degree *degrees; /**< What changes it, in the file's order. The score's. */
+    size_t degree_count;               /**< How many there are. */
+    const tb_musicxml_tone *tones;     /**< All it has, degrees counted, from the lowest degree.
+                                            The score's. */
+    size_t tone_count; /**< How many there are; 0 for NONE and for the kinds that are named for a
+                            use and not for tones, from NEAPOLITAN to PEDAL, and TRISTAN. */
+} tb_musicxml_chord;
+
+/** @brief The chord symbols of a part, in the order of time.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_chord *tb_musicxml_chords(const tb_musicxml_score *score, size_t part,
+                                                   size_t *count);
+
+/**
+ * @brief The chord symbol that holds at a time, found by halves.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param time Quarter notes from the start of the score.
+ * @return The first of its stack and no alternate, the score's, valid until its arena is reset or
+ * destroyed; NULL when there is none yet.
+ */
+TB_API const tb_musicxml_chord *tb_musicxml_chord_at(const tb_musicxml_score *score, size_t part,
+                                                     tb_fraction time);
+
+/**
+ * @brief Name a kind of chord as the format does: "major-seventh".
+ * @param kind Any value; one that is no kind is named "unknown kind".
+ * @return A string with static storage duration; never NULL.
+ */
+TB_API const char *tb_musicxml_chord_kind_name(tb_musicxml_chord_kind kind);
+
+/**
+ * @brief Spell a letter that a transposed part writes, as a chord's root, as it sounds.
+ * @param step The letter, `A` to `G`; anything else is a contract violation.
+ * @param alter Semitones it is altered by.
+ * @param transposition What holds for it (tb_musicxml_transposition_at()), or NULL for none.
+ * @param[out] pitch Required; the letter and its alteration, unchanged on failure. Its octave is
+ * that of a letter written in octave 4.
+ * @return false when the alteration is beyond what can be held.
+ */
+TB_API bool tb_musicxml_concert_letter(char step, tb_fraction alter,
+                                       const tb_musicxml_transposition *transposition,
+                                       tb_musicxml_pitch *pitch);
+
 /**
  * @brief Name a result, for a log or a message: "invalid score", "unsupported".
  * @param result Any value; one that is no result is named "unknown result".

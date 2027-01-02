@@ -33,8 +33,8 @@ static int64_t tb_mx_floor_divide(int64_t number, int64_t positive)
  * Lists of changes.
  * ------------------------------------------------------------------------- */
 
-static bool tb_mx_make_changes(tb_mx_changes *changes, size_t count, size_t size, size_t alignment,
-                               tb_arena *arena)
+bool tb_mx_make_changes(tb_mx_changes *changes, size_t count, size_t size, size_t alignment,
+                        tb_arena *arena)
 {
     if (count == 0)
     {
@@ -107,7 +107,7 @@ static int tb_mx_compare_changes(const void *left, const void *right, void *cont
 }
 
 /* Move changes from the time of their measures to the score's, and sort them. */
-static bool tb_mx_place_changes(const tb_musicxml_score *score, tb_mx_changes *changes, size_t size)
+bool tb_mx_place_changes(const tb_musicxml_score *score, tb_mx_changes *changes, size_t size)
 {
     for (size_t index = 0; index < changes->count; index++)
     {
@@ -166,8 +166,8 @@ static const void *tb_mx_in_force(const tb_mx_changes *changes, size_t size, uin
  * Values.
  * ------------------------------------------------------------------------- */
 
-static tb_musicxml_result tb_mx_read_integer(const tb_mx_cursor *cursor, tb_xml_node node,
-                                             int32_t *integer)
+tb_musicxml_result tb_mx_read_integer(const tb_mx_cursor *cursor, tb_xml_node node,
+                                      int32_t *integer)
 {
     tb_fraction number = TB_FRACTION_ZERO;
     tb_musicxml_result result = TB_MUSICXML_OK;
@@ -618,6 +618,19 @@ bool tb_musicxml_concert_pitch(const tb_musicxml_note *note,
     pitch->octave = octave;
     pitch->alter = plain;
     return true;
+}
+
+bool tb_musicxml_concert_letter(char step, tb_fraction alter,
+                                const tb_musicxml_transposition *transposition,
+                                tb_musicxml_pitch *pitch)
+{
+    tb_musicxml_note note = TB_ZERO;
+    TB_ASSERT(step >= 'A' && step <= 'G');
+    note.kind = TB_MUSICXML_PITCHED;
+    note.step = step;
+    note.octave = 4;
+    note.alter = alter;
+    return tb_musicxml_concert_pitch(&note, transposition, pitch);
 }
 
 /* -------------------------------------------------------------------------

@@ -189,8 +189,7 @@ static tb_musicxml_result tb_mx_read_ratio(const tb_mx_cursor *cursor, tb_xml_no
     return result;
 }
 
-static tb_musicxml_result tb_mx_read_staff(const tb_mx_cursor *cursor, tb_xml_node node,
-                                           uint32_t *staff)
+tb_musicxml_result tb_mx_read_staff(const tb_mx_cursor *cursor, tb_xml_node node, uint32_t *staff)
 {
     const tb_musicxml_result result = tb_mx_read_count(cursor, node, staff);
     if (result == TB_MUSICXML_OK && *staff > TB_MUSICXML_MOST_STAVES)
@@ -404,6 +403,10 @@ static tb_musicxml_result tb_mx_read_measure(tb_mx_cursor *cursor, tb_mx_part *p
         {
             result = tb_mx_read_attributes(cursor, part, node, index);
         }
+        else if (tb_text_equal(name, TB_TEXT("harmony")))
+        {
+            result = tb_mx_read_harmony(cursor, part, node, index);
+        }
         if (result != TB_MUSICXML_OK)
         {
             return result;
@@ -442,7 +445,7 @@ static bool tb_mx_make_notes(const tb_musicxml_score *score, tb_mx_part *part, t
     }
     part->note_count = count;
     return part->first_notes != NULL && (count == 0 || part->notes != NULL) &&
-           tb_mx_make_attributes(score, part, arena);
+           tb_mx_make_attributes(score, part, arena) && tb_mx_make_chords(score, part, arena);
 }
 
 static tb_musicxml_result tb_mx_read_part(tb_musicxml_score *score, tb_mx_part *part,
@@ -500,7 +503,8 @@ static bool tb_mx_place_measures(tb_musicxml_score *score)
                 return false;
             }
         }
-        if (!tb_mx_place_attributes(score, &score->parts[part]))
+        if (!tb_mx_place_attributes(score, &score->parts[part]) ||
+            !tb_mx_place_chords(score, &score->parts[part]))
         {
             return false;
         }

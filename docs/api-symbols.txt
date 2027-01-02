@@ -1698,8 +1698,12 @@ tb_module_result_name
 tb_module_runtime
 tb_mouse_button_name
 tb_move_and_slide2d
+tb_musicxml_chord_at
+tb_musicxml_chord_kind_name
+tb_musicxml_chords
 tb_musicxml_clef_at
 tb_musicxml_clefs
+tb_musicxml_concert_letter
 tb_musicxml_concert_pitch
 tb_musicxml_document
 tb_musicxml_fault_name
