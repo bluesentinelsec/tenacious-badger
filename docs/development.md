@@ -310,7 +310,8 @@ ctest --preset cpp
 The library it makes has the same interface as one built as C, and a program in C links it: the
 examples and the consumers among the tests stay C, and do. CI builds and tests it with MSVC on
 Windows, GCC and Clang on Linux, and AppleClang on macOS, since each compiles its own platform's
-adapter.
+adapter. GCC builds Debug and the others Release, so that the sources only Debug has, the Ruby
+debugger's, are built too.
 
 It is a check, and no release is built that way. Warnings are errors, at `/W3` for MSVC and
 `-Wall` for GCC and Clang: above them, a C++ compiler warns of what is right in C, such as a
