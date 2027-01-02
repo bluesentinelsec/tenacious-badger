@@ -431,6 +431,7 @@ for their size.
 | 1 GiB read from that file | 7.7 GiB a second, from the system's cache | 32 bytes |
 | 10,000 files in a package: mount, query, open and read | 0.64 µs, 0.20 µs, 0.40 µs a file | 3.2 MB for the index |
 | 10,000 files in a directory: query, open and read | 59 µs, 92 µs a file | |
+| A MusicXML score of 32, 1,000 and 10,000 measures checked and read (`tb_bench musicxml`) | 0.28 ms, 9.0 ms, 95 ms at most, as medians of runs, within the targets of 1, 10 and 100 ms. **Into memory the system has just given: 0.38 ms, 11.2 ms, 118 ms** | |
 | 100,000 small jobs from one thread | 90 ns a job on 1 worker; **129 ns on 2, 188 ns on 4, 294 ns on 8, 479 ns on 31**: slower with every worker (#686) | |
 | A tree of 131,071 small jobs | 118 ns a job on 1 worker; 46 ns on 8, 2.5 times the jobs a second; 62 ns on 31 | |
 | A loop of a million iterations of 30 ns | 11.8 ns an iteration on 1 worker; 3.6 ns on 8; 2.7 ns on 31, 4.3 times as fast | |
