@@ -103,7 +103,7 @@ static float shaped(int shape, float value)
     case 3:
         return value / (0.25f + fabsf(value));
     default:
-        return (float)tb_dsp_sine((double)value * 0.25);
+        return (float)tb_dsp_sine_at((double)value * 0.25);
     }
 }
 

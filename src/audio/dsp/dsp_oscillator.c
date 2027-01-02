@@ -67,7 +67,7 @@ static double wave_at(tb_wave wave, double duty, double phase, double step)
     switch (wave)
     {
     case TB_WAVE_SINE:
-        return tb_dsp_sine(phase);
+        return tb_dsp_sine_at(phase);
     case TB_WAVE_TRIANGLE:
         return step > 0.0
                    ? plain_triangle(phase) + 8.0 * step *

@@ -37,37 +37,37 @@ Each part knows only those it is built on.
 | API-03 | Productivity independence | Play sounds using facade without studio or scenes | Critical | Met: `audio_unit.a_band_plays_on_the_music_volume_until_it_is_released`, with no scene, studio or command line |
 | API-04 | Composability | Mix custom DSP with built-in instruments and effects | Critical | Met: `examples/synth_three_ways` plays an instrument of its own, written with DSP primitives, through the engine's sequencer, voices and echo, and mixes the parts itself |
 | API-05 | Explicit ownership | Counting allocator validates resource lifetimes | Critical | Met: every allocation goes back to a counting allocator in the tests of bands, instruments, mixers and the facade |
-| API-06 | Error transparency | Invalid operations return actionable errors | Critical | Not met |
-| API-07 | Thread contracts | Every public function documents permitted threads | Critical | Not met |
+| API-06 | Error transparency | Invalid operations return actionable errors | Critical | Met: every result has a name and every refusal a reason, with a file's line and column: `band.refuses_what_it_cannot_do_and_says_which`, `instrument_preset.what_is_wrong_is_told_with_its_place`, `sequence_file.what_is_wrong_is_refused_with_its_place`, `audio.a_file_that_cannot_be_played_says_why`, `band_export.what_cannot_be_written_says_why` |
+| API-07 | Thread contracts | Every public function documents permitted threads | Critical | Met: every public function states its contract, and a check holds every header to it (`tools/check_contracts.py`) |
 | API-08 | Runtime registration | Register a new instrument without editing core code | Critical | Met: `instrument` tests register a type from outside |
 | API-09 | Hot reload | Replace instrument data while playback continues | High | Met: `instrument.a_preset_is_replaced_while_it_plays` |
 | API-10 | Stable handles | Instrument and voice handles survive supported resource replacement | High | Met: the handle stays; the same test |
-| API-11 | ABI validation | Reject incompatible modules with diagnostic | High | Not met |
-| API-12 | C17 portability | MSVC, GCC, Clang builds | Critical | Not met |
-| API-13 | C++ compatibility | Public headers and source compile under required C++ configurations | High | Not met |
+| API-11 | ABI validation | Reject incompatible modules with diagnostic | High | Met: a module that brings instruments is a native module as any other: `module_registry.a_module_of_the_abi_before_is_refused`, `module_runtime.a_module_of_another_copy_of_the_runtime_is_refused` |
+| API-12 | C17 portability | MSVC, GCC, Clang builds | Critical | Met: CI builds and tests the engine with MSVC, GCC and Clang, warnings being errors |
+| API-13 | C++ compatibility | Public headers and source compile under required C++ configurations | High | Met: CI compiles the whole engine, its tests and its headers as C++ too |
 | API-14 | FFI compatibility | Python ctypes calls audio primitives | High | Met: Python writes a piece and renders it |
 | API-15 | Independent allocation | Audio subsystem accepts its own allocator | Critical | Met: `instrument.rendering_allocates_nothing`, `band.rendering_allocates_nothing_and_everything_is_given_back`, on a counting allocator |
-| API-16 | No hidden initialization | Instrument creation does not initialize unrelated systems | Critical | Not met |
+| API-16 | No hidden initialization | Instrument creation does not initialize unrelated systems | Critical | Met: `examples/isolation` (`isolation_instrument`), whose static program holds no device, mixer, MIDI port, window, renderer, GUI, loop or Ruby |
 | API-17 | Configurable defaults | Replace any facade policy independently | Critical | Met: a band's types, allocator, rate, graph, player and instruments are each replaced alone (`band` tests), and `examples/synth_three_ways` replaces the oscillator and the mix and keeps the rest |
 | API-18 | Data migration | Versioned instrument definitions migrate correctly | High | Met: `instrument_preset.an_older_file_is_brought_up_to_date` |
-| API-19 | Documentation | Doxygen and examples cover every public operation | High | Not met |
-| API-20 | Shared/static parity | Identical audio results from both library variants | High | Not met |
+| API-19 | Documentation | Doxygen and examples cover every public operation | High | Met: `tools/check_api_docs.py` finds nothing missing from the audio headers; seven programs under `examples/` |
+| API-20 | Shared/static parity | Identical audio results from both library variants | High | Met: `examples.synth_three_ways.sounds_the_same_from_either_library` compares the files that the two write |
 
 ## Real-time audio
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| RT-01 | Allocation-free callback | Zero allocations during processing | Critical | Not met |
-| RT-02 | Nonblocking callback | No blocking mutexes, waits, or filesystem calls | Critical | Not met |
-| RT-03 | Bounded processing | Processing completes within buffer deadline | Critical | Not met |
-| RT-04 | Stable playback | No underruns under defined reference workloads | Critical | Not met |
-| RT-05 | Thread-safe commands | Game thread can schedule audio without data races | Critical | Not met |
-| RT-06 | Independent timing | Audio remains stable during variable game FPS | Critical | Not met |
+| RT-01 | Allocation-free callback | Zero allocations during processing | Critical | Met: `band.rendering_allocates_nothing_and_everything_is_given_back`, `instrument.rendering_allocates_nothing`, and `audio_callback` tests, whose allocator refuses one that renders; none in any workload of `tb_bench scale_sound` |
+| RT-02 | Nonblocking callback | No blocking mutexes, waits, or filesystem calls | Critical | Met: `audio_callback.a_band_renders_in_the_middle_of_whatever_controls_it` and the same of a mixer: blocks are rendered on one thread while it is in the middle of a change, which would wait for ever for any lock |
+| RT-03 | Bounded processing | Processing completes within buffer deadline | Critical | Met: no block of a workload that is named below was late (`tb_bench scale_sound`, [benchmarks](benchmarks.md#workloads-at-scale)); the slowest of each is there too |
+| RT-04 | Stable playback | No underruns under defined reference workloads | Critical | Met: the same, for 20 seconds of blocks each, rendered without a device; `audio.music_is_fed_on_a_worker_when_given_a_scheduler` for what is streamed |
+| RT-05 | Thread-safe commands | Game thread can schedule audio without data races | Critical | Met: `band.is_controlled_while_another_thread_renders_it`, and the like for instruments, graphs, mixers and sequencers |
+| RT-06 | Independent timing | Audio remains stable during variable game FPS | Critical | Met: `audio_device.a_game_that_stutters_is_not_heard`: the same samples at 190 frames a second and when it drops to two |
 | RT-07 | Device recovery | Recover from supported device changes | High | Met: each platform's backend moves a stream to the device there is; `audio_device.sounds_go_on_while_the_device_is_lost` for when there is none |
 | RT-08 | Sample-rate conversion | Correct playback across supported sample rates | High | Met: `audio_mixer_stream.a_stream_at_another_rate_is_the_same_sound`, `resampler` tests |
 | RT-09 | Voice management | Predictable voice allocation and stealing | High | Met: `audio_mixer.important_sounds_keep_their_voices`, `instrument` tests |
 | RT-10 | Streaming | Bounded-memory playback of long audio | High | Met: `audio.music_is_streamed_from_its_file_and_repeats` |
-| RT-11 | Silence optimization | Idle voices consume negligible processing time | High | Not met |
+| RT-11 | Silence optimization | Idle voices consume negligible processing time | High | Met: an instrument that rests takes 6 ns a frame, and 64 of them 2% of a core (`tb_bench band`) |
 | RT-12 | Deterministic offline mode | Repeated renders produce identical samples on the same build/platform | Critical | Met: two new bands render the same file |
 
 ## DSP foundation
@@ -278,20 +278,21 @@ Measured by `tb_bench` and by tests, on the hardware we own.
 | What | Target | Stands |
 | --- | --- | --- |
 | Internal format | 32-bit float | Met: everything between a voice and the device is float, summed in double |
-| Rates | 44.1, 48 and 96 kHz; 48 kHz unless told otherwise | Not met |
-| Blocks | 64 to 2048 frames; 256 unless told otherwise | Not met |
+| Rates | 44.1, 48 and 96 kHz; 48 kHz unless told otherwise | Met: `audio_callback.a_band_is_the_same_in_every_block_and_in_tune_at_every_rate`, `instrument_type.each_is_in_tune_at_every_rate` |
+| Blocks | 64 to 2048 frames; 256 unless told otherwise | Met: the first of those, in blocks of 64 to 2048 frames: the same samples |
 | Voices at once | 256 | Met: 256 of a mixer take 1% to 13% of a core (`tb_bench mixer`) |
-| Instruments at once | 64 | Partial: 64 that rest take 6% of a core; 64 of the catalog with three notes each and their effects take about 80% (`tb_bench band`) |
-| Time to process a block | Below half of what the block lasts, in the worst case measured | Not met |
+| Instruments at once | 64 | Met: 64 of the catalog, with three notes each and their effects, take 56% of a core (`tb_bench scale_sound`) |
+| Time to process a block | Below half of what the block lasts, in the worst case measured | Partial: on average every workload below takes less than a quarter; 64 whole instruments take 56%, and one block of theirs in 7,500 was late. The slowest block of the others, on a desktop that does other work, took from 17% to 84% of its time |
 | Allocations and waits in the callback | None | Met: `band.rendering_allocates_nothing_and_everything_is_given_back`, `mixer` and `instrument` tests; nothing that renders takes a lock |
 | A synthesized preset | Under 64 KB | Met: `catalog.every_instrument_loads_and_is_small` |
 | A chip preset | Under 16 KB | Met: `catalog.every_instrument_loads_and_is_small` |
 | The catalog | Under 10 MB, with no library of samples to fetch | Met: `catalog.every_instrument_loads_and_is_small` |
 
-Workloads to measure: 256 oscillators; 64 voices with filters and modulation; 128 chip voices; 32
+The workloads are 256 oscillators; 64 voices with filters and modulation; 128 chip voices; 32
 modeled strings; 64 channels of three effects; 128 placed sources; 32 streams; 100,000 events; a
-piece of five minutes rendered; 1,000 presets loaded. Each gives its time, its worst block, its
-memory and its allocations.
+piece of five minutes rendered; and 1,000 presets loaded. `tb_bench scale_sound` runs them, and
+gives the time, the worst block, the memory and the allocations of each: what they came to is in
+[benchmarks](benchmarks.md#workloads-at-scale).
 
 ## The catalog
 

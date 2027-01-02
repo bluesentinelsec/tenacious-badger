@@ -6,24 +6,14 @@
 
 #include "../audio/dsp/dsp_internal.h"
 
+#include <string.h>
+
 #define RANGE 96.0
 /* From RANGE to a tenth of a decibel, in time constants. */
 #define RISE_CONSTANTS 6.87
 /* An operator at its loudest pushes others this many turns each way. */
 #define PUSH_TURNS 4.0
 #define LOG2_OF_10_OVER_20 0.16609640474436813
-
-/* What an operator does in a tick. */
-typedef struct operator_plan
-{
-    double speed; /* Turns in a frame, of a hertz. */
-    double level;
-    double sustain;
-    double rise; /* The factor of a frame, of each stage. */
-    double decay;
-    double fall;
-    double let_go;
-} operator_plan;
 
 static double gain_of(double decibels)
 {
@@ -36,20 +26,20 @@ static double falls_in(double seconds, double rate)
     return seconds <= 0.0 ? 0.0 : exp2(-RANGE * LOG2_OF_10_OVER_20 / (seconds * rate));
 }
 
-static operator_plan plan_of(const tb_voice *voice, const tb_fm_desc *desc, const float *rows)
+static tb_fm_plan plan_of(const tb_voice *voice, const tb_fm_desc *desc, const float *rows)
 {
     const double rate = (double)voice->rate;
     const double quicker = exp2((double)(voice->note - 60.0f) / 12.0 * desc->key_scale);
     const double multiple = rows[TB_FM_MULTIPLE] < 0.5f ? 0.5 : (double)rows[TB_FM_MULTIPLE];
     const double softer = (double)(rows[TB_FM_VELOCITY] * (1.0f - voice->velocity)) * 30.0;
     const double rise = (double)rows[TB_FM_ATTACK] / quicker * rate;
-    operator_plan plan = {.speed = multiple * exp2((double)rows[TB_FM_DETUNE] / 1200.0) / rate,
-                          .level = gain_of((double)rows[TB_FM_LEVEL] - softer),
-                          .sustain = gain_of((double)rows[TB_FM_SUSTAIN]),
-                          .rise = rise < 1.0 ? 0.0 : exp(-RISE_CONSTANTS / rise),
-                          .decay = falls_in((double)rows[TB_FM_DECAY] / quicker, rate),
-                          .fall = falls_in((double)rows[TB_FM_FALL] / quicker, rate),
-                          .let_go = falls_in((double)rows[TB_FM_RELEASE] / quicker, rate)};
+    tb_fm_plan plan = {.speed = multiple * exp2((double)rows[TB_FM_DETUNE] / 1200.0) / rate,
+                       .level = gain_of((double)rows[TB_FM_LEVEL] - softer),
+                       .sustain = gain_of((double)rows[TB_FM_SUSTAIN]),
+                       .rise = rise < 1.0 ? 0.0 : exp(-RISE_CONSTANTS / rise),
+                       .decay = falls_in((double)rows[TB_FM_DECAY] / quicker, rate),
+                       .fall = falls_in((double)rows[TB_FM_FALL] / quicker, rate),
+                       .let_go = falls_in((double)rows[TB_FM_RELEASE] / quicker, rate)};
     if (rows[TB_FM_FALL] <= 0.0f)
     {
         plan.fall = 1.0;
@@ -58,7 +48,7 @@ static operator_plan plan_of(const tb_voice *voice, const tb_fm_desc *desc, cons
 }
 
 /* The loudness of an operator in the next frame. */
-static double step_loudness(tb_fm_operator *state, const operator_plan *plan)
+static double step_loudness(tb_fm_operator *state, const tb_fm_plan *plan)
 {
     switch (state->stage)
     {
@@ -107,8 +97,7 @@ void tb_fm_release(tb_fm_voice *state, size_t count)
     }
 }
 
-static double write_frame(tb_fm_voice *state, const tb_fm_desc *desc, const operator_plan *plans,
-                          double pitch)
+static double write_frame(tb_fm_voice *state, const tb_fm_desc *desc, double pitch)
 {
     const tb_fm_arrangement *const arrangement = desc->arrangement;
     double written[TB_FM_MOST_OPERATORS] = {0.0};
@@ -116,7 +105,7 @@ static double write_frame(tb_fm_voice *state, const tb_fm_desc *desc, const oper
     for (size_t index = 0; index < arrangement->count; index++)
     {
         tb_fm_operator *const own = &state->operators[index];
-        const double loudness = step_loudness(own, &plans[index]) * plans[index].level;
+        const double loudness = step_loudness(own, &own->plan) * own->plan.level;
         double push = index == 0 ? 0.5 * (state->last[0] + state->last[1]) * desc->feedback : 0.0;
         for (size_t other = 0; other < index; other++)
         {
@@ -125,11 +114,14 @@ static double write_frame(tb_fm_voice *state, const tb_fm_desc *desc, const oper
                 push += written[other] * PUSH_TURNS;
             }
         }
-        const double phase = own->phase + push;
-        written[index] =
-            loudness * (desc->wave == NULL ? tb_dsp_sine(phase)
-                                           : desc->wave(desc->waves[index], tb_dsp_turn(phase)));
-        own->phase = tb_dsp_turn(own->phase + pitch * plans[index].speed);
+        if (loudness > 0.0)
+        {
+            const double phase = own->phase + push;
+            written[index] = loudness * (desc->wave == NULL
+                                             ? tb_dsp_sine_at(phase)
+                                             : desc->wave(desc->waves[index], tb_dsp_turn(phase)));
+        }
+        own->phase = tb_dsp_turn(own->phase + pitch * own->plan.speed);
         heard += (arrangement->heard >> index & 1) != 0 ? written[index] : 0.0;
     }
     state->last[1] = state->last[0];
@@ -149,21 +141,55 @@ static bool is_heard(const tb_fm_voice *state, const tb_fm_arrangement *arrangem
     return false;
 }
 
+/* Plan an operator again, if what it is planned by has changed. */
+static void plan_again(tb_fm_operator *own, const tb_voice *voice, const tb_fm_desc *desc,
+                       const float *rows)
+{
+    const float planned_for[3] = {voice->note, voice->velocity, (float)desc->key_scale};
+    if (own->is_planned && memcmp(own->planned_for, planned_for, sizeof(planned_for)) == 0 &&
+        memcmp(own->planned, rows, sizeof(own->planned)) == 0)
+    {
+        return;
+    }
+    own->plan = plan_of(voice, desc, rows);
+    memcpy(own->planned, rows, sizeof(own->planned));
+    memcpy(own->planned_for, planned_for, sizeof(planned_for));
+    own->is_planned = true;
+}
+
+const float *tb_fm_vibrato(const float *slow, float cents, float *factors, size_t count)
+{
+    for (size_t frame = 0; frame < count && cents != 0.0f; frame++)
+    {
+        factors[frame] = exp2f(slow[frame] * cents / 1200.0f);
+    }
+    return cents != 0.0f ? factors : NULL;
+}
+
+const float *tb_fm_tremolo(const float *slow, float decibels, float *factors, size_t count)
+{
+    for (size_t frame = 0; frame < count && decibels != 0.0f; frame++)
+    {
+        factors[frame] = exp2f(-0.5f * (1.0f + slow[frame]) * decibels * (float)LOG2_OF_10_OVER_20);
+    }
+    return decibels != 0.0f ? factors : NULL;
+}
+
 bool tb_fm_render(tb_fm_voice *state, const tb_voice *voice, const tb_fm_desc *desc)
 {
-    operator_plan plans[TB_FM_MOST_OPERATORS] = TB_ZERO;
     size_t carriers = 0;
     for (size_t index = 0; index < desc->arrangement->count; index++)
     {
-        plans[index] = plan_of(voice, desc, desc->rows + index * desc->stride);
+        plan_again(&state->operators[index], voice, desc, desc->rows + index * desc->stride);
         carriers += (size_t)(desc->arrangement->heard >> index & 1);
     }
     const double share = 0.6 / sqrt((double)carriers);
     for (size_t frame = 0; frame < voice->frames; frame++)
     {
-        const double pitch = (double)(voice->pitch[frame] * desc->vibrato[frame]);
-        voice->samples_out[frame] =
-            (float)(write_frame(state, desc, plans, pitch) * share) * desc->tremolo[frame];
+        const float moved = desc->vibrato == NULL ? 1.0f : desc->vibrato[frame];
+        const float loud = desc->tremolo == NULL ? 1.0f : desc->tremolo[frame];
+        const double pitch = (double)(voice->pitch[frame] * moved);
+        voice->samples_out[frame] = (float)(write_frame(state, desc, pitch) * share) * loud;
     }
     return is_heard(state, desc->arrangement);
 }

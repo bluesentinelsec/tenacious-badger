@@ -4,6 +4,8 @@
  * Unlike the chips: times are in seconds and not in their steps, and loudness moves every frame. */
 #include "fm.h"
 
+#include "../audio/dsp/dsp_internal.h"
+
 #include <math.h>
 
 typedef enum opl_parameter
@@ -92,22 +94,22 @@ static double wave_of(int wave, double phase)
     switch (wave)
     {
     case 1:
-        return phase < 0.5 ? tb_dsp_sine(phase) : 0.0;
+        return phase < 0.5 ? tb_dsp_sine_at(phase) : 0.0;
     case 2:
-        return fabs(tb_dsp_sine(phase));
+        return fabs(tb_dsp_sine_at(phase));
     case 3:
-        return fmod(phase, 0.5) < 0.25 ? fabs(tb_dsp_sine(phase)) : 0.0;
+        return fmod(phase, 0.5) < 0.25 ? fabs(tb_dsp_sine_at(phase)) : 0.0;
     case 4:
-        return phase < 0.5 ? tb_dsp_sine(2.0 * phase) : 0.0;
+        return phase < 0.5 ? tb_dsp_sine_at(2.0 * phase) : 0.0;
     case 5:
-        return phase < 0.5 ? fabs(tb_dsp_sine(2.0 * phase)) : 0.0;
+        return phase < 0.5 ? fabs(tb_dsp_sine_at(2.0 * phase)) : 0.0;
     case 6:
         return phase < 0.5 ? 1.0 : -1.0;
     case 7:
         /* Evenly in decibels, 96 of them in half a turn. */
         return phase < 0.5 ? exp2(-31.89 * phase) : -exp2(-31.89 * (1.0 - phase));
     default:
-        return tb_dsp_sine(phase);
+        return tb_dsp_sine_at(phase);
     }
 }
 
@@ -137,11 +139,6 @@ static bool render(const tb_voice *voice)
                   voice->frames);
     tb_lfo_render(&state->tremolo, TB_LFO_TRIANGLE, TREMOLO_RATE, voice->rate, tremolo,
                   voice->frames);
-    for (size_t frame = 0; frame < voice->frames; frame++)
-    {
-        vibrato[frame] = exp2f(vibrato[frame] * values[VIBRATO] / 1200.0f);
-        tremolo[frame] = tb_dsp_gain(-0.5f * (1.0f + tremolo[frame]) * values[TREMOLO]);
-    }
     const tb_fm_desc desc = {
         .arrangement = &arrangements[(size_t)values[CONNECTION]],
         .rows = values + OPERATORS,
@@ -150,8 +147,8 @@ static bool render(const tb_voice *voice)
         .waves = shapes,
         .feedback = values[FEEDBACK] < 0.5f ? 0.0 : exp2((double)values[FEEDBACK] - 6.0),
         .key_scale = (double)values[KEY_SCALE],
-        .vibrato = vibrato,
-        .tremolo = tremolo};
+        .vibrato = tb_fm_vibrato(vibrato, values[VIBRATO], vibrato, voice->frames),
+        .tremolo = tb_fm_tremolo(tremolo, values[TREMOLO], tremolo, voice->frames)};
     return tb_fm_render(&state->fm, voice, &desc);
 }
 

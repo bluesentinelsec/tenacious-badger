@@ -21,6 +21,9 @@ badger_example(isolation_gpu_buffer SOURCES gpu_buffer.c
     WITHOUT ruby renderer gui)
 badger_example(isolation_data SOURCES data.c
     WITHOUT ruby windowing rhi renderer gui)
+# Sound is made with nothing to hear it: no device, no mixer, no MIDI port.
+badger_example(isolation_instrument SOURCES instrument.c
+    WITHOUT ruby windowing rhi renderer gui sound_output input shader fonts scene loop)
 # The game loop names the window it may be given and the gamepads it may
 # open, so a simulation with no window still holds windowing (#675).
 badger_example(isolation_simulation SOURCES simulation.c
@@ -39,6 +42,7 @@ badger_example_test(isolation_thread starts_with_no_renderer)
 badger_example_test(isolation_image decodes_with_no_gpu_device)
 badger_example_test(isolation_gpu_buffer is_made_with_no_scene)
 badger_example_test(isolation_data is_used_with_no_project)
+badger_example_test(isolation_instrument plays_with_no_device)
 badger_example_test(isolation_simulation runs_with_no_window)
 badger_example_test(isolation_console_app runs_main_with_its_arguments ARGS one two
     PROPERTIES PASS_REGULAR_EXPRESSION "a console program with 2 arguments: one two")

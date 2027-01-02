@@ -133,8 +133,8 @@ static void add_skin(const tb_voice *voice, drum_voice *state, const float *skin
         const float above =
             values[DROP_TIME] > 0.0f ? drop * expf(-4.0f * seconds / values[DROP_TIME]) : 0.0f;
         const double speed = (double)(voice->pitch[frame] * exp2f(above) / voice->rate);
-        float sample = (float)tb_dsp_sine(state->phases[0]) * skin[frame] +
-                       (float)tb_dsp_sine(state->phases[1]) * second[frame] * values[SECOND];
+        float sample = (float)tb_dsp_sine_at(state->phases[0]) * skin[frame] +
+                       (float)tb_dsp_sine_at(state->phases[1]) * second[frame] * values[SECOND];
         state->phases[0] = tb_dsp_turn(state->phases[0] + speed);
         state->phases[1] = tb_dsp_turn(state->phases[1] + speed * (double)values[SECOND_RATIO]);
         if (values[DRIVE] > 0.0f)

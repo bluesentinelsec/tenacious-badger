@@ -113,6 +113,7 @@ it names does.
 | Decode an image without a GPU device | `examples.isolation_image.*`, holding the same none | Met |
 | Make a GPU buffer without a scene | `examples.isolation_buffer.*`, on the null backend; it links the platform's other backends (#677) | Met |
 | Use the data model without a project | `examples.isolation_data.*`, holding the same none | Met |
+| Play an instrument without a sound device | `examples.isolation_instrument.*`, holding no device, mixer, MIDI port, window, renderer, GUI, loop or Ruby | Met |
 | Run a simulation with no window | `examples.isolation_simulation.runs_with_no_window`; the loop links the window system all the same (#675) | Partial |
 | Link a console program that holds no windowing, GPU backend or Ruby | `examples.<name>.holds_only_what_it_calls` (`tools/check_static_contents.py`) for `hello`, `minimal_console`, `file_transform` and the isolation programs, on primitives. A console program on the runner holds every front (#676) | Partial |
 

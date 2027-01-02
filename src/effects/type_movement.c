@@ -14,7 +14,7 @@
 /* The share of 1 that a sine of some turns is at: 0 at its lowest. */
 static double swing_at(double turns)
 {
-    return 0.5 + 0.5 * tb_dsp_sine(turns);
+    return 0.5 + 0.5 * tb_dsp_sine_at(turns);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -74,18 +74,33 @@ static void chorus_process(const tb_effect_block *block)
     const double behind = 0.5 * (double)values[CHORUS_SPREAD];
     const double level = 1.0 / sqrt((double)voices);
     float *const sides[2] = {block->left, block->right};
-    for (size_t frame = 0; frame < block->frames; frame++)
+    /* Each voice is some of a turn from the first, and the sine of a sum is made of the sines of
+     * its parts: two a frame are enough for all. */
+    double sines[2][CHORUS_MOST_VOICES] = {{0.0}};
+    double cosines[2][CHORUS_MOST_VOICES] = {{0.0}};
+    for (size_t index = 0; index < voices; index++)
     {
         for (size_t side = 0; side < 2; side++)
         {
+            const double away = (double)index / (double)voices + (side == 1 ? behind : 0.0);
+            sines[side][index] = tb_dsp_sine_at(away);
+            cosines[side][index] = tb_dsp_sine_at(away + 0.25);
+        }
+    }
+    for (size_t frame = 0; frame < block->frames; frame++)
+    {
+        const double sine = tb_dsp_sine_at(state->phase);
+        const double cosine = tb_dsp_sine_at(state->phase + 0.25);
+        for (size_t side = 0; side < 2; side++)
+        {
             double sum = 0.0;
-            tb_delay_line_write(&state->lines[side], sides[side][frame]);
+            tb_dsp_line_write(&state->lines[side], sides[side][frame]);
             for (size_t index = 0; index < voices; index++)
             {
-                const double turns =
-                    state->phase + (double)index / (double)voices + (side == 1 ? behind : 0.0);
-                sum += (double)tb_delay_line_read_between(&state->lines[side],
-                                                          nearest + depth * swing_at(turns));
+                const double swing =
+                    0.5 + 0.5 * (sine * cosines[side][index] + cosine * sines[side][index]);
+                sum +=
+                    (double)tb_dsp_line_read_between(&state->lines[side], nearest + depth * swing);
             }
             sides[side][frame] =
                 tb_effect_mix(sides[side][frame], (float)(sum * level), values[CHORUS_MIX]);
@@ -173,10 +188,10 @@ static void flanger_process(const tb_effect_block *block)
         {
             const double turns = state->phase + (side == 1 ? behind : 0.0);
             const double delay = longest * (1.0 - (double)values[FLANGER_DEPTH] * swing_at(turns));
-            const float echo = tb_delay_line_read_between(
+            const float echo = tb_dsp_line_read_between(
                 &state->lines[side],
                 tb_dsp_within(delay, 2.0, (double)state->lines[side].capacity - 4.0));
-            tb_delay_line_write(
+            tb_dsp_line_write(
                 &state->lines[side],
                 (float)tb_dsp_keep((double)(sides[side][frame] + echo * values[FLANGER_FEEDBACK])));
             sides[side][frame] = tb_effect_mix(sides[side][frame], echo, values[FLANGER_MIX]);
@@ -259,7 +274,7 @@ static void phaser_process(const tb_effect_block *block)
         {
             const double turns = state->phase + (side == 1 ? behind : 0.0);
             const double frequency = (double)values[PHASER_FREQUENCY] *
-                                     exp2((double)values[PHASER_DEPTH] * tb_dsp_sine(turns));
+                                     exp2((double)values[PHASER_DEPTH] * tb_dsp_sine_at(turns));
             const double bent =
                 tan(0.5 * TB_TWO_PI * tb_dsp_within(frequency, 5.0, most) / (double)block->rate);
             const double turn = (bent - 1.0) / (bent + 1.0);

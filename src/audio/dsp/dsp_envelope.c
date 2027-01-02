@@ -178,7 +178,7 @@ static double movement_at(const tb_lfo *lfo, tb_lfo_wave wave, double phase)
     switch (wave)
     {
     case TB_LFO_SINE:
-        return tb_dsp_sine(phase);
+        return tb_dsp_sine_at(phase);
     case TB_LFO_TRIANGLE:
         if (phase < 0.25)
         {

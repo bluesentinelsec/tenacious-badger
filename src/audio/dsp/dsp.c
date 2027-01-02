@@ -5,35 +5,14 @@
 
 #include <string.h>
 
-#define TB_DSP_TWO_PI 6.283185307179586476925
-
 double tb_dsp_sine(double turns)
 {
-    double x = turns - floor(turns + 0.5);
-    double squared = 0.0;
-    /* The quarter about 0 holds every value the sine has. */
-    if (x > 0.25)
-    {
-        x = 0.5 - x;
-    }
-    else if (x < -0.25)
-    {
-        x = -0.5 - x;
-    }
-    x *= TB_DSP_TWO_PI;
-    squared = x * x;
-    return x * (1.0 +
-                squared * (-1.0 / 6.0 +
-                           squared * (1.0 / 120.0 +
-                                      squared * (-1.0 / 5040.0 +
-                                                 squared * (1.0 / 362880.0 +
-                                                            squared * (-1.0 / 39916800.0 +
-                                                                       squared / 6227020800.0))))));
+    return tb_dsp_sine_at(turns);
 }
 
 float tb_dsp_note_frequency(float note)
 {
-    return (float)(440.0 * pow(2.0, ((double)note - 69.0) / 12.0));
+    return 440.0f * exp2f((note - 69.0f) * (1.0f / 12.0f));
 }
 
 float tb_dsp_gain(float decibels)
