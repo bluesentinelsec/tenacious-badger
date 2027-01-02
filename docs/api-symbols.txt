@@ -1424,6 +1424,10 @@ tb_inspector_row_count
 tb_inspector_show
 tb_inspector_show_widget
 tb_inspector_struct_source
+tb_instrument_catalog_at
+tb_instrument_catalog_count
+tb_instrument_catalog_find
+tb_instrument_catalog_load
 tb_instrument_create
 tb_instrument_destroy
 tb_instrument_get_preset

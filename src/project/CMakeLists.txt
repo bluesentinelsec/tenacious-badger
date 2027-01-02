@@ -1,5 +1,9 @@
-include("${PROJECT_SOURCE_DIR}/cmake/EmbedProjectTemplates.cmake")
-tb_embed_project_templates(tb_project_templates_source)
+include("${PROJECT_SOURCE_DIR}/cmake/EmbedFiles.cmake")
+# src/project/templates/app/src/main.c is the template "app/src/main.c".
+tb_embed_files(OUTPUT tb_project_templates_source
+    DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/templates" SOURCE project/project_templates.c
+    HEADER src/project/project_new_internal.h TYPE tb_project_template
+    ARRAY tb_project_templates COUNT tb_project_template_count)
 # Projects: the boot path of a game or an application, from its project.json.
 set(TB_PROJECT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/command.c"

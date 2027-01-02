@@ -1,0 +1,16 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "C64 lead",
+  "parameters": {
+    "volume": -8, "mode": "legato", "voices": 8, "glide": 0.02, "vibrato_depth": 18,
+    "vibrato_rate": 6, "vibrato_delay": 0.25
+  },
+  "layers": [
+    {
+      "type": "c64",
+      "type_version": 1,
+      "parameters": {"wave": "pulse", "duty": 0.3, "duty_sweep": 0.35, "duty_rate": 0.9, "sustain": 0.7}
+    }
+  ]
+}

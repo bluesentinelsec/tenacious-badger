@@ -121,13 +121,13 @@ Each part knows only those it is built on.
 | DATA-01 | Text definitions | Instrument can be authored entirely as data | High | Met: `instrument_preset` tests |
 | DATA-02 | Binary cooking | Text definition converts to versioned binary | High | Met: `instrument_preset.what_is_written_reads_back_the_same` |
 | DATA-03 | Round-trip correctness | Cooked instrument behaves equivalently | High | Met: `instrument.every_form_of_a_preset_sounds_the_same` |
-| DATA-04 | Compact storage | Instrument size recorded and budget enforced | High | Partial: a test holds a synthesizer to 256 bytes; the catalog has no budget yet |
+| DATA-04 | Compact storage | Instrument size recorded and budget enforced | High | Met: `catalog.every_instrument_loads_and_is_small` |
 | DATA-05 | No mandatory samples | Every synthesis backend supports sample-free operation | High | Met: `instrument_type` plays every type without a recording |
 | DATA-06 | Optional samples | Small samples may be used when explicitly requested | High | Met: `sampler.recordings_play_at_their_pitch_round_their_loop` |
 | DATA-07 | Asset reload | Changed definition reloads safely | High | Met: `instrument.a_preset_is_replaced_while_it_plays` |
 | DATA-08 | Schema migration | Older definitions migrate through registry | High | Met: `instrument_preset.an_older_file_is_brought_up_to_date` |
 | DATA-09 | Diagnostics | Invalid parameter reports exact field and reason | High | Met: `instrument_preset.what_is_wrong_is_told_with_its_place` |
-| DATA-10 | Standalone packaging | Instrument works from embedded or VFS assets | High | Not met |
+| DATA-10 | Standalone packaging | Instrument works from embedded or VFS assets | High | Met: the catalog is part of the library, and `tb_instrument_preset_load` takes the bytes of any file |
 
 ## Chip instruments
 
@@ -284,9 +284,9 @@ Measured by `tb_bench` and by tests, on the hardware we own.
 | Instruments at once | 64 | Not met |
 | Time to process a block | Below half of what the block lasts, in the worst case measured | Not met |
 | Allocations and waits in the callback | None | Not met |
-| A synthesized preset | Under 64 KB | Not met |
-| A chip preset | Under 16 KB | Not met |
-| The catalog | Under 10 MB, with no library of samples to fetch | Not met |
+| A synthesized preset | Under 64 KB | Met: `catalog.every_instrument_loads_and_is_small` |
+| A chip preset | Under 16 KB | Met: `catalog.every_instrument_loads_and_is_small` |
+| The catalog | Under 10 MB, with no library of samples to fetch | Met: `catalog.every_instrument_loads_and_is_small` |
 
 Workloads to measure: 256 oscillators; 64 voices with filters and modulation; 128 chip voices; 32
 modeled strings; 64 channels of three effects; 128 placed sources; 32 streams; 100,000 events; a
@@ -300,18 +300,18 @@ articulations, and kept as a file to be listened to.
 
 | Instrument | What it must do | Stands |
 | --- | --- | --- |
-| Jazz guitar | Pluck, natural decay, a tone that follows velocity, damping, vibrato, legato, pickup and tone | Not met |
-| Electric guitar, overdriven | Drive, sustain, pickup, vibrato, bends, palm muting, power chords; an amplifier and a cabinet that can be replaced | Not met |
-| Lead guitar, distorted | More gain, sustained leads, legato, bends, vibrato, control of noise | Not met |
-| Bass guitar, clean | Low end, pluck, fingers, mutes, slides, velocity, controlled decay | Not met |
-| Jazz drums | Kick, snare, closed and open hi-hat, ride and its bell, crash, toms, cross-stick, brushes; choke groups | Not met |
-| Lead synthesizer, jazz fusion | A smooth, singing tone, bends, vibrato, legato, a moving filter, chorus and delay | Not met |
-| Commodore 64 | Pulse, saw, triangle, noise and its filter | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
-| Game Boy | Duty cycles, wave tables, noise | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
-| NES | Pulse, triangle, noise and DPCM | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
-| SNES | Small samples as its BRR kept them, with pitch modulation | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
-| Sega Genesis | Four-operator FM, and PSG voices | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
-| MS-DOS | The speaker, and two- and four-operator FM | Partial: the type is there, `tests/instruments/chip_test.c`; catalog presets to come |
+| Jazz guitar | Pluck, natural decay, a tone that follows velocity, damping, vibrato, legato, pickup and tone | Partial: `catalog.jazz_guitar_plays_a_melody_and_chords`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
+| Electric guitar, overdriven | Drive, sustain, pickup, vibrato, bends, palm muting, power chords; an amplifier and a cabinet that can be replaced | Partial: `catalog.an_overdriven_guitar_is_clean_or_dirty_by_its_amplifier`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
+| Lead guitar, distorted | More gain, sustained leads, legato, bends, vibrato, control of noise | Partial: `catalog.a_lead_guitar_sings_and_bends`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
+| Bass guitar, clean | Low end, pluck, fingers, mutes, slides, velocity, controlled decay | Partial: `catalog.a_bass_walks_with_every_note_apart`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
+| Jazz drums | Kick, snare, closed and open hi-hat, ride and its bell, crash, toms, cross-stick, brushes; choke groups | Partial: `catalog.drums_swing_together_and_a_closed_hat_chokes_an_open_one`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
+| Lead synthesizer, jazz fusion | A smooth, singing tone, bends, vibrato, legato, a moving filter, chorus and delay | Partial: `catalog.a_fusion_lead_moves_from_note_to_note_without_a_break`; nobody has listened to it yet, and its phrase is not a file until sound is exported |
+| Commodore 64 | Pulse, saw, triangle, noise and its filter | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
+| Game Boy | Duty cycles, wave tables, noise | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
+| NES | Pulse, triangle, noise and DPCM | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
+| SNES | Small samples as its BRR kept them, with pitch modulation | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
+| Sega Genesis | Four-operator FM, and PSG voices | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
+| MS-DOS | The speaker, and two- and four-operator FM | Partial: `chip` and `catalog` tests, with presets of each; nobody has listened to them yet |
 
 ## The programs that prove it
 

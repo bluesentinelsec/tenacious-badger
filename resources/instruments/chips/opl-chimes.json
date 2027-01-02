@@ -1,0 +1,19 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "OPL chimes",
+  "parameters": {"volume": -8, "voices": 16},
+  "layers": [
+    {
+      "type": "opl",
+      "type_version": 1,
+      "parameters": {
+        "connection": "pairs", "feedback": 0, "key_scale": 0.5, "level_1": -20, "multiple_1": 5,
+        "decay_1": 4, "sustain_1": -40, "level_2": 0, "multiple_2": 1, "decay_2": 7,
+        "sustain_2": -40, "release_2": 2, "level_3": -24, "multiple_3": 9, "decay_3": 2,
+        "sustain_3": -40, "level_4": -5, "multiple_4": 2, "decay_4": 5, "sustain_4": -40,
+        "release_4": 2
+      }
+    }
+  ]
+}

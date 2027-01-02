@@ -1,0 +1,17 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "OPL organ",
+  "parameters": {"volume": -5, "voices": 16},
+  "layers": [
+    {
+      "type": "opl",
+      "type_version": 1,
+      "parameters": {
+        "connection": "added_2", "feedback": 3, "level_1": -5, "multiple_1": 1, "decay_1": 0,
+        "sustain_1": 0, "release_1": 0.15, "level_2": -7, "multiple_2": 3, "decay_2": 0,
+        "sustain_2": 0, "release_2": 0.15, "vibrato": 7
+      }
+    }
+  ]
+}

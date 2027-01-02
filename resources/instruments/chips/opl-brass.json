@@ -1,0 +1,16 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "OPL brass",
+  "parameters": {"volume": -8, "voices": 12},
+  "layers": [
+    {
+      "type": "opl",
+      "type_version": 1,
+      "parameters": {
+        "connection": "fm_2", "feedback": 6, "level_1": -15, "attack_1": 0.05, "sustain_1": -6,
+        "level_2": 0, "attack_2": 0.03, "sustain_2": -4, "release_2": 0.25
+      }
+    }
+  ]
+}

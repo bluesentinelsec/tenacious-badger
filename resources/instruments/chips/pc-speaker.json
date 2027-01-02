@@ -1,0 +1,12 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "PC speaker",
+  "parameters": {"volume": -9, "voices": 4, "mode": "mono"},
+  "layers": [
+    {
+      "type": "pc_speaker",
+      "type_version": 1
+    }
+  ]
+}

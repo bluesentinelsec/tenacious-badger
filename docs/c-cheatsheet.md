@@ -4377,6 +4377,10 @@ Instruments: kinds of synthesis in a registry, presets that are data, and instan
 - `const tb_instrument_type *tb_instrument_type_opl(void)`: The FM of MS-DOS sound cards, two or four operators of eight waves
 - `const tb_instrument_type *tb_instrument_type_pc_speaker(void)`: The speaker of early PCs
 
+### `badger/instrument_catalog.h`
+
+The instruments that come with the engine: guitars, a bass, drums, keys, synthesizers and the chips of old machines.
+
 ### `badger/latency.h`
 
 Low latency: how soon a frame shows the input it was made from.

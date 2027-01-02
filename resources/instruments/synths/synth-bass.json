@@ -1,0 +1,17 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Synthesizer bass",
+  "parameters": {"volume": -6, "voices": 4, "mode": "mono", "glide": 0.01},
+  "layers": [
+    {
+      "type": "subtractive",
+      "type_version": 1,
+      "parameters": {
+        "wave_1": "sawtooth", "level_1": 0.6, "sub_level": 0.5, "drive": 0.25, "cutoff": 260,
+        "resonance": 2.2, "filter_amount": 3, "filter_decay": 0.22, "filter_sustain": 0.15,
+        "attack": 0.002, "decay": 0.3, "sustain": 0.7, "release": 0.08
+      }
+    }
+  ]
+}

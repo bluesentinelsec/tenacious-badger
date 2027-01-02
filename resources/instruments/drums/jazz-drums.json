@@ -1,0 +1,222 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Jazz drums",
+  "parameters": {"volume": -4, "voices": 32, "velocity": 0.85},
+  "layers": [
+    {
+      "name": "kick",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [35, 36],
+      "fixed_note": 33,
+      "parameters": {
+        "skin": 0.9, "skin_decay": 0.45, "drop": 9, "drop_time": 0.03, "second": 0.2,
+        "drive": 0.1, "click": 0.1, "noise": 0.08, "noise_decay": 0.05, "noise_low": 200,
+        "noise_high": 2500
+      }
+    },
+    {
+      "name": "cross_stick",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [37, 37],
+      "fixed_note": 79,
+      "parameters": {
+        "layer_level": -4, "skin": 0.7, "skin_decay": 0.05, "drop": 2, "second": 0.7,
+        "second_ratio": 2.31, "click": 0.5, "noise": 0.12, "noise_decay": 0.05,
+        "noise_low": 1500, "noise_high": 7000
+      }
+    },
+    {
+      "name": "snare",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [38, 38],
+      "fixed_note": 55,
+      "parameters": {
+        "layer_level": -2, "skin": 0.5, "skin_decay": 0.15, "drop": 5, "drop_time": 0.02,
+        "second": 0.5, "click": 0.2, "noise": 0.8, "noise_decay": 0.27, "noise_low": 1400,
+        "noise_high": 9500
+      }
+    },
+    {
+      "name": "brush_tap",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [39, 39],
+      "fixed_note": 54,
+      "parameters": {
+        "layer_level": -5, "skin": 0.2, "skin_decay": 0.1, "drop": 2, "click": 0.05,
+        "noise": 0.6, "noise_attack": 0.004, "noise_decay": 0.13, "noise_low": 1100,
+        "noise_high": 7000
+      }
+    },
+    {
+      "name": "brush_sweep",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [40, 40],
+      "fixed_note": 54,
+      "parameters": {
+        "layer_level": -4, "skin": 0, "click": 0, "noise": 0.7, "noise_attack": 0.13,
+        "noise_decay": 0.3, "noise_low": 1300, "noise_high": 6000
+      }
+    },
+    {
+      "name": "closed_hat",
+      "type": "cymbal",
+      "type_version": 1,
+      "notes": [42, 42],
+      "fixed_note": 76,
+      "choke": 1,
+      "parameters": {
+        "layer_level": -3, "layer_pan": 0.3, "character": 11, "spread": 18, "ring": 0.16,
+        "high_ring": 0.7, "brightness": 0.9, "stick": 0.15, "wash": 0.7, "wash_attack": 0.001,
+        "wash_decay": 0.11, "wash_tone": 9000
+      }
+    },
+    {
+      "name": "pedal_hat",
+      "type": "cymbal",
+      "type_version": 1,
+      "notes": [44, 44],
+      "fixed_note": 74,
+      "choke": 1,
+      "parameters": {
+        "layer_level": -7, "layer_pan": 0.3, "character": 11, "spread": 18, "ring": 0.08,
+        "high_ring": 0.6, "brightness": 0.75, "stick": 0.02, "wash": 0.6, "wash_attack": 0.008,
+        "wash_decay": 0.11, "wash_tone": 7000
+      }
+    },
+    {
+      "name": "open_hat",
+      "type": "cymbal",
+      "type_version": 1,
+      "notes": [46, 46],
+      "fixed_note": 76,
+      "choke": 1,
+      "parameters": {
+        "layer_level": -7, "layer_pan": 0.3, "character": 11, "spread": 18, "ring": 1.1,
+        "high_ring": 0.7, "brightness": 0.9, "stick": 0.15, "wash": 0.6, "wash_attack": 0.006,
+        "wash_decay": 0.7, "wash_tone": 8500
+      }
+    },
+    {
+      "name": "crash",
+      "type": "cymbal",
+      "type_version": 1,
+      "notes": [49, 49],
+      "fixed_note": 62,
+      "parameters": {
+        "layer_level": -6, "layer_pan": -0.35, "tones": 64, "character": 23, "spread": 36,
+        "ring": 4.5, "high_ring": 0.4, "brightness": 0.75, "stick": 0.15, "wash": 0.8,
+        "wash_attack": 0.03, "wash_decay": 2.4, "wash_tone": 5500
+      }
+    },
+    {
+      "name": "ride",
+      "type": "cymbal",
+      "type_version": 1,
+      "notes": [51, 51],
+      "fixed_note": 64,
+      "parameters": {
+        "layer_level": -4, "layer_pan": 0.45, "tones": 64, "character": 5, "spread": 30,
+        "ring": 3.5, "high_ring": 0.35, "brightness": 0.7, "stick": 0.6, "wash": 0.25,
+        "wash_attack": 0.04, "wash_decay": 2, "wash_tone": 6000
+      }
+    },
+    {
+      "name": "ride_bell",
+      "type": "cymbal",
+      "type_version": 1,
+      "notes": [53, 53],
+      "fixed_note": 72,
+      "parameters": {
+        "layer_level": -5, "layer_pan": 0.45, "character": 5, "spread": 16, "ring": 2.8,
+        "high_ring": 0.5, "brightness": 0.6, "bell": 0.8, "stick": 0.6, "wash": 0.08,
+        "wash_decay": 0.8
+      }
+    },
+    {
+      "name": "tom_1",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [41, 41],
+      "fixed_note": 41,
+      "parameters": {
+        "layer_level": -2, "layer_pan": -0.45, "skin": 0.85, "skin_decay": 0.55, "drop": 4,
+        "drop_time": 0.05, "second": 0.35, "click": 0.12, "noise": 0.05, "noise_decay": 0.06,
+        "noise_low": 400, "noise_high": 4000
+      }
+    },
+    {
+      "name": "tom_2",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [43, 43],
+      "fixed_note": 43,
+      "parameters": {
+        "layer_level": -2, "layer_pan": -0.3, "skin": 0.85, "skin_decay": 0.55, "drop": 4,
+        "drop_time": 0.05, "second": 0.35, "click": 0.12, "noise": 0.05, "noise_decay": 0.06,
+        "noise_low": 400, "noise_high": 4000
+      }
+    },
+    {
+      "name": "tom_3",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [45, 45],
+      "fixed_note": 45,
+      "parameters": {
+        "layer_level": -2, "layer_pan": -0.1, "skin": 0.85, "skin_decay": 0.55, "drop": 4,
+        "drop_time": 0.05, "second": 0.35, "click": 0.12, "noise": 0.05, "noise_decay": 0.06,
+        "noise_low": 400, "noise_high": 4000
+      }
+    },
+    {
+      "name": "tom_4",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [47, 47],
+      "fixed_note": 47,
+      "parameters": {
+        "layer_level": -2, "layer_pan": 0.1, "skin": 0.85, "skin_decay": 0.55, "drop": 4,
+        "drop_time": 0.05, "second": 0.35, "click": 0.12, "noise": 0.05, "noise_decay": 0.06,
+        "noise_low": 400, "noise_high": 4000
+      }
+    },
+    {
+      "name": "tom_5",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [48, 48],
+      "fixed_note": 48,
+      "parameters": {
+        "layer_level": -2, "layer_pan": 0.25, "skin": 0.85, "skin_decay": 0.55, "drop": 4,
+        "drop_time": 0.05, "second": 0.35, "click": 0.12, "noise": 0.05, "noise_decay": 0.06,
+        "noise_low": 400, "noise_high": 4000
+      }
+    },
+    {
+      "name": "tom_6",
+      "type": "drum",
+      "type_version": 1,
+      "notes": [50, 50],
+      "fixed_note": 50,
+      "parameters": {
+        "layer_level": -2, "layer_pan": 0.4, "skin": 0.85, "skin_decay": 0.55, "drop": 4,
+        "drop_time": 0.05, "second": 0.35, "click": 0.12, "noise": 0.05, "noise_decay": 0.06,
+        "noise_low": 400, "noise_high": 4000
+      }
+    }
+  ],
+  "effects": [
+    {
+      "name": "room",
+      "type": "reverb",
+      "type_version": 1,
+      "parameters": {"size": 0.35, "decay": 0.9, "damping": 7000, "mix": 0.1}
+    }
+  ]
+}

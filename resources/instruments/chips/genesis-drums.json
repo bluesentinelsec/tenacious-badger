@@ -1,0 +1,125 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Genesis drums",
+  "parameters": {"volume": -5, "voices": 12},
+  "layers": [
+    {
+      "name": "kick",
+      "type": "genesis",
+      "type_version": 1,
+      "notes": [35, 36],
+      "fixed_note": 31,
+      "parameters": {
+        "one_shot": true, "algorithm": 4, "feedback": 2, "level_1": -14, "multiple_1": 1,
+        "decay_1": 0.15, "sustain_1": -60, "level_2": -2, "decay_2": 0.9, "sustain_2": -96,
+        "level_3": -18, "multiple_3": 2, "decay_3": 0.1, "sustain_3": -90, "level_4": -6,
+        "multiple_4": 2, "decay_4": 0.35, "sustain_4": -96
+      }
+    },
+    {
+      "name": "snare_body",
+      "type": "genesis",
+      "type_version": 1,
+      "notes": [38, 40],
+      "fixed_note": 50,
+      "parameters": {
+        "one_shot": true, "layer_level": -3, "algorithm": 4, "feedback": 7, "level_1": -6,
+        "multiple_1": 3, "decay_1": 0.8, "sustain_1": -60, "level_2": -3, "decay_2": 0.9,
+        "sustain_2": -96, "level_4": -96
+      }
+    },
+    {
+      "name": "snare",
+      "type": "psg",
+      "type_version": 1,
+      "notes": [38, 40],
+      "fixed_note": 90,
+      "parameters": {"one_shot": true, "wave": "noise", "decay": 0.16, "sustain": 0}
+    },
+    {
+      "name": "closed_hat",
+      "type": "psg",
+      "type_version": 1,
+      "notes": [42, 44],
+      "fixed_note": 115,
+      "choke": 1,
+      "parameters": {"one_shot": true, "layer_level": -7, "wave": "noise", "decay": 0.045, "sustain": 0}
+    },
+    {
+      "name": "open_hat",
+      "type": "psg",
+      "type_version": 1,
+      "notes": [46, 46],
+      "fixed_note": 115,
+      "choke": 1,
+      "parameters": {"one_shot": true, "layer_level": -7, "wave": "noise", "decay": 0.25, "sustain": 0}
+    },
+    {
+      "name": "tom_1",
+      "type": "genesis",
+      "type_version": 1,
+      "notes": [41, 41],
+      "parameters": {
+        "one_shot": true, "algorithm": 4, "feedback": 1, "level_1": -18, "decay_1": 0.3,
+        "sustain_1": -60, "level_2": -3, "decay_2": 1.4, "sustain_2": -96, "level_4": -96
+      }
+    },
+    {
+      "name": "tom_2",
+      "type": "genesis",
+      "type_version": 1,
+      "notes": [43, 43],
+      "parameters": {
+        "one_shot": true, "algorithm": 4, "feedback": 1, "level_1": -18, "decay_1": 0.3,
+        "sustain_1": -60, "level_2": -3, "decay_2": 1.4, "sustain_2": -96, "level_4": -96
+      }
+    },
+    {
+      "name": "tom_3",
+      "type": "genesis",
+      "type_version": 1,
+      "notes": [45, 45],
+      "parameters": {
+        "one_shot": true, "algorithm": 4, "feedback": 1, "level_1": -18, "decay_1": 0.3,
+        "sustain_1": -60, "level_2": -3, "decay_2": 1.4, "sustain_2": -96, "level_4": -96
+      }
+    },
+    {
+      "name": "tom_4",
+      "type": "genesis",
+      "type_version": 1,
+      "notes": [47, 48],
+      "parameters": {
+        "one_shot": true, "algorithm": 4, "feedback": 1, "level_1": -18, "decay_1": 0.3,
+        "sustain_1": -60, "level_2": -3, "decay_2": 1.4, "sustain_2": -96, "level_4": -96
+      }
+    },
+    {
+      "name": "tom_5",
+      "type": "genesis",
+      "type_version": 1,
+      "notes": [50, 50],
+      "parameters": {
+        "one_shot": true, "algorithm": 4, "feedback": 1, "level_1": -18, "decay_1": 0.3,
+        "sustain_1": -60, "level_2": -3, "decay_2": 1.4, "sustain_2": -96, "level_4": -96
+      }
+    },
+    {
+      "name": "ride",
+      "type": "psg",
+      "type_version": 1,
+      "notes": [51, 59],
+      "fixed_note": 110,
+      "parameters": {"one_shot": true, "layer_level": -10, "wave": "noise", "decay": 0.25, "sustain": 0}
+    },
+    {
+      "name": "crash",
+      "type": "psg",
+      "type_version": 1,
+      "notes": [49, 49],
+      "fixed_note": 105,
+      "parameters": {"one_shot": true, "layer_level": -6, "wave": "noise", "decay": 0.9, "sustain": 0}
+    }
+  ]
+}

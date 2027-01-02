@@ -1,8 +1,15 @@
 # Instruments: musical events, presets, what plays them, and the engine's kinds of synthesis.
+include("${PROJECT_SOURCE_DIR}/cmake/EmbedFiles.cmake")
+tb_embed_files(OUTPUT tb_instrument_catalog_source
+    DIRECTORY "${PROJECT_SOURCE_DIR}/resources/instruments" SOURCE instruments/instrument_catalog_files.c
+    HEADER src/instruments/instrument_catalog_internal.h TYPE tb_instrument_catalog_file
+    ARRAY tb_instrument_catalog_files COUNT tb_instrument_catalog_file_count)
 set(TB_INSTRUMENT_SOURCES
+    "${tb_instrument_catalog_source}"
     "${CMAKE_CURRENT_SOURCE_DIR}/chip.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/fm.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/instrument.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/instrument_catalog.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/instrument_cooked.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/instrument_file.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/instrument_preset.c"

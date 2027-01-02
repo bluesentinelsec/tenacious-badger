@@ -1,0 +1,16 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "OPL bass",
+  "parameters": {"volume": -5, "voices": 8},
+  "layers": [
+    {
+      "type": "opl",
+      "type_version": 1,
+      "parameters": {
+        "connection": "fm_2", "feedback": 6, "level_1": -12, "multiple_1": 1, "decay_1": 1.2,
+        "sustain_1": -20, "level_2": 0, "decay_2": 3, "sustain_2": -8, "release_2": 0.12
+      }
+    }
+  ]
+}

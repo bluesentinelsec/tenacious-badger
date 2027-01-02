@@ -1,0 +1,13 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "NES bass",
+  "parameters": {"volume": -7, "voices": 8},
+  "layers": [
+    {
+      "type": "nes",
+      "type_version": 1,
+      "parameters": {"wave": "triangle", "sustain": 1, "release": 0.01}
+    }
+  ]
+}

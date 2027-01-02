@@ -1,0 +1,16 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "C64 chords",
+  "parameters": {"volume": -9, "voices": 12},
+  "layers": [
+    {
+      "type": "c64",
+      "type_version": 1,
+      "parameters": {
+        "wave": "pulse", "duty": 0.25, "duty_sweep": 0.3, "arpeggio_1": 4, "arpeggio_2": 7,
+        "sustain": 0.5
+      }
+    }
+  ]
+}

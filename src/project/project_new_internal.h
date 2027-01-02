@@ -39,7 +39,7 @@ struct tb_project_plan
 };
 
 /* A file under src/project/templates, built into the library by
- * cmake/EmbedProjectTemplates.cmake. A zero follows the bytes. */
+ * cmake/EmbedFiles.cmake. A zero follows the bytes. */
 typedef struct tb_project_template
 {
     const char *path; /* From that directory, with /. */
