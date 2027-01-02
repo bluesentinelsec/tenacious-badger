@@ -81,6 +81,11 @@ const tb_sound_parameter tb_layer_common_parameters[TB_LAYER_COMMON_COUNT] = {
      .minimum = -100.0f,
      .maximum = 100.0f,
      .doc = "How far off the note it is tuned."},
+    {.name = "one_shot",
+     .unit = TB_SOUND_UNIT_SWITCH,
+     .maximum = 1.0f,
+     .doc =
+         "It sounds to its end though its note is let go: for what ends by itself, as drums do."},
 };
 
 tb_sound_table tb_preset_layer_table(const tb_preset_layer *layer)

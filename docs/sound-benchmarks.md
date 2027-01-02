@@ -97,7 +97,7 @@ Each part knows only those it is built on.
 | --- | --- | --- | --- | --- |
 | INS-01 | Custom C instrument | New implementation registers without modifying mixer | Critical | Met: `instrument` tests register one of their own |
 | INS-02 | Data-driven instrument | New preset created without compiling C | Critical | Met: `instrument_preset` tests load JSON |
-| INS-03 | Multiple synthesis types | Different generators coexist in one session | Critical | Partial: the interface has two types side by side in a test; the engine has one |
+| INS-03 | Multiple synthesis types | Different generators coexist in one session | Critical | Met: `instrument_type` and `instrument.layers_answer_to_their_notes_and_choke_each_other` |
 | INS-04 | Parameter discovery | Parameters expose names, ranges, units, defaults | Critical | Met: `tb_sound_parameter`, by `instrument_preset` tests |
 | INS-05 | Polyphony | Multiple simultaneous notes | Critical | Met: `instrument` tests |
 | INS-06 | Monophonic mode | Legato and retrigger behavior configurable | High | Met: `instrument.one_note_at_a_time_strikes_or_moves` |
@@ -122,8 +122,8 @@ Each part knows only those it is built on.
 | DATA-02 | Binary cooking | Text definition converts to versioned binary | High | Met: `instrument_preset.what_is_written_reads_back_the_same` |
 | DATA-03 | Round-trip correctness | Cooked instrument behaves equivalently | High | Met: `instrument.every_form_of_a_preset_sounds_the_same` |
 | DATA-04 | Compact storage | Instrument size recorded and budget enforced | High | Partial: a test holds a synthesizer to 256 bytes; the catalog has no budget yet |
-| DATA-05 | No mandatory samples | Every synthesis backend supports sample-free operation | High | Partial: the one type needs none |
-| DATA-06 | Optional samples | Small samples may be used when explicitly requested | High | Not met |
+| DATA-05 | No mandatory samples | Every synthesis backend supports sample-free operation | High | Met: `instrument_type` plays every type without a recording |
+| DATA-06 | Optional samples | Small samples may be used when explicitly requested | High | Met: `sampler.recordings_play_at_their_pitch_round_their_loop` |
 | DATA-07 | Asset reload | Changed definition reloads safely | High | Met: `instrument.a_preset_is_replaced_while_it_plays` |
 | DATA-08 | Schema migration | Older definitions migrate through registry | High | Met: `instrument_preset.an_older_file_is_brought_up_to_date` |
 | DATA-09 | Diagnostics | Invalid parameter reports exact field and reason | High | Met: `instrument_preset.what_is_wrong_is_told_with_its_place` |

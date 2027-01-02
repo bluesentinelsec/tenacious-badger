@@ -1322,6 +1322,8 @@ Tests and agents may run on the author's real devices.
 | Bus | A node of a sound graph where sounds meet |
 | Stem | The sound of one part of a mix, from an output of its own |
 | Operator (of FM) | A wave with its own loudness, which is heard or pushes the phase of others |
+| Physical model | An instrument made by working out how the thing that sounds moves, and not by adding waves |
+| Wash (of a cymbal) | The noise that swells after a strike, as its energy goes to its high tones |
 | Arpeggio (of a chip) | One voice going round the notes of a chord many times a second |
 
 ## Open Questions
