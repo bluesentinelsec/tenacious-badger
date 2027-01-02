@@ -21,6 +21,7 @@
 
 #include "badger/api.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /** @brief What an event does. */
@@ -35,7 +36,14 @@ typedef enum tb_music_event_kind
     TB_MUSIC_SUSTAIN,     /**< `value` above 0.5 holds notes that are let go, until it falls. */
     TB_MUSIC_PARAMETER,   /**< The parameter numbered `index` goes to `value`. */
     TB_MUSIC_RELEASE_ALL, /**< Every note is let go, the pedal with them. */
-    TB_MUSIC_SILENCE      /**< Every note ends, in a few milliseconds and with no release. */
+    TB_MUSIC_SILENCE,     /**< Every note ends, in a few milliseconds and with no release. */
+    /** Bends, pressure, expression, modulation and the pedal go back to where a player's hands
+     * rest. */
+    TB_MUSIC_RESET_CONTROLS,
+    TB_MUSIC_PARAMETER_REST, /**< The parameter numbered `index` goes back to its preset's value. */
+    /** From here on the notes are for the instrument numbered `index`, of those that whoever plays
+     * them has. An instrument itself does nothing at it. */
+    TB_MUSIC_INSTRUMENT
 } tb_music_event_kind;
 
 /** @brief How a note is played. An instrument does what it can of these. */
@@ -61,6 +69,14 @@ typedef struct tb_music_event
     float value;              /**< How much. */
     tb_articulation articulation; /**< How a note is played. */
 } tb_music_event;
+
+/** @brief Musical time during some frames in which its tempo holds. */
+typedef struct tb_music_clock
+{
+    double quarters;           /**< Quarter notes, at the first frame. */
+    double quarters_per_frame; /**< How many pass in a frame, or would if time went on. */
+    bool running; /**< Whether time goes on; where it does not, `quarters` is where it waits. */
+} tb_music_clock;
 
 /** @brief A note begins. @param frame When. @param id A number for it, which its end names: not 0.
  * Notes that sound at once have different ones. @param note 60 is middle C.

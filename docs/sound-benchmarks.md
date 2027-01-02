@@ -157,7 +157,7 @@ Each part knows only those it is built on.
 | FX-07 | Distortion | Drive, tone, output level | High | Passed: `tests/effects/effect_test.c` |
 | FX-08 | Equalizer | Frequency, gain, bandwidth | High | Passed: `tests/effects/effect_test.c` |
 | FX-09 | Limiter | Threshold, release | High | Passed: `tests/effects/effect_test.c` |
-| FX-10 | Arpeggiator | Rate, note order, gate, octave range | High | Not met |
+| FX-10 | Arpeggiator | Rate, note order, gate, octave range | High | Met: `event_processor.the_arpeggiator_plays_in_each_order`, `event_processor.blocks_change_nothing_of_an_arpeggio` |
 
 ## Routing
 
@@ -173,27 +173,27 @@ Each part knows only those it is built on.
 | ROUTE-08 | Cycle detection | Invalid instantaneous feedback loops rejected | High | Passed: `tests/effects/sound_graph_test.c` |
 | ROUTE-09 | Latency reporting | Each processor reports processing latency | High | Passed: `tests/effects/effect_test.c` |
 | ROUTE-10 | Tail handling | Reverb and delay tails continue after source stops | High | Passed: `tests/effects/effect_test.c` |
-| ROUTE-11 | Automation | Parameters change without clicks | High | Partial: parameters move smoothly; scheduling them comes with the sequencer |
+| ROUTE-11 | Automation | Parameters change without clicks | High | Met: parameters move smoothly, and a sequence schedules them (`sequencer.a_slow_change_moves_in_steps_until_the_next`) |
 | ROUTE-12 | Graph serialization | Save/load preserves routing and parameters | High | Passed: `tests/effects/sound_graph_test.c` |
 
 ## Musical events and sequencing
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| SEQ-01 | Sample-accurate events | Notes begin at correct sample offsets | High | Not met |
-| SEQ-02 | Polyphony | Simultaneous notes retain independent state | High | Not met |
-| SEQ-03 | Tempo changes | Correct timing across tempo map | High | Not met |
-| SEQ-04 | Swing | Configurable swing interpretation | High | Not met |
-| SEQ-05 | Tuplets | Accurate rhythmic scheduling | High | Not met |
-| SEQ-06 | Repeats | Correct performance order | High | Not met |
-| SEQ-07 | Looping | No unintended gaps at loop boundaries | High | Not met |
-| SEQ-08 | Seeking | Correct note/controller state after seek | High | Not met |
-| SEQ-09 | Pause/resume | No stuck notes | High | Not met |
-| SEQ-10 | Instrument changes | Correct sound selection at event boundary | High | Not met |
-| SEQ-11 | Automation | Scheduled parameter changes | High | Not met |
-| SEQ-12 | Deterministic playback | Same events produce same offline result | High | Not met |
-| SEQ-13 | Event processors | Arpeggiators and transposers operate independently | High | Not met |
-| SEQ-14 | Musical time | Exact score-relative timing representation | High | Not met |
+| SEQ-01 | Sample-accurate events | Notes begin at correct sample offsets | High | Met: `sequencer.every_event_is_at_its_frame_whatever_the_blocks` |
+| SEQ-02 | Polyphony | Simultaneous notes retain independent state | High | Met: `sequencer.a_note_ends_before_the_next_of_its_key_begins`; each note has its own number, and its own bend in an instrument |
+| SEQ-03 | Tempo changes | Correct timing across tempo map | High | Met: `sequencer.tempos_hold_from_where_they_are` |
+| SEQ-04 | Swing | Configurable swing interpretation | High | Met: `sequencer.swing_moves_the_offbeats_and_leaves_tuplets` |
+| SEQ-05 | Tuplets | Accurate rhythmic scheduling | High | Met: `sequencer.every_event_is_at_its_frame_whatever_the_blocks` plays triplets, and `sequencer.swing_moves_the_offbeats_and_leaves_tuplets` |
+| SEQ-06 | Repeats | Correct performance order | High | Met: `sequencer.parts_are_played_in_their_order` |
+| SEQ-07 | Looping | No unintended gaps at loop boundaries | High | Met: `sequencer.a_loop_has_no_gap_and_does_not_drift`, a thousand times round |
+| SEQ-08 | Seeking | Correct note/controller state after seek | High | Met: `sequencer.a_jump_sets_everything_as_it_is_there` |
+| SEQ-09 | Pause/resume | No stuck notes | High | Met: `sequencer.a_pause_lets_go_and_playing_on_takes_up_again`, `sequencer.commands_at_random_leave_nothing_sounding` |
+| SEQ-10 | Instrument changes | Correct sound selection at event boundary | High | Partial: the change is an event at its frame, and comes before the notes there; what holds the instruments comes later |
+| SEQ-11 | Automation | Scheduled parameter changes | High | Met: `sequencer.a_slow_change_moves_in_steps_until_the_next` |
+| SEQ-12 | Deterministic playback | Same events produce same offline result | High | Met: `sequencer.advancing_takes_no_memory_and_repeats_itself` |
+| SEQ-13 | Event processors | Arpeggiators and transposers operate independently | High | Met: `event_processor.the_transposer_moves_notes_and_nothing_else`, `event_processor.types_are_registered_found_and_removed` |
+| SEQ-14 | Musical time | Exact score-relative timing representation | High | Met: times are exact fractions (`sequence.keeps_what_it_is_given`) |
 
 ## MIDI
 
