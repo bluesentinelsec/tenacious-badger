@@ -29,6 +29,12 @@ static inline double tb_dsp_within(double value, double least, double most)
     return value < most ? value : most;
 }
 
+/* A sample rate that the filters and oscillators are sound at. */
+static inline double tb_dsp_rate(float rate)
+{
+    return tb_dsp_within((double)rate, (double)TB_DSP_MIN_RATE, (double)TB_DSP_MAX_RATE);
+}
+
 /* A phase in turns brought into 0 up to 1. */
 static inline double tb_dsp_turn(double phase)
 {
