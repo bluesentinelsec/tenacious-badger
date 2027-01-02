@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3365 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3367 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2225,6 +2225,8 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `const tb_musicxml_instrument *tb_musicxml_instruments(score, part, count)`: The instruments of a part, in the order of the file
 - `const tb_musicxml_span *tb_musicxml_slurs(score, part, count)`: The slurs of a part, in the order they begin
 - `const tb_musicxml_span *tb_musicxml_tuplets(score, part, count)`: The tuplets drawn in a part, in the order they begin
+- `const tb_musicxml_sign *tb_musicxml_signs(score, part, count)`: The signs of a part, in the order of its notes
+- `const tb_musicxml_lyric *tb_musicxml_lyrics(score, part, count)`: The lyrics of a part, in the order of its notes
 - `const tb_musicxml_key *tb_musicxml_keys(score, part, count)`: The key signatures of a part, in the order of time
 - `const tb_musicxml_time *tb_musicxml_times(score, part, count)`: The time signatures of a part, in the order of time
 - `const tb_musicxml_clef *tb_musicxml_clefs(score, part, count)`: The clefs of a part, in the order of time, without those drawn in addition to another

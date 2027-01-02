@@ -63,34 +63,37 @@ static void tb_mx_read_tremolo(const tb_xml_document *document, tb_xml_node orna
     note->tremolo_marks = (uint32_t)marks.numerator;
 }
 
-void tb_mx_read_notations(const tb_xml_document *document, tb_mx_part *part, tb_xml_node node,
+void tb_mx_read_notations(const tb_mx_cursor *cursor, tb_mx_part *part, tb_xml_node node,
                           tb_musicxml_note *note)
 {
+    const tb_xml_document *const document = cursor->document;
     for (tb_xml_node child = tb_xml_child(document, node, TB_TEXT("")); child != TB_XML_NO_NODE;
          child = tb_xml_next_named(document, child, TB_TEXT("")))
     {
-        const tb_text name = tb_xml_name(document, child);
-        if (tb_text_equal(name, TB_TEXT("tied")))
+        switch (cursor->elements[child])
         {
+        case TB_MX_E_TIED:
             tb_mx_read_tie(document, child, note);
-        }
-        else if (tb_text_equal(name, TB_TEXT("slur")))
-        {
+            break;
+        case TB_MX_E_SLUR:
             part->slur_count++;
-        }
-        else if (tb_text_equal(name, TB_TEXT("tuplet")))
-        {
+            break;
+        case TB_MX_E_TUPLET:
             part->tuplet_count++;
-        }
-        else if (tb_text_equal(name, TB_TEXT("fermata")))
-        {
+            break;
+        case TB_MX_E_FERMATA:
             note->has_fermata = true;
+            break;
+        case TB_MX_E_ORNAMENTS:
+            if (note->tremolo == TB_MUSICXML_TREMOLO_NONE)
+            {
+                tb_mx_read_tremolo(document, child, note);
+            }
+            break;
+        default:
+            break;
         }
-        else if (tb_text_equal(name, TB_TEXT("ornaments")) &&
-                 note->tremolo == TB_MUSICXML_TREMOLO_NONE)
-        {
-            tb_mx_read_tremolo(document, child, note);
-        }
+        part->sign_count += tb_mx_count_signs(cursor, child);
     }
 }
 

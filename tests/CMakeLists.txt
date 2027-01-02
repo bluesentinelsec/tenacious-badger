@@ -251,6 +251,7 @@ set(TB_TEST_CASE_SOURCES
     music/musicxml_notes_test.c
     music/musicxml_order_test.c
     music/musicxml_playback_test.c
+    music/musicxml_signs_test.c
     music/musicxml_tunes_test.c
     ${TB_MUSICXML_DATA_SOURCE}
     music/musicxml_schema_test.c

@@ -91,6 +91,20 @@ the notes are in the order of time.
 beside it, and one left to ring has no end. A note still says `begins_tie` or `ends_tie`, and a span
 has `TB_MUSICXML_NO_NOTE` for the end it lacks, so a program that wants them all whole can look.
 
+## Signs and lyrics
+
+`tb_musicxml_signs` gives what is written at the notes of a part: articulations, ornaments, fingerings
+and other techniques, a note's own dynamics, arpeggios, slides, fermatas and accidentals above. Each
+has the position of its note, a family to draw or play it by, and the name that the format gives it,
+as `staccato` or `trill-mark`. What it says is its `text`: the finger of a fingering, the number of a
+string. A line over several notes, as of a trill, has a sign at each end.
+
+`tb_musicxml_lyrics` gives what is sung, a syllable at a time, with its verse and its place in the
+word, from which hyphens are drawn. Two syllables sung on one note are two lyrics, and the second says
+`is_elided`. To show one verse, take the lyrics whose `verse` it is.
+
+Both are in the order of the notes, so that one walk beside the notes finds all that is at each.
+
 ## Keys, time signatures, clefs and transposition
 
 Each is a change that holds from its time on. `tb_musicxml_keys`, `tb_musicxml_times`,

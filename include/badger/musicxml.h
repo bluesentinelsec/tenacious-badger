@@ -489,6 +489,117 @@ TB_API const tb_musicxml_span *tb_musicxml_tuplets(const tb_musicxml_score *scor
                                                    size_t *count);
 
 /* -------------------------------------------------------------------------
+ * What is written at notes: signs and lyrics.
+ * ------------------------------------------------------------------------- */
+
+/** @brief Which end of a line that reaches over notes something is. */
+typedef enum tb_musicxml_end
+{
+    TB_MUSICXML_END_NONE,     /**< None: it reaches nowhere, or the file does not say. */
+    TB_MUSICXML_END_START,    /**< It begins here. */
+    TB_MUSICXML_END_CONTINUE, /**< It goes on. */
+    TB_MUSICXML_END_STOP      /**< It ends here. */
+} tb_musicxml_end;
+
+/** @brief What a sign is about. */
+typedef enum tb_musicxml_sign_family
+{
+    /** How a note is struck and left: `staccato`, `accent`, `tenuto`, `scoop`, `breath-mark`. */
+    TB_MUSICXML_SIGN_ARTICULATION,
+    /** Notes around the note: `trill-mark`, `turn`, `mordent`, `wavy-line`, `tremolo`. */
+    TB_MUSICXML_SIGN_ORNAMENT,
+    /** How it is done: `fingering`, `string`, `fret`, `up-bow`, `harmonic`, `bend`. */
+    TB_MUSICXML_SIGN_TECHNIQUE,
+    /** How loud this note is: `p`, `sfz`. Those of the music are marks. */
+    TB_MUSICXML_SIGN_DYNAMICS,
+    /** A chord spread out, or not to be: `arpeggiate`, `non-arpeggiate`. */
+    TB_MUSICXML_SIGN_ARPEGGIO,
+    /** A line to another note: `glissando`, `slide`. */
+    TB_MUSICXML_SIGN_GLIDE,
+    /** `fermata`; its text is its shape, empty for the usual. */
+    TB_MUSICXML_SIGN_FERMATA,
+    /** An accidental over the note, or of the ornament before it: `accidental-mark`. */
+    TB_MUSICXML_SIGN_ACCIDENTAL,
+    /** Something that the format has no name for: `other-notation`. */
+    TB_MUSICXML_SIGN_OTHER
+} tb_musicxml_sign_family;
+
+/**
+ * @brief A sign at a note.
+ *
+ * Ties, slurs and tuplets are none: the notes have the first, and
+ * tb_musicxml_slurs() and tb_musicxml_tuplets() give the others. Its texts are
+ * the score's.
+ */
+typedef struct tb_musicxml_sign
+{
+    size_t note;                    /**< Which of tb_musicxml_notes() it is at. */
+    tb_musicxml_sign_family family; /**< What it is about. */
+    tb_text name;                   /**< What it is, as the format names its element: `staccato`. */
+    tb_text text; /**< What it says: the finger of a `fingering`, the number of a `string`, the
+                       name of an accidental; empty when it says nothing. */
+    tb_musicxml_end end; /**< Of a line, which end. */
+    uint32_t number;     /**< The number that the file tells it from others by; 1 without one. */
+    tb_xml_node node;    /**< Its element, which holds all else: a bend's steps, a placement. */
+} tb_musicxml_sign;
+
+/** @brief The signs of a part, in the order of its notes, and of the file at one note.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_sign *tb_musicxml_signs(const tb_musicxml_score *score, size_t part,
+                                                 size_t *count);
+
+/** @brief What is sung at a note. */
+typedef enum tb_musicxml_lyric_kind
+{
+    TB_MUSICXML_LYRIC_TEXT,     /**< A syllable, or a part of one. */
+    TB_MUSICXML_LYRIC_LINE,     /**< The syllable before, held: a line is drawn. */
+    TB_MUSICXML_LYRIC_LAUGHING, /**< Laughing. */
+    TB_MUSICXML_LYRIC_HUMMING   /**< Humming. */
+} tb_musicxml_lyric_kind;
+
+/** @brief Where in its word a syllable is. */
+typedef enum tb_musicxml_syllable
+{
+    TB_MUSICXML_SYLLABLE_SINGLE, /**< It is the word. */
+    TB_MUSICXML_SYLLABLE_BEGIN,  /**< The first: a hyphen follows it. */
+    TB_MUSICXML_SYLLABLE_MIDDLE, /**< Between others. */
+    TB_MUSICXML_SYLLABLE_END     /**< The last. */
+} tb_musicxml_syllable;
+
+/**
+ * @brief What is sung at a note in one verse: a syllable mostly.
+ *
+ * A note on which two syllables are sung has one of these for each, and so has
+ * a syllable that is written in two fonts. Its texts are the score's.
+ */
+typedef struct tb_musicxml_lyric
+{
+    size_t note;                 /**< Which of tb_musicxml_notes() it is sung at. */
+    tb_musicxml_lyric_kind kind; /**< What it is. */
+    tb_text verse; /**< The verse, by the name that the file gives it: `1`, which it is without. */
+    tb_text name;  /**< What the verse is called: `chorus`; empty mostly. */
+    tb_text times; /**< The times through that it is sung, `1, 2`; empty for all. */
+    tb_text text;  /**< What is sung, with its white space; empty of any kind but a text. */
+    tb_musicxml_syllable syllable; /**< Where in its word it is. */
+    bool is_elided;                /**< It is sung on the same note as the syllable before it. */
+    bool is_same_syllable;         /**< It goes on with the syllable before it. */
+    bool has_line;                 /**< It is held over the notes after it: a line is drawn. */
+    tb_musicxml_end line_end;      /**< Of a LINE, which end, when the file says. */
+    tb_xml_node node;              /**< Its `lyric` element. */
+} tb_musicxml_lyric;
+
+/** @brief The lyrics of a part, in the order of its notes, and of the file at one note.
+ * @param score Required.
+ * @param part Below tb_musicxml_part_count(); anything else is a contract violation.
+ * @param[out] count Required; how many there are.
+ * @return The score's, valid until its arena is reset or destroyed; NULL when there are none. */
+TB_API const tb_musicxml_lyric *tb_musicxml_lyrics(const tb_musicxml_score *score, size_t part,
+                                                   size_t *count);
+
+/* -------------------------------------------------------------------------
  * Keys, time signatures, clefs and transpositions.
  *
  * Each is a change that holds from its time on, until the next for its staff.
