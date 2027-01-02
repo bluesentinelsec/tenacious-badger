@@ -18,13 +18,13 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **XML is read.** `badger/xml.h` has a reader that reports markup as it parses, and a document in
   an arena, in UTF-8 or UTF-16, strict and safe with files nobody vouches for
   ([serialization](serialization.md#xml)).
-- **MusicXML is read, strictly.** `badger/musicxml.h` reads the parts, the instruments, the measures,
-  the metadata and the notes of a `.musicxml` or `.mxl` file: in exact time, with the pitch that is
-  written and the one that sounds, the keys, time signatures and clefs that hold, the ties, slurs and
-  tuplets that join them, the signs and the lyrics at them, dynamics and hairpins, groups of parts,
-  chord symbols by root, kind, degrees, bass and tones, repeats, endings, jumps, tempo and swing, the order the score is played in, and
-  what sounds when, in seconds. It holds the score to the schema of MusicXML 4.0 and says what is
-  wrong, where, and what was expected
+- **MusicXML is read, strictly.** `badger/musicxml.h` reads the parts, the instruments, the
+  measures, the metadata and the notes of a `.musicxml` or `.mxl` file: in exact time, with the
+  pitch that is written and the one that sounds, the keys, time signatures and clefs that hold, the
+  ties, slurs and tuplets that join them, the signs and the lyrics at them, dynamics and hairpins,
+  groups of parts, chord symbols by root, kind, degrees, bass and tones, repeats, endings, jumps,
+  tempo and swing, the order the score is played in, and what sounds when, in seconds. It holds the
+  score to the schema of MusicXML 4.0 and says what is wrong, where, and what was expected
   ([music](music.md)).
 - **Exact fractions.** `badger/fraction.h` holds thirds and sevenths without drift, and tells of
   overflow where it cannot.

@@ -98,6 +98,137 @@ TB_TEST(musicxml_signs, tells_the_signs_of_every_family)
     tb_arena_destroy(arena);
 }
 
+/* Every sign that the format has is given by its own name, in its family. */
+TB_TEST(musicxml_signs, tells_each_sign_of_the_format)
+{
+    static const struct
+    {
+        tb_musicxml_sign_family family;
+        const char *container; /* Empty for a sign that is by itself. */
+        const char *name;
+        const char *element;
+    } rows[] = {
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "accent", "<accent/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "strong-accent", "<strong-accent/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "staccato", "<staccato/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "tenuto", "<tenuto/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "detached-legato", "<detached-legato/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "staccatissimo", "<staccatissimo/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "spiccato", "<spiccato/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "scoop", "<scoop/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "plop", "<plop/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "doit", "<doit/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "falloff", "<falloff/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "breath-mark", "<breath-mark/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "caesura", "<caesura/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "stress", "<stress/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "unstress", "<unstress/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "soft-accent", "<soft-accent/>"},
+        {TB_MUSICXML_SIGN_ARTICULATION, "articulations", "other-articulation",
+         "<other-articulation/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "trill-mark", "<trill-mark/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "turn", "<turn/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "delayed-turn", "<delayed-turn/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "inverted-turn", "<inverted-turn/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "delayed-inverted-turn",
+         "<delayed-inverted-turn/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "vertical-turn", "<vertical-turn/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "inverted-vertical-turn",
+         "<inverted-vertical-turn/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "shake", "<shake/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "wavy-line", "<wavy-line type=\"start\"/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "mordent", "<mordent/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "inverted-mordent", "<inverted-mordent/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "schleifer", "<schleifer/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "tremolo", "<tremolo>3</tremolo>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "haydn", "<haydn/>"},
+        {TB_MUSICXML_SIGN_ORNAMENT, "ornaments", "other-ornament", "<other-ornament/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "up-bow", "<up-bow/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "down-bow", "<down-bow/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "harmonic", "<harmonic/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "open-string", "<open-string/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "thumb-position", "<thumb-position/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "fingering", "<fingering>1</fingering>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "pluck", "<pluck>p</pluck>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "double-tongue", "<double-tongue/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "triple-tongue", "<triple-tongue/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "stopped", "<stopped/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "snap-pizzicato", "<snap-pizzicato/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "fret", "<fret>0</fret>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "string", "<string>1</string>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "hammer-on",
+         "<hammer-on type=\"start\">H</hammer-on>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "pull-off", "<pull-off type=\"stop\"/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "bend",
+         "<bend><bend-alter>2</bend-alter></bend>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "tap", "<tap/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "heel", "<heel/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "toe", "<toe/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "fingernails", "<fingernails/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "hole",
+         "<hole><hole-closed>yes</hole-closed></hole>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "arrow",
+         "<arrow><arrow-direction>up</arrow-direction></arrow>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "handbell", "<handbell>damp</handbell>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "brass-bend", "<brass-bend/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "flip", "<flip/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "smear", "<smear/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "open", "<open/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "half-muted", "<half-muted/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "harmon-mute",
+         "<harmon-mute><harmon-closed>yes</harmon-closed></harmon-mute>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "golpe", "<golpe/>"},
+        {TB_MUSICXML_SIGN_TECHNIQUE, "technical", "other-technical", "<other-technical/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "p", "<p/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "pp", "<pp/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "ppp", "<ppp/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "pppp", "<pppp/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "ppppp", "<ppppp/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "pppppp", "<pppppp/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "f", "<f/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "ff", "<ff/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "fff", "<fff/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "ffff", "<ffff/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "fffff", "<fffff/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "ffffff", "<ffffff/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "mp", "<mp/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "mf", "<mf/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "sf", "<sf/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "sfp", "<sfp/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "sfpp", "<sfpp/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "fp", "<fp/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "rf", "<rf/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "rfz", "<rfz/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "sfz", "<sfz/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "sffz", "<sffz/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "fz", "<fz/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "n", "<n/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "pf", "<pf/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "sfzp", "<sfzp/>"},
+        {TB_MUSICXML_SIGN_DYNAMICS, "dynamics", "other-dynamics", "<other-dynamics/>"},
+        {TB_MUSICXML_SIGN_ARPEGGIO, "", "arpeggiate", "<arpeggiate/>"},
+        {TB_MUSICXML_SIGN_ARPEGGIO, "", "non-arpeggiate", "<non-arpeggiate type=\"top\"/>"},
+        {TB_MUSICXML_SIGN_GLIDE, "", "glissando", "<glissando type=\"start\"/>"},
+    };
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
+    {
+        const bool is_held = rows[index].container[0] != '\0';
+        char music[1024] = {0};
+        tb_arena *const arena = tb_arena_create(0);
+        const tb_musicxml_sign *signs = NULL;
+        size_t count = 0;
+        (void)tb_fmt_buffer(music, sizeof(music), SIGNS("%s%s%s%s%s%s%s"), is_held ? "<" : "",
+                            rows[index].container, is_held ? ">" : "", rows[index].element,
+                            is_held ? "</" : "", rows[index].container, is_held ? ">" : "");
+        TB_TEST_CONTEXT("%s", rows[index].name);
+        signs = tb_musicxml_signs(read_score(music, arena), 0, &count);
+        TB_TEST_REQUIRE_UINT(count, ==, 1);
+        TB_TEST_EXPECT_UINT(signs[0].family, ==, rows[index].family);
+        TB_TEST_EXPECT(tb_text_equal(signs[0].name, tb_text_from_cstr(rows[index].name)));
+        tb_arena_destroy(arena);
+    }
+}
+
 /* Ties, slurs and tuplets are given elsewhere, and a file writes voices one after another. */
 TB_TEST(musicxml_signs, are_in_the_order_of_the_notes)
 {
