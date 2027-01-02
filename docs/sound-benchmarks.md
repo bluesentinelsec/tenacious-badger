@@ -163,13 +163,13 @@ Each part knows only those it is built on.
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| ROUTE-01 | Linear chains | Multiple effects execute in defined order | High | Not met |
+| ROUTE-01 | Linear chains | Multiple effects execute in defined order | High | Passed: `tests/instruments/instrument_effect_test.c` |
 | ROUTE-02 | Parallel paths | Signals can split and recombine | High | Not met |
 | ROUTE-03 | Auxiliary buses | Multiple instruments share effects | High | Not met |
 | ROUTE-04 | Sidechains | Processor receives independent control signal | High | Not met |
 | ROUTE-05 | Master bus | All output routes through configurable master | High | Not met |
 | ROUTE-06 | Bypass | Effects can be disabled without losing configuration | High | Passed: bypass keeps every parameter, `tests/effects/effect_test.c` |
-| ROUTE-07 | Hot replacement | Effects graph can change safely during playback | High | Not met |
+| ROUTE-07 | Hot replacement | Effects graph can change safely during playback | High | Partial: a preset's chain, `tests/instruments/instrument_effect_test.c`; graphs to come |
 | ROUTE-08 | Cycle detection | Invalid instantaneous feedback loops rejected | High | Not met |
 | ROUTE-09 | Latency reporting | Each processor reports processing latency | High | Passed: `tests/effects/effect_test.c` |
 | ROUTE-10 | Tail handling | Reverb and delay tails continue after source stops | High | Passed: `tests/effects/effect_test.c` |

@@ -18,6 +18,7 @@
 #include <string.h>
 
 #define TICK ((size_t)TB_VOICE_MOST_FRAMES)
+TB_STATIC_ASSERT(TB_VOICE_MOST_FRAMES == TB_EFFECT_MOST_FRAMES, "voices and effects tick as one");
 #define QUEUE_SIZE ((size_t)256)
 #define MOST_KEYS 32
 #define FADE_SECONDS 0.005f
@@ -88,7 +89,11 @@ typedef struct program
     size_t voices_per_note;
     unsigned char *states;
     size_t state_size;
-    const note *last; /* The note struck last, or NULL. */
+    const note *last;      /* The note struck last, or NULL. */
+    tb_effect_slot *slots; /* One for each effect. */
+    unsigned char *slot_memory;
+    tb_ramp level; /* 1, until it is cut short. */
+    bool cut;
 } program;
 
 typedef struct key
@@ -126,6 +131,7 @@ struct tb_instrument
     tb_platform_atomic_size dropped;
     tb_platform_atomic_size faults;
     tb_platform_atomic_u32 ringing; /* A replaced program still sounds. */
+    tb_platform_atomic_u32 sounds;  /* A voice or an effect does. */
 
     /* The rendering thread's. */
     program *now;
@@ -190,6 +196,43 @@ static size_t most_layers_at_once(const tb_instrument_preset *preset)
     return most;
 }
 
+static const float *effect_values(const program *from, size_t effect)
+{
+    return from->values + from->preset->effects[effect].first + TB_EFFECT_SHARED_COUNT;
+}
+
+static bool effect_is_bypassed(const program *from, size_t effect)
+{
+    return from->values[from->preset->effects[effect].first + TB_EFFECT_SHARED_BYPASS] > 0.5f;
+}
+
+static void create_slots(const tb_instrument *instrument, program *made)
+{
+    const tb_instrument_preset *const preset = made->preset;
+    size_t size = 0;
+    for (size_t index = 0; index < preset->effect_count; index++)
+    {
+        size += tb_effect_slot_size(preset->effects[index].type, instrument->rate,
+                                    effect_values(made, index));
+    }
+    if (size == 0)
+    {
+        return;
+    }
+    made->slots = (tb_effect_slot *)tb_blocks_calloc(&instrument->blocks, preset->effect_count,
+                                                     sizeof(*made->slots));
+    made->slot_memory = (unsigned char *)tb_blocks_alloc(&instrument->blocks, size);
+    size = 0;
+    for (size_t index = 0; index < preset->effect_count; index++)
+    {
+        const tb_effect_type *const type = preset->effects[index].type;
+        const float *const values = effect_values(made, index);
+        tb_effect_slot_start(&made->slots[index], type, instrument->rate, values,
+                             effect_is_bypassed(made, index), made->slot_memory + size);
+        size += tb_effect_slot_size(type, instrument->rate, values);
+    }
+}
+
 static program *program_create(const tb_instrument *instrument, const tb_instrument_preset *preset,
                                uint32_t generation)
 {
@@ -220,6 +263,8 @@ static program *program_create(const tb_instrument *instrument, const tb_instrum
     {
         made->voices[index].state = made->states + index * made->state_size;
     }
+    tb_ramp_set(&made->level, 1.0f);
+    create_slots(instrument, made);
     return made;
 }
 
@@ -235,7 +280,39 @@ static void program_destroy(const tb_blocks *blocks, program *made)
     tb_blocks_free(blocks, made->notes);
     tb_blocks_free(blocks, made->voices);
     tb_blocks_free(blocks, made->states);
+    tb_blocks_free(blocks, made->slots);
+    tb_blocks_free(blocks, made->slot_memory);
     tb_blocks_free(blocks, made);
+}
+
+/* Whether the effects of one preset go on with another: the same types, and the same of what is
+ * given when they are made. */
+static bool has_same_effects(const tb_instrument_preset *one, const tb_instrument_preset *other)
+{
+    if (one->effect_count != other->effect_count)
+    {
+        return false;
+    }
+    for (size_t index = 0; index < one->effect_count; index++)
+    {
+        const tb_effect_type *const type = one->effects[index].type;
+        const float *const left = one->values + one->effects[index].first;
+        const float *const right = other->values + other->effects[index].first;
+        if (type != other->effects[index].type ||
+            one->effects[index].first != other->effects[index].first)
+        {
+            return false;
+        }
+        for (size_t at = 0; at < type->parameter_count; at++)
+        {
+            const size_t value = TB_EFFECT_SHARED_COUNT + at;
+            if (type->parameters[at].fixed && left[value] != right[value])
+            {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 /* Whether the voices of one preset go on with another: the same kinds of voice for the same notes,
@@ -243,7 +320,8 @@ static void program_destroy(const tb_blocks *blocks, program *made)
 static bool is_same_shape(const tb_instrument_preset *one, const tb_instrument_preset *other)
 {
     if (one->layer_count != other->layer_count ||
-        one->values[TB_INSTRUMENT_VOICES] != other->values[TB_INSTRUMENT_VOICES])
+        one->values[TB_INSTRUMENT_VOICES] != other->values[TB_INSTRUMENT_VOICES] ||
+        !has_same_effects(one, other))
     {
         return false;
     }
@@ -251,7 +329,8 @@ static bool is_same_shape(const tb_instrument_preset *one, const tb_instrument_p
     {
         const tb_preset_layer *const left = &one->layers[index];
         const tb_preset_layer *const right = &other->layers[index];
-        if (left->type != right->type || left->sample_count != right->sample_count ||
+        if (left->type != right->type || left->first != right->first ||
+            left->sample_count != right->sample_count ||
             left->zone.low_note != right->zone.low_note ||
             left->zone.high_note != right->zone.high_note ||
             left->zone.low_velocity != right->zone.low_velocity ||
@@ -380,6 +459,7 @@ void tb_instrument_get_status(const tb_instrument *instrument, tb_instrument_sta
         .stolen = tb_platform_atomic_size_load(&instrument->stolen),
         .dropped = tb_platform_atomic_size_load(&instrument->dropped),
         .faults = tb_platform_atomic_size_load(&instrument->faults),
+        .silent = tb_platform_atomic_u32_load(&instrument->sounds) == 0,
         .settled = tb_platform_atomic_pointer_load(&instrument->incoming) == NULL &&
                    tb_platform_atomic_u32_load(&instrument->ringing) == 0};
 }
@@ -890,6 +970,10 @@ static void tick_program(const tb_instrument *instrument, program *from, bool at
         from->notes[index].level = from->notes[index].peak;
         from->notes[index].peak = 0.0f;
     }
+    for (size_t index = 0; index < from->preset->effect_count; index++)
+    {
+        tb_effect_slot_bypass(&from->slots[index], effect_is_bypassed(from, index));
+    }
 }
 
 static void tick(tb_instrument *instrument)
@@ -1031,10 +1115,25 @@ static size_t render_note(tb_instrument *instrument, program *from, note *of, co
     return sounding;
 }
 
+static bool is_quiet(const program *from)
+{
+    for (size_t index = 0; index < from->preset->effect_count; index++)
+    {
+        if (!from->slots[index].asleep)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* The voices of a program, as loud as the player holds them, and then its effects. */
 static size_t render_program(tb_instrument *instrument, program *from, const float *bends,
-                             float *left, float *right, size_t count)
+                             const float *levels, float *left, float *right, size_t count)
 {
     size_t sounding = 0;
+    tb_dsp_clear(left, count);
+    tb_dsp_clear(right, count);
     for (size_t index = 0; index < from->preset->layer_count; index++)
     {
         layer_mix *const mix = &from->mixes[index];
@@ -1049,6 +1148,13 @@ static size_t render_program(tb_instrument *instrument, program *from, const flo
                 render_note(instrument, from, &from->notes[index], bends, left, right, count);
         }
     }
+    tb_dsp_multiply(left, levels, count);
+    tb_dsp_multiply(right, levels, count);
+    for (size_t index = 0; index < from->preset->effect_count; index++)
+    {
+        tb_effect_slot_process(&from->slots[index], effect_values(from, index), instrument->clock,
+                               NULL, NULL, left, right, count);
+    }
     return sounding;
 }
 
@@ -1056,21 +1162,30 @@ static size_t render_program(tb_instrument *instrument, program *from, const flo
 static size_t render_piece(tb_instrument *instrument, float *left, float *right, size_t count)
 {
     float bends[TB_VOICE_MOST_FRAMES] = {0};
+    float levels[TB_VOICE_MOST_FRAMES] = {0};
     const bool bending = instrument->bend.left > 0;
     size_t sounding = 0;
     if (bending)
     {
         tb_ramp_render(&instrument->bend, bends, count);
     }
-    tb_dsp_clear(left, count);
-    tb_dsp_clear(right, count);
-    sounding =
-        render_program(instrument, instrument->now, bending ? bends : NULL, left, right, count);
+    tb_ramp_render(&instrument->expression, levels, count);
+    sounding = render_program(instrument, instrument->now, bending ? bends : NULL, levels, left,
+                              right, count);
     if (instrument->old != NULL)
     {
-        const size_t ringing =
-            render_program(instrument, instrument->old, bending ? bends : NULL, left, right, count);
-        if (ringing == 0 && tb_platform_atomic_pointer_load(&instrument->outgoing) == NULL)
+        float old_left[TB_VOICE_MOST_FRAMES] = {0};
+        float old_right[TB_VOICE_MOST_FRAMES] = {0};
+        program *const old = instrument->old;
+        const size_t ringing = render_program(instrument, old, bending ? bends : NULL, levels,
+                                              old_left, old_right, count);
+        const bool is_over = old->cut ? old->level.left <= count : ringing == 0 && is_quiet(old);
+        tb_ramp_render(&old->level, levels, count);
+        tb_dsp_multiply(old_left, levels, count);
+        tb_dsp_multiply(old_right, levels, count);
+        tb_dsp_mix(left, old_left, 1.0f, count);
+        tb_dsp_mix(right, old_right, 1.0f, count);
+        if (is_over && tb_platform_atomic_pointer_load(&instrument->outgoing) == NULL)
         {
             tb_platform_atomic_pointer_store(&instrument->outgoing, instrument->old);
             instrument->old = NULL;
@@ -1078,10 +1193,6 @@ static size_t render_piece(tb_instrument *instrument, float *left, float *right,
         }
         sounding += ringing;
     }
-    float levels[TB_VOICE_MOST_FRAMES] = {0};
-    tb_ramp_render(&instrument->expression, levels, count);
-    tb_dsp_multiply(left, levels, count);
-    tb_dsp_multiply(right, levels, count);
     tb_ramp_apply(&instrument->left, left, count);
     tb_ramp_apply(&instrument->right, right, count);
     return sounding;
@@ -1109,7 +1220,11 @@ static void take_up(tb_instrument *instrument)
     if (instrument->old != NULL)
     {
         /* Two do not ring out at once: what is left of the older is cut short. */
-        fade_all(instrument, instrument->old);
+        if (!instrument->old->cut)
+        {
+            instrument->old->cut = true;
+            tb_ramp_to(&instrument->old->level, 0.0f, frames_of(instrument, FADE_SECONDS));
+        }
         return;
     }
     instrument->old = instrument->now;
@@ -1180,10 +1295,33 @@ void tb_instrument_render(tb_instrument *instrument, const tb_music_event *event
         happen(instrument, &events[next]);
     }
     tb_platform_atomic_size_store(&instrument->voices_sounding, sounding);
+    tb_platform_atomic_u32_store(
+        &instrument->sounds,
+        sounding > 0 || instrument->old != NULL || !is_quiet(instrument->now) ? 1u : 0u);
+}
+
+size_t tb_instrument_latency(const tb_instrument *instrument)
+{
+    TB_ASSERT(instrument != NULL);
+    const tb_instrument_preset *const preset = instrument->preset;
+    size_t latency = 0;
+    for (size_t index = 0; index < preset->effect_count; index++)
+    {
+        const tb_preset_effect *const effect = &preset->effects[index];
+        const float *const values = preset->values + effect->first + TB_EFFECT_SHARED_COUNT;
+        latency +=
+            effect->type->latency == NULL ? 0 : effect->type->latency(values, instrument->rate);
+    }
+    return latency;
 }
 
 static void silence(program *from)
 {
+    for (size_t index = 0; index < from->preset->effect_count; index++)
+    {
+        from->slots[index].bypassed = effect_is_bypassed(from, index);
+        tb_effect_slot_reset(&from->slots[index], effect_values(from, index));
+    }
     for (size_t index = 0; index < from->note_count; index++)
     {
         from->notes[index].sounding = false;
@@ -1196,12 +1334,12 @@ void tb_instrument_reset(tb_instrument *instrument)
 {
     TB_ASSERT(instrument != NULL);
     program *const from = instrument->now;
+    memcpy(from->values, from->preset->values, from->preset->value_count * sizeof(float));
     silence(from);
     if (instrument->old != NULL)
     {
         silence(instrument->old);
     }
-    memcpy(from->values, from->preset->values, from->preset->value_count * sizeof(float));
     instrument->clock = 0;
     instrument->serial = 0;
     instrument->key_count = 0;
@@ -1215,4 +1353,5 @@ void tb_instrument_reset(tb_instrument *instrument)
     tb_platform_atomic_size_store(&instrument->queue_read,
                                   tb_platform_atomic_size_load(&instrument->queue_written));
     tb_platform_atomic_size_store(&instrument->voices_sounding, 0);
+    tb_platform_atomic_u32_store(&instrument->sounds, 0);
 }

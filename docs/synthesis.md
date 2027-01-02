@@ -108,6 +108,26 @@ A program lists them, with the name, unit, range and normal value of every param
   `tb_instrument_preset_load` reads as it does JSON, and which sounds the same to the bit.
   A compact file is for the version of the type it was cooked with: it is cooked again from its JSON.
 
+#### Its effects
+
+What the layers sound may go through up to 16 effects, one after another, which are part of the
+preset: a guitar is its strings, its amplifier and its speaker.
+
+```json
+"effects": [
+  { "name": "amp", "type": "amplifier", "parameters": { "gain": 0.8, "stages": 3 } },
+  { "type": "cabinet" },
+  { "name": "echo", "type": "delay", "parameters": { "bypass": true } }
+]
+```
+
+An effect without a name has its type's. Its parameters are found and moved as a layer's are
+(`amp.gain`), and `bypass` is one that each has. Expression is before the effects, as a guitar's own
+volume is before its amplifier, and the instrument's volume and pan are after them.
+`tb_instrument_preset_replace_effect` puts another amplifier before the same speaker.
+`tb_instrument_latency` says how late the effects make an instrument, and its status says when
+nothing sounds any more, echoes included.
+
 ### What an instrument promises
 
 - **Blocks change nothing.** An event takes effect at its frame, and the same events give the same

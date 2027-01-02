@@ -288,6 +288,12 @@ TB_TEST(effect, a_program_registers_its_own)
     TB_TEST_EXPECT(tb_effect_types_add(types, &half) == TB_EFFECT_DUPLICATE);
     wrong.process = NULL;
     TB_TEST_EXPECT(tb_effect_types_add(types, &wrong) == TB_EFFECT_INVALID);
+    static const tb_sound_parameter taken[] = {{.name = "bypass", .maximum = 1.0f}};
+    wrong = half;
+    wrong.name = "other";
+    wrong.parameters = taken;
+    wrong.parameter_count = 1;
+    TB_TEST_EXPECT(tb_effect_types_add(types, &wrong) == TB_EFFECT_INVALID);
     tb_effect *const effect = effect_of(tb_effect_types_find(types, "half"));
     tone(440.0f, 0.5f, 1000);
     memcpy(left_again, left, 1000 * sizeof(float));
