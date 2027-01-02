@@ -3,6 +3,7 @@
 #include "badger/score.h"
 
 #include "badger/arena.h"
+#include "badger/file.h"
 #include "badger/fmt.h"
 #include "badger/instrument_catalog.h"
 #include "badger/language.h"
@@ -624,5 +625,44 @@ TB_TEST(score, a_score_whose_repeats_lead_nowhere_is_refused)
                         TB_MUSICXML_INVALID);
     TB_TEST_EXPECT_POINTER(piece, ==, NULL);
     TB_TEST_EXPECT_UINT(error.fault, ==, TB_MUSICXML_FAULT_REPEAT);
+    tb_arena_destroy(arena);
+}
+
+/* A score goes to a file in one call, each part to another beside it where that is asked for, and
+ * one that cannot be played makes none. */
+TB_TEST(score, a_score_is_rendered_to_a_file)
+{
+    tb_arena *const arena = tb_arena_create(0);
+    const tb_band_export_options stems = {
+        .format = TB_SOUND_FORMAT_S16, .channels = 2, .most_tail = 0.5, .with_stems = true};
+    const tb_score_export_options options = {.rate = 22050, .file = &stems};
+    const tb_score_export_options wrong = {.rate = 1};
+    const tb_score_export_options unknown = {.choose = choose_nothing};
+    tb_band_export_report report = TB_ZERO;
+    char directory[512] = {0};
+    char path[600] = {0};
+    const tb_musicxml_score *score = read_score(
+        arena, FLUTE, BEGIN QUARTER("C", "") QUARTER("D", "") QUARTER("E", "") QUARTER("F", ""));
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
+    (void)tb_fmt_buffer(path, sizeof(path), "%s/tune.wav", directory);
+    TB_TEST_REQUIRE_UINT(tb_score_export(score, path, &options, &report), ==, TB_BAND_EXPORT_OK);
+    TB_TEST_EXPECT_UINT(report.files, ==, 3);
+    TB_TEST_EXPECT_FLOAT_NEAR(report.seconds, 2.0 + report.tail, 0.01);
+    TB_TEST_EXPECT(report.peak > 0.01f);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(tb_path_from_string(path)), ==, TB_FS_OK);
+    (void)tb_fmt_buffer(path, sizeof(path), "%s/tune-1-Part.wav", directory);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(tb_path_from_string(path)), ==, TB_FS_OK);
+    (void)tb_fmt_buffer(path, sizeof(path), "%s/tune-room.wav", directory);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(tb_path_from_string(path)), ==, TB_FS_OK);
+
+    TB_TEST_EXPECT_UINT(tb_score_export(score, path, &wrong, &report), ==, TB_BAND_EXPORT_INVALID);
+    TB_TEST_EXPECT_UINT(tb_score_export(score, path, &unknown, &report), ==,
+                        TB_BAND_EXPORT_INVALID);
+    TB_TEST_EXPECT_STRING(report.message, ==, "no band could be made for the score: not found");
+    score = read_score(arena, FLUTE, BEGIN QUARTER("C", "") "<sound dalsegno=\"nowhere\"/>");
+    TB_TEST_EXPECT_UINT(tb_score_export(score, path, NULL, NULL), ==, TB_BAND_EXPORT_INVALID);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(tb_path_from_string(directory)), ==, TB_FS_OK);
     tb_arena_destroy(arena);
 }

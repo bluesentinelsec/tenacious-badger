@@ -206,6 +206,7 @@ set(TB_TEST_CASE_SOURCES
     midi/midi_file_test.c
     midi/midi_map_test.c
     midi/midi_play_test.c
+    band/band_export_test.c
     band/band_test.c
     score/score_test.c
     audio/audio_unit_test.c
@@ -244,6 +245,7 @@ set(TB_TEST_CASE_SOURCES
     media/wav_malformed_test.c
     media/wav_test.c
     media/wav_write_test.c
+    media/wav_writer_test.c
     data_model/data_allocator_test.c
     data_model/data_document_test.c
     data_model/data_engine_formats_test.c

@@ -251,9 +251,13 @@ tb_audio_update
 tb_audio_wav_decoder
 tb_band_add
 tb_band_add_preset
+tb_band_add_stems
 tb_band_change
 tb_band_create
 tb_band_destroy
+tb_band_export
+tb_band_export_result_name
+tb_band_export_to
 tb_band_get_status
 tb_band_instrument
 tb_band_listen
@@ -2529,6 +2533,7 @@ tb_scene_started
 tb_scene_stop
 tb_scene_update
 tb_score_add_parts
+tb_score_export
 tb_score_instrument
 tb_score_is_kit
 tb_score_perform
@@ -3474,6 +3479,12 @@ tb_wav_reader_read
 tb_wav_reader_seek
 tb_wav_result_name
 tb_wav_write
+tb_wav_writer_close
+tb_wav_writer_finish
+tb_wav_writer_frame_count
+tb_wav_writer_open
+tb_wav_writer_write
+tb_wav_writer_write_floats
 tb_widget_accessible
 tb_widget_alive
 tb_widget_animate

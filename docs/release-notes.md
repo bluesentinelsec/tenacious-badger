@@ -58,6 +58,10 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **MusicXML is written.** `badger/musicxml_write.h` writes a score that was read back as it was, and
   a draft, which is a score as arrays that a program fills in or changes, as `.musicxml` or `.mxl`.
   What it writes is checked against the schema first ([music](music.md#writing-a-score)).
+- **Music is rendered to WAV files.** `tb_band_export` writes what a device would be given, faster
+  than it plays, with the tails of its effects and, where asked, a file for each part;
+  `tb_score_export` does it for a score in one call. `tb_wav_writer` writes any sound a block at a
+  time ([bands](bands.md#to-a-file)).
 - **A score is played by instruments.** `badger/score.h` performs a MusicXML score: dynamics,
   hairpins, articulations, slurs, bends, ornaments, tremolos, grace notes, fermatas and the pedal,
   by the instruments that it asks for or by others ([music](music.md#a-score-played-by-instruments)).

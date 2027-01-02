@@ -1335,6 +1335,8 @@ Tests and agents may run on the author's real devices.
 | Band | Instruments that play a piece together and are played live, with their mix (`badger/band.h`) |
 | Part (of a band) | A place in a band that plays one track of a piece: a name, a volume, a side, and instruments of which one plays at a time |
 | Draft (of a score) | A score as arrays that a program owns and may change, in the structures that reading gives, from which MusicXML is written (`badger/musicxml_write.h`) |
+| Export (of a piece) | Music rendered to sound files by the band that would play it, with no audio device (`badger/band_export.h`) |
+| Dither | Noise of a step or so added before samples are rounded, so that what is very quiet fades into hiss and not into buzz |
 | Performance (of a score) | A score as a musician plays it: a sequence with the repeats played out, and the dynamics, articulations and ornaments as notes and changes (`badger/score.h`) |
 | Unit (of a mixer) | A program's own function at work in a mixer: a voice whose sound it makes, or a bus whose sound it changes (`tb_mixer_unit`) |
 | Place (of a voice) | What a listener's distance, direction and movement make of a sound: a gain for each side, and a pitch (`tb_mixer_place`) |

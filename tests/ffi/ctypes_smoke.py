@@ -10,7 +10,8 @@ library and its headers are not yet laid out as an SDK: the suite runs it.
 A Python program has no headers: what it knows of the library it loaded is
 what the library says of itself. Each check here does one meaningful thing
 in a module, with nothing but `ctypes`: the library's version, checked
-arithmetic, memory, the platform, strings, files, JSON and the job system.
+arithmetic, memory, the platform, strings, files, JSON, the job system, and
+a piece of music rendered to WAV files, which Python reads for itself.
 Then every function the public headers declare is looked up in the library
 by its name, and compared with the list kept in docs/api-symbols.txt
 (tests/ffi/api_symbols.py).
@@ -20,9 +21,12 @@ import ctypes
 from pathlib import Path
 import platform
 import re
+import struct
 import sys
 import tempfile
 import threading
+import time
+import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import api_symbols  # noqa: E402  (beside this file)
@@ -350,6 +354,116 @@ def check_jobs(library):
         raise RuntimeError('External jobs did not each run once')
 
 
+def wav_chunks(content):
+    """The chunks of a WAV file, by a reader that shares nothing with the library's."""
+    riff, size, form = struct.unpack_from('<4sI4s', content)
+    if riff != b'RIFF' or form != b'WAVE' or size != len(content) - 8:
+        raise RuntimeError('An exported file is not a RIFF file of its own size')
+    chunks = {}
+    at = 12
+    while at < len(content):
+        name, size = struct.unpack_from('<4sI', content, at)
+        chunks[name] = content[at + 8:at + 8 + size]
+        if len(chunks[name]) != size:
+            raise RuntimeError(f'The chunk {name} of an exported file runs past its end')
+        at += 8 + size + size % 2
+    return chunks
+
+
+def check_wav(path, sample_size, is_float, seconds):
+    """An exported file is stereo at 48 kHz in the format it was asked for, as long as the piece,
+    and not silent. Returns its samples, from -1 to 1."""
+    chunks = wav_chunks(path.read_bytes())
+    tag, channels, rate, per_second, frame_size, bits = struct.unpack_from('<HHIIHH',
+                                                                           chunks[b'fmt '])
+    if tag == 0xFFFE:
+        tag = struct.unpack_from('<H', chunks[b'fmt '], 24)[0]
+    expected = (3 if is_float else 1, 2, 48000, 48000 * 2 * sample_size, 2 * sample_size,
+                8 * sample_size)
+    if (tag, channels, rate, per_second, frame_size, bits) != expected:
+        raise RuntimeError(f'{path.name} has another format than it was asked for')
+    data = chunks[b'data']
+    if len(data) != seconds * 48000 * frame_size:
+        raise RuntimeError(f'{path.name} is not as long as its piece')
+    if is_float:
+        samples = struct.unpack(f'<{len(data) // 4}f', data)
+    else:
+        samples = [int.from_bytes(data[at:at + sample_size], 'little', signed=True)
+                   / (1 << (8 * sample_size - 1)) for at in range(0, len(data), sample_size)]
+    if not 0.01 < max(samples) <= 1.0:
+        raise RuntimeError(f'{path.name} is silent, or too loud')
+    return samples
+
+
+def check_music(library):
+    """A piece is written, given to an instrument and rendered, with no audio device, to files that
+    a reader of Python's own takes: in 16 and 24 bits and in floats, which hold the same sound."""
+
+    class Fraction(ctypes.Structure):
+        _fields_ = [('numerator', ctypes.c_int64), ('denominator', ctypes.c_int64)]
+
+    class Note(ctypes.Structure):
+        _fields_ = [('at', Fraction), ('length', Fraction), ('note', ctypes.c_float),
+                    ('velocity', ctypes.c_float), ('articulation', ctypes.c_int)]
+
+    class Options(ctypes.Structure):
+        _fields_ = [('format', ctypes.c_int), ('channels', ctypes.c_uint32),
+                    ('most_tail', ctypes.c_double), ('with_stems', ctypes.c_bool),
+                    ('no_dither', ctypes.c_bool), ('cancel', ctypes.c_void_p),
+                    ('on_progress', ctypes.c_void_p), ('user', ctypes.c_void_p)]
+
+    pointer = ctypes.c_void_p
+    for name, result, arguments in (
+            ('tb_sequence_create', pointer, [pointer]),
+            ('tb_sequence_destroy', None, [pointer]),
+            ('tb_sequence_add_track', ctypes.c_int, [pointer, ctypes.c_char_p, pointer]),
+            ('tb_sequence_add_note', ctypes.c_int,
+             [pointer, ctypes.c_size_t, ctypes.POINTER(Note)]),
+            ('tb_band_create', ctypes.c_int, [pointer, ctypes.POINTER(pointer)]),
+            ('tb_band_destroy', None, [pointer]),
+            ('tb_band_add', ctypes.c_int,
+             [pointer, ctypes.c_char_p, ctypes.c_char_p, pointer]),
+            ('tb_band_export', ctypes.c_int,
+             [pointer, pointer, ctypes.c_char_p, ctypes.POINTER(Options), pointer])):
+        getattr(library, name).restype = result
+        getattr(library, name).argtypes = arguments
+    seconds = 4
+    piece = library.tb_sequence_create(None)
+    if library.tb_sequence_add_track(piece, b'tune', None) != 0:
+        raise RuntimeError('External track failed')
+    for beat in range(2 * seconds):
+        note = Note(Fraction(beat, 1), Fraction(1, 1), 60.0 + beat, 0.8, 0)
+        if library.tb_sequence_add_note(piece, 0, ctypes.byref(note)) != 0:
+            raise RuntimeError('External note failed')
+    sounds = []
+    with tempfile.TemporaryDirectory(prefix='tb-ffi-') as directory:
+        # The numbers of tb_sound_format: S16, S24 and F32.
+        for number, sample_size, is_float in ((1, 2, False), (2, 3, False), (4, 4, True)):
+            path = Path(directory) / f'tune{number}.wav'
+            band = pointer()
+            options = Options(number, 2, -1.0, False, True, None, None, None)
+            if library.tb_band_create(None, ctypes.byref(band)) != 0:
+                raise RuntimeError('External band failed')
+            if library.tb_band_add(band, b'lead', b'snes-flute', None) != 0:
+                raise RuntimeError('External instrument failed')
+            began = time.monotonic()
+            if library.tb_band_export(band, piece, str(path).encode('utf-8'),
+                                      ctypes.byref(options), None) != 0:
+                raise RuntimeError('External export failed')
+            if time.monotonic() - began >= seconds:
+                raise RuntimeError('A piece took as long to export as it takes to play')
+            library.tb_band_destroy(band)
+            sounds.append(check_wav(path, sample_size, is_float, seconds))
+            if number == 1:
+                with wave.open(str(path), 'rb') as opened:
+                    if opened.getnframes() != seconds * 48000:
+                        raise RuntimeError('Python reads another length than was written')
+    library.tb_sequence_destroy(piece)
+    for sound, step in zip(sounds, (1 / 32768, 1 / 8388608)):
+        if any(abs(left - right) > step for left, right in zip(sound, sounds[2])):
+            raise RuntimeError('The same piece in another format is another sound')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--prefix', type=Path, help='an installed SDK')
@@ -373,6 +487,7 @@ def main():
     check_files(library)
     check_json(library)
     check_jobs(library)
+    check_music(library)
     print(f'Python ctypes successfully invoked the installed C ABI: {path.name} {release}')
     # Every function the headers declare, by name.
     api_symbols.check(includes, library)

@@ -50,13 +50,15 @@
  *
  * **Streaming.** A tb_wav_reader decodes a file a block of frames at a
  * time, from a stream it borrows, so music plays without being read whole;
- * tb_wav_read_stream() is a reader that reads everything.
+ * tb_wav_read_stream() is a reader that reads everything. A tb_wav_writer
+ * writes one so, whose length need not be known: a recording, or music that
+ * is rendered (tb_band_export() in badger/band_export.h).
  *
  * @par Threading
  * tb_wav_read(), tb_wav_read_stream(), tb_wav_load_file() and
  * tb_wav_write() are thread-safe for different sounds and streams; each
  * stream they are given is externally synchronized, as streams are. A
- * reader is externally synchronized. tb_wav_result_name() is thread-safe.
+ * reader or a writer is externally synchronized. tb_wav_result_name() is thread-safe.
  */
 #ifndef TB_WAV_H
 #define TB_WAV_H
@@ -82,7 +84,7 @@ typedef enum tb_wav_result
     TB_WAV_TOO_LARGE,     /**< Past a limit: of badger/sound.h, or 4 GiB of samples to write. */
     TB_WAV_NO_MEMORY,     /**< There is no memory for the samples. */
     TB_WAV_OUTPUT_FAILED, /**< The stream refused what was written. */
-    TB_WAV_UNSEEKABLE     /**< A reader was asked to seek in a stream that cannot. */
+    TB_WAV_UNSEEKABLE     /**< A stream that cannot seek was given to what must. */
 } tb_wav_result;
 
 /** @brief Bytes of the message of #tb_wav_error. */
@@ -217,6 +219,67 @@ TB_API tb_wav_result tb_wav_reader_seek(tb_wav_reader *reader, size_t frame, tb_
 
 /** @brief Close a reader; its stream is the caller's again. @param reader Optional. */
 TB_API void tb_wav_reader_close(tb_wav_reader *reader);
+
+/* -------------------------------------------------------------------------
+ * Writing a block at a time.
+ * ------------------------------------------------------------------------- */
+
+/** @brief A WAV file that is being written. Opaque. */
+typedef struct tb_wav_writer tb_wav_writer;
+
+/**
+ * @brief Begin a WAV file whose length is not known yet, at a stream's position.
+ *
+ * The file is whole only once tb_wav_writer_finish() has gone back to say how
+ * long it is. Until then it says that it has no frames, so that one cut short
+ * is read as an empty sound and never as noise.
+ * @param stream Required; open for writing, and able to seek. Borrowed until the writer is closed.
+ * @param spec Required; what is written, in range as tb_sound_create() has it.
+ * @param allocator Where the writer lives, or NULL for the heap.
+ * @param[out] writer Required; the writer on OK, for tb_wav_writer_close(); NULL otherwise.
+ * @param[out] error Optional; why it failed.
+ * @return OK; UNSEEKABLE; UNSUPPORTED for a spec out of range; or OUTPUT_FAILED.
+ * @par Errors Running out of memory ends the process.
+ */
+TB_API tb_wav_result tb_wav_writer_open(tb_stream *stream, const tb_sound_spec *spec,
+                                        const tb_allocator *allocator, tb_wav_writer **writer,
+                                        tb_wav_error *error);
+
+/**
+ * @brief Write the next frames, in the format of the spec.
+ * @param writer Required.
+ * @param samples Required unless `frames` is 0; interleaved, in the processor's byte order.
+ * @param frames How many.
+ * @param[out] error Optional; why it failed.
+ * @return OK; TOO_LARGE, with none of them written, where the file would pass 4 GiB: what is
+ * written so far may still be finished; or OUTPUT_FAILED.
+ */
+TB_API tb_wav_result tb_wav_writer_write(tb_wav_writer *writer, const void *samples, size_t frames,
+                                         tb_wav_error *error);
+
+/**
+ * @brief Write the next frames from floats, which a whole-number format rounds, and holds to its
+ * range. @param writer Required. @param samples Required unless `frames` is 0; interleaved.
+ * @param frames How many. @param[out] error Optional; why it failed.
+ * @return As tb_wav_writer_write(): OK, TOO_LARGE or OUTPUT_FAILED.
+ */
+TB_API tb_wav_result tb_wav_writer_write_floats(tb_wav_writer *writer, const float *samples,
+                                                size_t frames, tb_wav_error *error);
+
+/** @brief How many frames are written. @param writer Required. @return The count. */
+TB_API uint64_t tb_wav_writer_frame_count(const tb_wav_writer *writer);
+
+/**
+ * @brief Say how long the file is, which makes it whole. Nothing may be written after.
+ * @param writer Required. The stream is left at the file's end.
+ * @param[out] error Optional; why it failed.
+ * @return OK or OUTPUT_FAILED.
+ */
+TB_API tb_wav_result tb_wav_writer_finish(tb_wav_writer *writer, tb_wav_error *error);
+
+/** @brief Release a writer, finished or not; its stream is the caller's again.
+ * @param writer Optional. */
+TB_API void tb_wav_writer_close(tb_wav_writer *writer);
 
 /** @brief A short name of a result, such as "malformed".
  * @param result Any value.
