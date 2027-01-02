@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3495 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3526 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4493,6 +4493,42 @@ Effects: what changes a sound, each with parameters that are described, and a re
 - `const tb_effect_type *tb_effect_type_flanger(void)`: A sound and its near echo, sweeping
 - `const tb_effect_type *tb_effect_type_phaser(void)`: Notches that sweep
 - `const tb_effect_type *tb_effect_type_tremolo(void)`: Loudness that comes and goes, on both sides or from side to side
+
+### `badger/sound_graph.h`
+
+Routing: where each sound goes, through which effects, and into what.
+
+- `const char *tb_sound_graph_result_name(tb_sound_graph_result result)`: The name of a result
+- `tb_sound_graph *tb_sound_graph_create(const tb_allocator *allocator)`: Make a graph with one node
+- `void tb_sound_graph_destroy(tb_sound_graph *graph)`: Release a graph
+- `tb_sound_graph *tb_sound_graph_duplicate(graph, allocator)`: Copy a graph
+- `tb_sound_graph_result tb_sound_graph_add(graph, kind, name)`: Add an input, a bus or an output
+- `tb_sound_graph_result tb_sound_graph_add_effect(graph, types, type, name)`: Add an effect
+- `tb_sound_graph_result tb_sound_graph_connect(graph, connection)`: Connect two nodes
+- `tb_sound_graph_result tb_sound_graph_send(graph, from, to, level)`: Connect two nodes
+- `tb_sound_graph_result tb_sound_graph_add_channel(graph, types, name, effects, effect_count, into)`: Add a mixer's channel
+- `tb_sound_graph_result tb_sound_graph_remove(tb_sound_graph *graph, const char *name)`: Take a node out
+- `tb_sound_graph_result tb_sound_graph_disconnect(graph, from, to, key)`: Take a connection out
+- `size_t tb_sound_graph_nodes(const tb_sound_graph *graph)`: How many nodes there are
+- `tb_sound_node_kind tb_sound_graph_node(graph, node, name, type)`: A node
+- `size_t tb_sound_graph_connections(const tb_sound_graph *graph)`: How many connections there are
+- `tb_sound_connection tb_sound_graph_connection(const tb_sound_graph *graph, size_t connection)`: A connection
+- `size_t tb_sound_graph_parameter_count(const tb_sound_graph *graph)`: How many parameters a graph has, of its nodes and connections in the order that they were added
+- `const tb_sound_parameter *tb_sound_graph_parameter(graph, index, part)`: Describe a parameter
+- `size_t tb_sound_graph_find(const tb_sound_graph *graph, const char *name)`: Find a parameter by its name
+- `float tb_sound_graph_get(const tb_sound_graph *graph, size_t index)`: The value of a parameter
+- `void tb_sound_graph_set(tb_sound_graph *graph, size_t index, float value)`: Set a parameter
+- `tb_sound_graph_result tb_sound_graph_load(types, text, length, allocator, graph, error)`: Read a graph
+- `tb_sound_graph_result tb_sound_graph_save(const tb_sound_graph *graph, tb_stream *sink)`: Write a graph as JSON
+- `tb_sound_graph_result tb_sound_rack_create(graph, rate, allocator, rack)`: Put a graph to work
+- `void tb_sound_rack_destroy(tb_sound_rack *rack)`: Release a rack that nothing processes any more
+- `void tb_sound_rack_process(rack, events, event_count, inputs, input_count, outputs, output_count, frames)`: Process some frames
+- `const tb_sound_graph *tb_sound_rack_get_graph(const tb_sound_rack *rack)`: The graph a rack was given
+- `bool tb_sound_rack_set(tb_sound_rack *rack, size_t index, float value)`: Move a parameter
+- `tb_sound_graph_result tb_sound_rack_replace(tb_sound_rack *rack, const tb_sound_graph *graph)`: Give a rack another graph while it works
+- `void tb_sound_rack_reset(tb_sound_rack *rack)`: Forget every sound
+- `size_t tb_sound_rack_latency(const tb_sound_rack *rack)`: How late every output is
+- `void tb_sound_rack_get_status(const tb_sound_rack *rack, tb_sound_rack_status *status)`: What a rack is doing
 
 ### `badger/sound_parameter.h`
 

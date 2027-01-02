@@ -78,6 +78,7 @@ add_executable(tb_bench
     serialize/xml_bench.c
     audio/dsp_bench.c
     audio/effect_bench.c
+    audio/sound_graph_bench.c
     audio/instrument_bench.c
     music/musicxml_bench.c
     vfs/vfs_bench.c

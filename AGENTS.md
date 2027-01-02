@@ -1317,6 +1317,10 @@ Tests and agents may run on the author's real devices.
 | Key (of an effect) | Another sound that an effect listens to instead of the one it changes: a side chain |
 | Latency (of an effect) | How many frames late what leaves it is, which it reports |
 | Tail | How long an effect sounds after what enters it ends |
+| Sound graph | A mixer as data: inputs, buses, effects and outputs, and the connections between them (`badger/sound_graph.h`) |
+| Rack | A sound graph at work: it is given the sound of its inputs and writes that of its outputs |
+| Bus | A node of a sound graph where sounds meet |
+| Stem | The sound of one part of a mix, from an output of its own |
 
 ## Open Questions
 

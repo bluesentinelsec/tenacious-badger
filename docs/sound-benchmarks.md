@@ -164,17 +164,17 @@ Each part knows only those it is built on.
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
 | ROUTE-01 | Linear chains | Multiple effects execute in defined order | High | Passed: `tests/instruments/instrument_effect_test.c` |
-| ROUTE-02 | Parallel paths | Signals can split and recombine | High | Not met |
-| ROUTE-03 | Auxiliary buses | Multiple instruments share effects | High | Not met |
-| ROUTE-04 | Sidechains | Processor receives independent control signal | High | Not met |
-| ROUTE-05 | Master bus | All output routes through configurable master | High | Not met |
+| ROUTE-02 | Parallel paths | Signals can split and recombine | High | Passed: `tests/effects/sound_graph_test.c` |
+| ROUTE-03 | Auxiliary buses | Multiple instruments share effects | High | Passed: `tests/effects/sound_graph_test.c` |
+| ROUTE-04 | Sidechains | Processor receives independent control signal | High | Passed: `tests/effects/sound_graph_test.c` |
+| ROUTE-05 | Master bus | All output routes through configurable master | High | Passed: every graph has the output `master`, `tests/effects/sound_graph_test.c` |
 | ROUTE-06 | Bypass | Effects can be disabled without losing configuration | High | Passed: bypass keeps every parameter, `tests/effects/effect_test.c` |
-| ROUTE-07 | Hot replacement | Effects graph can change safely during playback | High | Partial: a preset's chain, `tests/instruments/instrument_effect_test.c`; graphs to come |
-| ROUTE-08 | Cycle detection | Invalid instantaneous feedback loops rejected | High | Not met |
+| ROUTE-07 | Hot replacement | Effects graph can change safely during playback | High | Passed: `tests/effects/sound_graph_test.c`, and a preset's chain, `tests/instruments/instrument_effect_test.c` |
+| ROUTE-08 | Cycle detection | Invalid instantaneous feedback loops rejected | High | Passed: `tests/effects/sound_graph_test.c` |
 | ROUTE-09 | Latency reporting | Each processor reports processing latency | High | Passed: `tests/effects/effect_test.c` |
 | ROUTE-10 | Tail handling | Reverb and delay tails continue after source stops | High | Passed: `tests/effects/effect_test.c` |
 | ROUTE-11 | Automation | Parameters change without clicks | High | Partial: parameters move smoothly; scheduling them comes with the sequencer |
-| ROUTE-12 | Graph serialization | Save/load preserves routing and parameters | High | Not met |
+| ROUTE-12 | Graph serialization | Save/load preserves routing and parameters | High | Passed: `tests/effects/sound_graph_test.c` |
 
 ## Musical events and sequencing
 

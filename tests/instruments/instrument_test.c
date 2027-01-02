@@ -599,9 +599,9 @@ TB_TEST(instrument, a_second_replacement_cuts_short_what_still_rings)
     for (size_t block = 0; block < 8; block++)
     {
         tb_instrument_render(instrument, NULL, 0, left, right, 480);
-        /* What was given back is released by the next that is given, or here by nobody. */
-        (void)tb_instrument_replace(instrument, three);
     }
+    /* It is taken up however long the controlling thread stays away. */
+    TB_TEST_EXPECT(status_of(instrument).settled);
     TB_TEST_EXPECT_UINT(status_of(instrument).voices, ==, 0);
     tb_instrument_destroy(instrument);
     tb_instrument_preset_destroy(three);

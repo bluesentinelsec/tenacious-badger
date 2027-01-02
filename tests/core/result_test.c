@@ -15,6 +15,7 @@
 #include "badger/package.h"
 #include "badger/path.h"
 #include "badger/sound_effect.h"
+#include "badger/sound_graph.h"
 #include "badger/str.h"
 #include "badger/stream.h"
 #include "badger/system.h"
@@ -57,6 +58,11 @@ static const char *name_of_json(int result)
 static const char *name_of_effect(int result)
 {
     return tb_effect_result_name((tb_effect_result)result);
+}
+
+static const char *name_of_sound_graph(int result)
+{
+    return tb_sound_graph_result_name((tb_sound_graph_result)result);
 }
 
 static const char *name_of_font(int result)
@@ -150,6 +156,7 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"musicxml", name_of_musicxml, TB_MUSICXML_TOO_LARGE},
         {"package", name_of_package, TB_PACKAGE_NO_MEMORY},
         {"path", name_of_path, TB_PATH_TOO_LARGE},
+        {"sound_graph", name_of_sound_graph, TB_SOUND_GRAPH_OUTPUT_FAILED},
         {"stream", name_of_stream, TB_STREAM_OS_ERROR},
         {"system", name_of_system, TB_SYSTEM_OS_ERROR},
         {"tar", name_of_tar, TB_TAR_OUTPUT_FAILED},
