@@ -200,6 +200,9 @@ set(TB_TEST_CASE_SOURCES
     instruments/instrument_effect_test.c
     instruments/instrument_preset_test.c
     instruments/instrument_test.c
+    instruments/instrument_type_test.c
+    instruments/plucked_test.c
+    instruments/struck_test.c
     media/bitmap_bmp_test.c
     media/bitmap_jpeg_test.c
     ${TB_JPEG_DATA_SOURCE}

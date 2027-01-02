@@ -439,6 +439,20 @@ TB_API void tb_instrument_get_status(const tb_instrument *instrument, tb_instrum
  * @return Static, never NULL. */
 TB_API const tb_instrument_type *tb_instrument_type_subtractive(void);
 
+/** @brief A string that is plucked, as guitars and basses have: `plucked`.
+ * @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_plucked(void);
+
+/** @brief A skin that is struck, with wires, a stick or a brush: `drum`.
+ * @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_drum(void);
+
+/** @brief A plate of metal: `cymbal`. @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_cymbal(void);
+
+/** @brief Small recordings that a layer carries: `sampler`. @return Static, never NULL. */
+TB_API const tb_instrument_type *tb_instrument_type_sampler(void);
+
 /** @brief A voice of the Commodore 64: `c64`. @return Static, never NULL. */
 TB_API const tb_instrument_type *tb_instrument_type_c64(void);
 

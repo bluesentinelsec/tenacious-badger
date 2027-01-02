@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3534 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3538 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4364,6 +4364,10 @@ Instruments: kinds of synthesis in a registry, presets that are data, and instan
 - `size_t tb_instrument_latency(const tb_instrument *instrument)`: How late an instrument sounds because of its effects
 - `void tb_instrument_get_status(const tb_instrument *instrument, tb_instrument_status *status)`: What an instrument is doing
 - `const tb_instrument_type *tb_instrument_type_subtractive(void)`: Two waves, a third an octave below and noise, through a filter
+- `const tb_instrument_type *tb_instrument_type_plucked(void)`: A string that is plucked
+- `const tb_instrument_type *tb_instrument_type_drum(void)`: A skin that is struck
+- `const tb_instrument_type *tb_instrument_type_cymbal(void)`: A plate of metal
+- `const tb_instrument_type *tb_instrument_type_sampler(void)`: Small recordings that a layer carries
 - `const tb_instrument_type *tb_instrument_type_c64(void)`: A voice of the Commodore 64
 - `const tb_instrument_type *tb_instrument_type_gameboy(void)`: A voice of the Game Boy, a pulse, a wave or noise
 - `const tb_instrument_type *tb_instrument_type_nes(void)`: A voice of the Nintendo Entertainment System, a pulse, a triangle, noise or a stepped recording

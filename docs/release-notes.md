@@ -37,6 +37,8 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   distortion, guitar amplifier, cabinet, bit crusher, delay, reverb, chorus, flanger, phaser and
   tremolo, each with parameters that are described, and a registry for a program's own. A preset may
   have a chain of them, so that an instrument carries its amplifier, its speaker and its room.
+- **Strings, drums and cymbals.** Instruments may be of the types `plucked`, a physical model of a
+  guitar's or a bass's string, `drum`, `cymbal`, and `sampler` for small recordings.
 - **The sound chips of old machines.** Instruments may be of the types `c64`, `gameboy`, `nes`,
   `snes`, `genesis`, `psg`, `opl` and `pc_speaker`, with no limit of notes and through any effects.
 - **Routing.** `badger/sound_graph.h` is a mixer as data: inputs, buses, effects and outputs,

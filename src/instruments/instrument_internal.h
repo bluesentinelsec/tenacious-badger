@@ -18,6 +18,7 @@ typedef enum tb_layer_common
     TB_LAYER_PAN,
     TB_LAYER_TRANSPOSE,
     TB_LAYER_TUNE,
+    TB_LAYER_ONE_SHOT,
     TB_LAYER_COMMON_COUNT
 } tb_layer_common;
 

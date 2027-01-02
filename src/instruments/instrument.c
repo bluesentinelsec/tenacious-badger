@@ -534,8 +534,10 @@ static void release_note(const tb_instrument *instrument, const program *from, n
     for (size_t index = 0; index < from->voices_per_note; index++)
     {
         const voice *const one = &of->voices[index];
-        const tb_instrument_type *const type = from->preset->layers[one->layer].type;
-        if (one->sounding && type->release != NULL)
+        const tb_preset_layer *const layer = &from->preset->layers[one->layer];
+        const tb_instrument_type *const type = layer->type;
+        const bool is_one_shot = from->values[layer->first + TB_LAYER_ONE_SHOT] > 0.5f;
+        if (one->sounding && type->release != NULL && !is_one_shot)
         {
             const float pitch = frequency_of(instrument, (float)of->position.value +
                                                              layer_offset(from, one->layer));

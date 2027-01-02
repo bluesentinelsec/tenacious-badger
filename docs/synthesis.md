@@ -73,6 +73,10 @@ them, a sequencer, a keyboard or a game, no instrument knows.
 | Type | What it is |
 | --- | --- |
 | `subtractive` | Two oscillators, one of them up to seven out of tune with each other, a square an octave below, noise, drive, a filter with an envelope and a slow oscillator |
+| `plucked` | A string as a physical model: what plucks it and where, how it loses its tones, a pickup or a hollow body |
+| `drum` | A skin whose note falls, with noise for a snare's wires, a stick or a brush |
+| `cymbal` | A plate of metal, as up to 64 tones that ring, and the wash that swells after a strike |
+| `sampler` | Small recordings that a layer carries, each for some notes, with loops |
 | `c64` | The Commodore 64: triangle, sawtooth, a pulse whose width moves, noise; a second oscillator that syncs or rings; a filter |
 | `gameboy` | The Game Boy: four pulses, waves of 32 steps, noise of two lengths |
 | `nes` | The Nintendo Entertainment System: four pulses, a triangle of 32 steps, noise of two lengths, recordings told as steps |
@@ -84,6 +88,29 @@ them, a sequencer, a keyboard or a game, no instrument knows.
 
 A program lists them, with the name, unit, range and normal value of every parameter, through
 `tb_instrument_types_at`.
+
+#### Strings, drums and metal
+
+`plucked` is a wave that runs along a string and back, and loses a little on each turn.
+
+- **Where it is plucked and heard is in its tone.** `pick_position` and `pickup_position` take away the
+  tones that have a node there, as on a guitar.
+- **A harder note is brighter**, by `hardness_velocity`, because what plucks it is on it for less time.
+- **How a note is played is an articulation of its event.** `TB_ARTICULATION_MUTE` lays a palm on the
+  string, `TB_ARTICULATION_GHOST` stops it at once, and `TB_ARTICULATION_HARMONIC` touches it in the
+  middle. Legato, slides, bends and vibrato move the length of the string that sounds.
+- **`feedback`** keeps a note sounding as a loud amplifier does, at a level that it cannot pass.
+- **It is in tune to 2 cents** from a bass's low B to a guitar's last fret, at 44.1, 48 and 96 kHz,
+  however stiff or dull it is.
+
+A layer of any type sounds to its end, though its note is let go, when its `one_shot` is on: for a
+drum that is made of another type. A `drum` always does. A `cymbal` does too, unless its `release` says that
+a hand or a foot closes it. Its tones are where its `character` puts them, so that every strike is of
+one cymbal, and no two strikes are the same.
+
+A `sampler` plays what its layer carries, and a small wave of the engine's own when it carries nothing.
+Keep a recording for about every octave: one that is read more than twice as fast as it was recorded
+folds its highs back.
 
 #### The chips
 
