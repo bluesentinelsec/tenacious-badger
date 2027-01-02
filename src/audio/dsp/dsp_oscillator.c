@@ -91,7 +91,7 @@ void tb_oscillator_render(tb_oscillator *oscillator, const tb_oscillator_desc *d
     TB_ASSERT(oscillator != NULL);
     TB_ASSERT(desc != NULL);
     TB_ASSERT(samples != NULL || count == 0);
-    const double frames = tb_dsp_within((double)rate, TB_DSP_MIN_RATE, TB_DSP_MAX_RATE);
+    const double frames = tb_dsp_rate(rate);
     const double frequency = tb_dsp_within((double)desc->frequency, 0.0, frames);
     const double duty = desc->duty == 0.0f
                             ? 0.5
