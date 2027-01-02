@@ -416,6 +416,55 @@ TB_API tb_audio_result tb_audio_move(tb_audio *audio, tb_mixer_voice voice,
 TB_API tb_audio_result tb_audio_set_listener(tb_audio *audio, const tb_spatial_listener *listener);
 
 /**
+ * @brief Play sound that a program makes as it is asked for: an instrument, a tb_band, a
+ * synthesizer of its own. Nothing is queued between its making and the device, beyond the
+ * device's own buffer.
+ *
+ * It is a voice like any other, with the volume of its category, its pauses, its place and its
+ * fades, and it plays until tb_audio_stop(). The primitive is tb_mixer_play_unit().
+ *
+ * @code
+ * tb_audio_play_unit(audio, tb_band_render, band, NULL, NULL);
+ * ...
+ * tb_audio_close(audio);      // the sound first,
+ * tb_band_destroy(band);      // and then what makes it
+ * @endcode
+ *
+ * @param audio Required.
+ * @param render Required. Called on the thread that renders, for at most
+ * #TB_MIXER_UNIT_MOST_FRAMES at a time, at the rate and with the channels of the facade's format;
+ * it writes them all, and neither waits nor allocates.
+ * @param context Passed to it; required, and played no more than once at a time. Borrowed until
+ * tb_audio_release_unit() says that it is let go of, or the facade is closed.
+ * @param options NULL for music's: #TB_AUDIO_MUSIC and #TB_AUDIO_MUSIC_PRIORITY, at its own
+ * volume. Neither a pitch but 1 nor a loop means anything to it.
+ * @param[out] voice Optional; its handle.
+ * @return OK; INVALID for an option out of range, or a context that is played already; or BUSY
+ * when no voice is free for it, or the mixer took no more commands.
+ * @par Threading Stage-owned: the thread that opened the facade.
+ */
+TB_API tb_audio_result tb_audio_play_unit(tb_audio *audio, tb_audio_render_function *render,
+                                          void *context, const tb_audio_play_options *options,
+                                          tb_mixer_voice *voice);
+
+/**
+ * @brief Ask for what tb_audio_play_unit() borrowed back, while the facade goes on. Its sound
+ * is stopped, if it was not.
+ * @param audio Required.
+ * @param context As it was given.
+ * @return true once nothing calls it, and it may go: at once for one that is not played. Until
+ * then, go on updating the facade, and ask again; that is a block or two.
+ * @par Threading Stage-owned: the thread that opened the facade.
+ */
+TB_API bool tb_audio_release_unit(tb_audio *audio, const void *context);
+
+/** @brief What the facade renders, and a unit is asked for: the device's rate and channels, or
+ * those of its options.
+ * @param audio Required. @return The format, by value.
+ * @par Threading Thread-safe. */
+TB_API tb_audio_format tb_audio_get_format(const tb_audio *audio);
+
+/**
  * @brief Decode a sound file into the cache without playing it, as a
  * loading screen does, so that its first play reads nothing.
  * @param audio Required. @param path As tb_audio_play().

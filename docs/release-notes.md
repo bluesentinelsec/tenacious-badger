@@ -47,6 +47,9 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   opened on Windows, Linux and macOS, and opened again when it is plugged back in. Its messages
   become notes, bends and turns of any knob. Virtual ports do the same with no device, and Standard
   MIDI Files are read and written as sequences ([MIDI](midi.md)).
+- **A band plays a piece.** `badger/band.h` puts instruments, a sequence, live notes, MIDI keyboards
+  and a mix together in a few calls, and `tb_audio_play_unit` plays it, or any sound that a program
+  makes itself, with nothing queued in between ([bands](bands.md)).
 - **Sounds have places.** `tb_audio_play_at`, `tb_audio_move` and `tb_audio_set_listener` keep a
   sound where its source is, by distance, side and movement; `badger/spatial_audio.h` does the
   arithmetic for any mixer ([audio](audio.md)).

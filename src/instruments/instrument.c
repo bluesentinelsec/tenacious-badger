@@ -130,8 +130,9 @@ struct tb_instrument
 
     /* The rendering thread's. */
     program *now;
-    program *old;   /* What it was before, ringing out, or NULL. */
-    uint32_t clock; /* Frames since the last tick. */
+    bool is_taken_up; /* For the next block: it takes up no other. */
+    program *old;     /* What it was before, ringing out, or NULL. */
+    uint32_t clock;   /* Frames since the last tick. */
     uint32_t serial;
     key keys[MOST_KEYS]; /* Held, of an instrument of one note. */
     size_t key_count;
@@ -1284,6 +1285,17 @@ static void take_events(tb_instrument *instrument)
     }
 }
 
+size_t tb_instrument_find_playing(tb_instrument *instrument, const char *name)
+{
+    TB_ASSERT(instrument != NULL);
+    if (!instrument->is_taken_up)
+    {
+        take_up(instrument);
+        instrument->is_taken_up = true;
+    }
+    return tb_instrument_preset_find(instrument->now->preset, name);
+}
+
 void tb_instrument_render(tb_instrument *instrument, const tb_music_event *events,
                           size_t event_count, float *left, float *right, size_t frames)
 {
@@ -1293,7 +1305,11 @@ void tb_instrument_render(tb_instrument *instrument, const tb_music_event *event
     size_t at = 0;
     size_t next = 0;
     size_t sounding = tb_platform_atomic_size_load(&instrument->voices_sounding);
-    take_up(instrument);
+    if (!instrument->is_taken_up)
+    {
+        take_up(instrument);
+    }
+    instrument->is_taken_up = false;
     take_events(instrument);
     while (at < frames)
     {

@@ -2,6 +2,7 @@ set(TB_AUDIO_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/audio.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/audio_decode.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/audio_music.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/audio_unit.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/dsp/dsp.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/dsp/dsp_dot_${TB_KERNEL}.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/dsp/dsp_envelope.c"

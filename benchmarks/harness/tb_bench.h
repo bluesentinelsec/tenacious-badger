@@ -367,6 +367,9 @@ void tb_bench_sequence(tb_bench *bench);
 void tb_bench_midi(tb_bench *bench);
 /** @brief Mixing: many voices, placed ones and streams. @param bench The run. */
 void tb_bench_mixer(tb_bench *bench);
+
+/** @brief A band of 64 instruments, at work and at rest. @param bench The run. */
+void tb_bench_band(tb_bench *bench);
 /** @brief Benchmarks of a mixer of 64 channels. */
 void tb_bench_sound_graph(tb_bench *bench);
 

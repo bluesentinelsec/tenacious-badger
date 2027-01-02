@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3662 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3691 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2078,6 +2078,9 @@ Sound in one to three calls: a device and a mixer opened together, a file played
 - `tb_audio_result tb_audio_play_at(audio, path, options, source, voice)`: Play a sound somewhere in a world
 - `tb_audio_result tb_audio_move(audio, voice, source)`: Move what makes a sound
 - `tb_audio_result tb_audio_set_listener(tb_audio *audio, const tb_spatial_listener *listener)`: Say who hears, from the next tb_audio_update()
+- `tb_audio_result tb_audio_play_unit(audio, render, context, options, voice)`: Play sound that a program makes as it is asked for
+- `bool tb_audio_release_unit(tb_audio *audio, const void *context)`: Ask for what tb_audio_play_unit() borrowed back, while the facade goes on
+- `tb_audio_format tb_audio_get_format(const tb_audio *audio)`: What the facade renders
 - `tb_audio_result tb_audio_preload(tb_audio *audio, const char *path)`: Decode a sound file into the cache without playing it
 - `size_t tb_audio_unload(tb_audio *audio, const char *path)`: Let a cached sound go
 - `tb_audio_result tb_audio_stop(tb_audio *audio, tb_mixer_voice voice, double fade_seconds)`: Stop a sound, after a fade to silence
@@ -4275,6 +4278,35 @@ Room for the debug check that one thread at a time changes an object, for public
 
 Headers that tools/c_cheatsheet.py does not place in a group yet.
 
+### `badger/band.h`
+
+A band: instruments that play a piece together, and that can be played live.
+
+- `const char *tb_band_result_name(tb_band_result result)`: The name of a result
+- `tb_band_result tb_band_create(const tb_band_options *options, tb_band **band)`: Make a band with no parts
+- `void tb_band_destroy(tb_band *band)`: Release a band that nothing renders any more
+- `tb_instrument_types *tb_band_types(const tb_band *band)`: The kinds of instruments and effects a band knows
+- `tb_band_result tb_band_add(band, name, instrument, part)`: Add a part that plays an instrument of the catalog
+- `tb_band_result tb_band_add_preset(band, name, preset, part)`: Add a part that plays a preset
+- `tb_band_result tb_band_set_instrument(band, part, number, preset)`: Give a part the instrument of a number
+- `size_t tb_band_part_count(const tb_band *band)`: How many parts there are
+- `const char *tb_band_part_name(const tb_band *band, size_t part)`: What a part is called
+- `tb_instrument *tb_band_instrument(const tb_band *band, size_t part, uint32_t number)`: An instrument of a part
+- `bool tb_band_set_parameter(tb_band *band, size_t part, const char *name, float value)`: Move a parameter of every instrument of a part that has it
+- `void tb_band_set_gain(tb_band *band, size_t part, float gain)`: How loud a part is, beside what its instrument is
+- `void tb_band_set_pan(tb_band *band, size_t part, float pan)`: Which side a part is on
+- `bool tb_band_send(tb_band *band, size_t part, const tb_music_event *event)`: Play a part by hand
+- `void tb_band_listen(tb_band *band, size_t part, tb_midi_input *input, tb_midi_map *map)`: Let a part listen to a MIDI port
+- `tb_band_result tb_band_play(tb_band *band, const tb_sequence *piece)`: Play a piece from its beginning, in place of the one there was
+- `tb_band_result tb_band_change(tb_band *band, const tb_sequence *piece)`: Change the piece where it is
+- `tb_sequencer *tb_band_sequencer(const tb_band *band)`: What plays the piece
+- `tb_band_result tb_band_make_graph(const tb_band *band, tb_sound_graph **graph)`: Make the graph that a band of these parts is usually mixed with
+- `tb_band_result tb_band_set_graph(tb_band *band, const tb_sound_graph *graph)`: Mix the parts with a graph
+- `tb_sound_rack *tb_band_rack(const tb_band *band)`: The graph at work
+- `void tb_band_render(void *context, float *output, size_t frames, uint32_t channels)`: Render the next frames, interleaved
+- `void tb_band_process(band, outputs, output_count, frames)`: Render the next frames into each output of the band's graph
+- `void tb_band_get_status(const tb_band *band, tb_band_status *status)`: What a band is doing
+
 ### `badger/dsp.h`
 
 Signal processing, a block of samples at a time: oscillators, noise, envelopes, low-frequency oscillators, filters, delay lines, ramps, and the arithmetic of buffers.
@@ -4391,6 +4423,7 @@ Instruments: kinds of synthesis in a registry, presets that are data, and instan
 - `tb_instrument_result tb_instrument_create(preset, rate, allocator, instrument)`: Make an instrument of a preset
 - `void tb_instrument_destroy(tb_instrument *instrument)`: Release an instrument that nothing renders any more
 - `void tb_instrument_render(instrument, events, event_count, left, right, frames)`: Render some frames
+- `size_t tb_instrument_find_playing(tb_instrument *instrument, const char *name)`: Find a parameter by its name, in the preset that the next block is rendered with
 - `bool tb_instrument_send(tb_instrument *instrument, const tb_music_event *event)`: Send an event from the controlling thread
 - `const tb_instrument_preset *tb_instrument_get_preset(const tb_instrument *instrument)`: The preset an instrument was given
 - `bool tb_instrument_set(tb_instrument *instrument, size_t index, float value)`: Move a parameter
@@ -4695,6 +4728,7 @@ Routing: where each sound goes, through which effects, and into what.
 - `tb_sound_graph_result tb_sound_rack_create(graph, rate, allocator, rack)`: Put a graph to work
 - `void tb_sound_rack_destroy(tb_sound_rack *rack)`: Release a rack that nothing processes any more
 - `void tb_sound_rack_process(rack, events, event_count, inputs, input_count, outputs, output_count, frames)`: Process some frames
+- `size_t tb_sound_rack_inputs(const tb_sound_rack *rack)`: How many inputs the graph has that the last block was processed with
 - `const tb_sound_graph *tb_sound_rack_get_graph(const tb_sound_rack *rack)`: The graph a rack was given
 - `bool tb_sound_rack_set(tb_sound_rack *rack, size_t index, float value)`: Move a parameter
 - `tb_sound_graph_result tb_sound_rack_replace(tb_sound_rack *rack, const tb_sound_graph *graph)`: Give a rack another graph while it works

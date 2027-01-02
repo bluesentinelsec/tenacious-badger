@@ -303,22 +303,26 @@ tb_sequence_result tb_sequence_add_change(tb_sequence *sequence, size_t track,
 {
     tb_sequence_track *const to = track_of(sequence, track);
     TB_ASSERT(change != NULL);
-    if (!is_time(change->at) || !is_time(change->length) || !is_change(change->kind) ||
+    tb_sequence_change made = *change;
+    if (made.length.numerator == 0 && made.length.denominator == 0)
+    {
+        made.length = tb_sequence_time(0, 1); /* One that was left out. */
+    }
+    if (!is_time(change->at) || !is_time(made.length) || !is_change(change->kind) ||
         !isfinite(change->value) || !isfinite(change->from) ||
-        (change->length.numerator != 0 &&
+        (made.length.numerator != 0 &&
          (change->kind == TB_MUSIC_SUSTAIN || change->kind == TB_MUSIC_INSTRUMENT)) ||
         (change->kind == TB_MUSIC_PARAMETER && change->index >= to->parameter_count))
     {
         return TB_SEQUENCE_INVALID;
     }
-    if (to->change_count == TB_SEQUENCE_MOST_EVENTS ||
-        !move_end(sequence, change->at, change->length))
+    if (to->change_count == TB_SEQUENCE_MOST_EVENTS || !move_end(sequence, change->at, made.length))
     {
         return TB_SEQUENCE_TOO_LARGE;
     }
     to->changes = (tb_sequence_change *)make_room(&sequence->blocks, to->changes, to->change_count,
                                                   &to->change_room, sizeof(*to->changes));
-    to->changes[to->change_count] = *change;
+    to->changes[to->change_count] = made;
     to->change_count++;
     return TB_SEQUENCE_OK;
 }

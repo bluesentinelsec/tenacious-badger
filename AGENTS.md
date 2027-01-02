@@ -1332,6 +1332,8 @@ Tests and agents may run on the author's real devices.
 | MIDI map | What makes musical events of MIDI messages, and says which controller moves which parameter (`badger/midi_map.h`) |
 | MIDI port | Where MIDI messages come from or go to: a device's, another program's, or a virtual one (`badger/midi_port.h`) |
 | Virtual port | A MIDI port that a program makes for itself, plays and hears, with no device |
+| Band | Instruments that play a piece together and are played live, with their mix (`badger/band.h`) |
+| Part (of a band) | A place in a band that plays one track of a piece: a name, a volume, a side, and instruments of which one plays at a time |
 | Unit (of a mixer) | A program's own function at work in a mixer: a voice whose sound it makes, or a bus whose sound it changes (`tb_mixer_unit`) |
 | Place (of a voice) | What a listener's distance, direction and movement make of a sound: a gain for each side, and a pitch (`tb_mixer_place`) |
 | Smoothing | The time that a pause, a volume or a pan takes to change, so that it does not click |

@@ -262,6 +262,11 @@ TB_API void tb_sound_rack_process(tb_sound_rack *rack, const tb_music_event *eve
                                   size_t event_count, const tb_sound_in *inputs, size_t input_count,
                                   const tb_sound_out *outputs, size_t output_count, size_t frames);
 
+/** @brief How many inputs the graph has that the last block was processed with: those given past
+ * them went nowhere. @param rack Required. @return The number.
+ * @par Threading Stage-owned: the processing thread's. */
+TB_API size_t tb_sound_rack_inputs(const tb_sound_rack *rack);
+
 /** @brief The graph a rack was given, with what tb_sound_rack_set() changed since.
  * @param rack Required. @return The rack's own, never NULL, until tb_sound_rack_replace() or its
  * release. @par Threading The controlling thread's. */
