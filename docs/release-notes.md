@@ -62,6 +62,9 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   than it plays, with the tails of its effects and, where asked, a file for each part;
   `tb_score_export` does it for a score in one call. `tb_wav_writer` writes any sound a block at a
   time ([bands](bands.md#to-a-file)).
+- **A game whose sound device is unplugged goes on.** While there is no device to play on, its
+  sounds end when they would have. They kept their voices before, and were all heard at once when a
+  device came back ([audio](audio.md)).
 - **Programs to begin from.** `examples/headless_synth`, `chiptune` and `score_player` make music from
   an instrument's file, from code and from a score ([examples](examples.md)).
 - **A score is played by instruments.** `badger/score.h` performs a MusicXML score: dynamics,

@@ -123,14 +123,22 @@ const char *tb_audio_output_name(tb_audio_output output)
  * Opening and closing.
  * ------------------------------------------------------------------------- */
 
-/* The device's render function: the mixer is made once the device has said
- * what format it plays, which is after the device was given this. */
+/* What the device asks for. The mixer is made once the device has said what format it plays, which
+ * is after the device was given this. A device that has just come back may ask while an update
+ * still lets sound go by without one: the mixer has one caller at a time, and this block is then
+ * silent. */
 static void tb_audio_device_render_mixer(void *context, float *samples, size_t frame_count,
                                          uint32_t channels)
 {
-    const tb_audio *const audio = (const tb_audio *)context;
-
+    tb_audio *const audio = (tb_audio *)context;
+    if (tb_platform_atomic_u32_exchange(&audio->rendering, 1) != 0)
+    {
+        memset(samples, 0, frame_count * channels * sizeof(float));
+        return;
+    }
     tb_mixer_render(audio->mixer, samples, frame_count, channels);
+    tb_platform_atomic_u32_store(&audio->pulled, 1);
+    tb_platform_atomic_u32_store(&audio->rendering, 0);
 }
 
 static bool tb_audio_options_valid(const tb_audio_options *options)
@@ -322,7 +330,8 @@ tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
                                                               ? chosen.smoothing_seconds
                                                               : TB_AUDIO_DEFAULT_SMOOTHING));
     }
-    if (opened->output == TB_AUDIO_OUTPUT_SILENT)
+    /* A device may be lost, and is silent then. */
+    if (opened->output != TB_AUDIO_OUTPUT_OFFLINE)
     {
         opened->scratch = (float *)tb_blocks_calloc(
             &blocks, TB_AUDIO_SILENT_BLOCK * opened->format.channels, sizeof(float));
@@ -790,7 +799,7 @@ void tb_audio_set_paused(tb_audio *audio, bool paused)
     }
 }
 
-/* Let time go by for a facade nothing pulls frames from, so that its
+/* Let time go by for a facade that nothing pulls frames from, so that its
  * sounds end and its music moves on as they would be heard to. */
 static void tb_audio_pass_silently(tb_audio *audio, double seconds)
 {
@@ -809,6 +818,19 @@ static void tb_audio_pass_silently(tb_audio *audio, double seconds)
         tb_audio_music_update(audio, 0.0);
         frames -= block;
     }
+}
+
+/* A device that is lost asks for nothing, and what plays would wait for it: sounds would keep their
+ * voices, and all be heard at once when it comes back. */
+static void tb_audio_pass_while_lost(tb_audio *audio, double seconds)
+{
+    const bool pulled = tb_platform_atomic_u32_exchange(&audio->pulled, 0) != 0;
+    if (!audio->device_lost || pulled || tb_platform_atomic_u32_exchange(&audio->rendering, 1) != 0)
+    {
+        return;
+    }
+    tb_audio_pass_silently(audio, seconds);
+    tb_platform_atomic_u32_store(&audio->rendering, 0);
 }
 
 void tb_audio_update(tb_audio *audio, double seconds)
@@ -830,6 +852,10 @@ void tb_audio_update(tb_audio *audio, double seconds)
     if (audio->output == TB_AUDIO_OUTPUT_SILENT)
     {
         tb_audio_pass_silently(audio, seconds);
+    }
+    else if (audio->output == TB_AUDIO_OUTPUT_DEVICE)
+    {
+        tb_audio_pass_while_lost(audio, seconds);
     }
     tb_audio_trim_cache(audio);
     tb_audio_trim_units(audio);
