@@ -50,6 +50,9 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **A band plays a piece.** `badger/band.h` puts instruments, a sequence, live notes, MIDI keyboards
   and a mix together in a few calls, and `tb_audio_play_unit` plays it, or any sound that a program
   makes itself, with nothing queued in between ([bands](bands.md)).
+- **A key may be answered between frames.** A program that sets `prompt_events` has its window's
+  events as they come, and not only as a frame begins: what a key plays is then heard without
+  waiting for a frame ([applications](applications.md)).
 - **Sounds have places.** `tb_audio_play_at`, `tb_audio_move` and `tb_audio_set_listener` keep a
   sound where its source is, by distance, side and movement; `badger/spatial_audio.h` does the
   arithmetic for any mixer ([audio](audio.md)).

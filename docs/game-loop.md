@@ -264,7 +264,7 @@ replaces the loop's own, one at a time, with the others left as they were:
 | `disable_pacing` | The wait `display.frame_limit` asks for | A program that steps the loop from a loop of its own, and waits where it likes |
 
 The application runner passes each through from its description
-(`tb_app_desc::clock`, `tick_rate`, `max_frame_seconds`, `no_pacing`;
+(`tb_app_desc::clock`, `tick_rate`, `max_frame_seconds`, `no_pacing`, `prompt_events`;
 [applications](applications.md#the-escape-hatches)), with the input and
 the gamepads the loop already took. `tests/game/game_loop_test.c` replaces
 each by itself: `game_loop.a_tick_rate_of_the_games_own_replaces_the_settings`,

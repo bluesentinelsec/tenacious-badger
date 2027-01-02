@@ -263,6 +263,13 @@ typedef struct tb_game_loop_options
      * `display.background_frame_limit` say: for a caller that paces its own
      * loop of tb_game_loop_step(). */
     bool disable_pacing;
+    /** Take the window's events as they come, while the loop waits out the frame limit as well, and
+     * not only as a step begins: for a program whose keys make sound, or are answered by anything
+     * sooner than the next frame. `event` is then called between frames too, and frames come no
+     * oftener. Without effect where the loop does not wait: with no window, no pacing or a clock of
+     * the caller's, and while the renderer waits for the display, which `display.vsync` off ends.
+     */
+    bool prompt_events;
 } tb_game_loop_options;
 
 /** @brief The priority of the `ui` context on the stacks of the players of

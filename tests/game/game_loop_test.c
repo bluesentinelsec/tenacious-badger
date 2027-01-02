@@ -767,6 +767,92 @@ TB_TEST(game_loop, changed_display_settings_reconfigure_the_window)
     tb_settings_destroy(settings);
 }
 
+/* A program that resizes its window at the end of each frame, and where it hears of it. */
+typedef struct prompt_game
+{
+    tb_window *window;
+    tb_window_options options;
+    bool waits;            /* A frame is over and the next has not begun. */
+    size_t heard_waiting;  /* Resizes heard while it was so, */
+    size_t heard_starting; /* and as a step began. */
+} prompt_game;
+
+static void prompt_begin(void *context)
+{
+    ((prompt_game *)context)->waits = false;
+}
+
+static void prompt_frame(void *context, const tb_game_time *time)
+{
+    prompt_game *const state = (prompt_game *)context;
+    const uint32_t scale = 50 + 10 * (uint32_t)(time->frame % 2);
+    state->options.width = 16 * scale;
+    state->options.height = 9 * scale;
+    (void)tb_window_configure(state->window, &state->options, NULL);
+    state->waits = true;
+}
+
+static bool prompt_event(void *context, const tb_window_event *event)
+{
+    prompt_game *const state = (prompt_game *)context;
+    if (event->type == TB_WINDOW_EVENT_RESIZED)
+    {
+        state->heard_waiting += state->waits ? 1u : 0u;
+        state->heard_starting += state->waits ? 0u : 1u;
+    }
+    return false;
+}
+
+/* A key is answered as it comes and not with the next frame, and frames come no oftener for it. */
+TB_TEST(game_loop, a_prompt_loop_hears_events_between_frames)
+{
+    enum
+    {
+        FRAMES = 12
+    };
+    tb_window_system *system = NULL;
+    if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
+    {
+        TB_TEST_SKIP("no windowing here");
+    }
+    for (int prompt = 0; prompt < 2; prompt++)
+    {
+        prompt_game state = {.window = NULL};
+        tb_engine_settings engine = TB_ZERO;
+        tb_settings *const settings = tb_settings_create();
+        tb_engine_settings_add(
+            settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true), &engine);
+        (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.frame_limit", "40",
+                              NULL);
+        (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.background_frame_limit",
+                              "40", NULL);
+        tb_engine_settings_window_options(&engine, "loop", &state.options);
+        TB_TEST_REQUIRE_UINT(tb_window_create(system, &state.options, &state.window, NULL), ==,
+                             TB_WINDOW_OK);
+        tb_game_loop *const loop = tb_game_loop_create(TB_TEMPORARY(
+            tb_game_loop_options, .system = system, .window = state.window, .settings = &engine,
+            .callbacks = {.begin = prompt_begin,
+                          .frame = prompt_frame,
+                          .event = prompt_event,
+                          .context = &state},
+            .prompt_events = prompt == 1));
+        const uint64_t start = tb_platform_clock_nanoseconds();
+        for (size_t frame = 0; frame < FRAMES; frame++)
+        {
+            TB_TEST_EXPECT(tb_game_loop_step(loop));
+        }
+        const uint64_t taken = tb_platform_clock_nanoseconds() - start;
+        TB_TEST_CONTEXT("prompt %d: %zu while waiting, %zu while starting", prompt,
+                        state.heard_waiting, state.heard_starting);
+        TB_TEST_EXPECT((state.heard_waiting > 0) == (prompt == 1));
+        TB_TEST_EXPECT_UINT(taken, >=, (FRAMES - 2) * 25 * MILLISECOND);
+        tb_game_loop_destroy(loop);
+        tb_window_destroy(state.window);
+        tb_settings_destroy(settings);
+    }
+    tb_window_system_close(system);
+}
+
 /* ---------------------------------------------------------------------------
  * Contracts.
  * ------------------------------------------------------------------------- */

@@ -55,7 +55,7 @@
  * - **The loop**: tb_app_open(), tb_app_step() and tb_app_close() in place
  *   of tb_app_run().
  * - **The frame's timing**: `clock`, `tick_rate`, `max_frame_seconds`,
- *   `no_pacing`, and `tick_seconds` for a front without a window.
+ *   `no_pacing`, `prompt_events`, and `tick_seconds` for a front without a window.
  * - **The input and the gamepads**: `input` or `no_input`, `gamepads` or
  *   `no_gamepads`.
  * - **Where resources are read from**: `vfs`, or `archive`.
@@ -567,6 +567,10 @@ typedef struct tb_app_desc
     /** A window: never wait between frames, whatever `display.frame_limit`
      * says: for a program that paces its own loop of tb_app_step(). */
     bool no_pacing;
+    /** A window: take its events as they come, between frames too
+     * (#tb_game_loop_options::prompt_events), so that a key is answered
+     * without waiting for a frame. */
+    bool prompt_events;
     /** A terminal, and no front: seconds from one `tick` to the next; 0
      * for 1. A tick that comes late is not made up for: the next is a
      * whole period after it. */
