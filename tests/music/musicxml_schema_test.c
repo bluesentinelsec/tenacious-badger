@@ -529,6 +529,6 @@ TB_TEST(musicxml_schema, names_its_faults)
     TB_TEST_EXPECT_STRING(tb_musicxml_fault_name(TB_MUSICXML_FAULT_INSTANCE_TYPE), ==,
                           "instance-type");
     TB_TEST_EXPECT_STRING(tb_musicxml_fault_name(TB_MUSICXML_FAULT_RANGE), ==, "range");
-    TB_TEST_EXPECT_STRING(tb_musicxml_fault_name((tb_musicxml_fault)(TB_MUSICXML_FAULT_RANGE + 1)),
+    TB_TEST_EXPECT_STRING(tb_musicxml_fault_name((tb_musicxml_fault)(TB_MUSICXML_FAULT_REPEAT + 1)),
                           ==, "unknown fault");
 }
