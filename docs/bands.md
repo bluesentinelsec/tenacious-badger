@@ -27,6 +27,7 @@ tb_band_destroy(band);      /* and then what makes it */
 | Hear it | 1 | `tb_audio_play_unit`, or `tb_band_render` into any buffer |
 | Play a note by hand | 1 | `tb_band_send` |
 | Play from a MIDI keyboard | 1 | `tb_band_listen` |
+| Write a piece to a WAV file | 1 | `tb_band_export` |
 | Pause, seek, loop, slow down | 1 | the calls of `tb_band_sequencer` |
 
 ## Parts
@@ -65,7 +66,40 @@ key took.
 Without a graph the parts are added up. `tb_band_make_graph` makes the usual one, a channel for each
 part, a room that they share and a limiter, for a program to change and to give to
 `tb_band_set_graph`. The first input of a graph is part 0, and so on, whatever they are called. A
-graph's outputs past `master` are stems, which `tb_band_process` writes.
+graph's outputs past `master` are stems, which `tb_band_process` writes. `tb_band_add_stems` gives a
+graph one for each part, and one for the room.
+
+## To a file
+
+`tb_band_export` renders a piece to a WAV file, with no audio device and as fast as the processor
+can:
+
+```c
+tb_band_export_options options = TB_BAND_EXPORT_OPTIONS_INIT;  /* 24 bits, stereo, its tail */
+tb_band_export_report report = {0};
+options.with_stems = true;     /* song.wav, song-1-lead.wav, song-2-bass.wav, song-room.wav */
+if (tb_band_export(band, piece, "song.wav", &options, &report) != TB_BAND_EXPORT_OK)
+{
+    tb_log_error(log, "%s", report.message);
+}
+```
+
+- **It is what a device would hear**, sample for sample: the same band renders both.
+- **The same each time.** A band that has just been made renders the same file of the same piece, on
+  one build and one kind of processor.
+- **The tail is kept**, until all has died away (two seconds below -100 dB) or for as long as `most_tail` allows. A loop has to
+  be as long as its piece: ask for `TB_BAND_EXPORT_NO_TAIL`.
+- **Loud and quiet.** The report has the peak and how many samples were past full scale, which whole
+  numbers clip. 8 and 16 bits are dithered, so that a fade ends in a little hiss and not in a buzz;
+  silence stays silence.
+- **Whole or not at all.** The files are made beside where they go and put there at the end. An
+  export that fails, or that its `cancel` stops, leaves the old file as it was.
+- **A piece past the 4 GiB of a WAV file** is refused before anything is rendered: at 24 bits in
+  stereo and 48 kHz that is over four hours.
+
+`tb_band_export_to` is the same to [streams](streams.md), and `tb_wav_writer` with `tb_band_process`
+is what both are made of. A score goes to a file in one call, `tb_score_export`
+([music](music.md#a-score-played-by-instruments)).
 
 ## What it costs
 

@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3713 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3724 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2194,6 +2194,12 @@ WAV files (`.wav`): read into sounds (badger/sound.h), whole or a block of frame
 - `tb_wav_result tb_wav_reader_read(reader, samples, length, frames, error)`: Decode the next frames, in the format of the info's spec
 - `tb_wav_result tb_wav_reader_seek(tb_wav_reader *reader, size_t frame, tb_wav_error *error)`: Move to a frame, such as a loop's start
 - `void tb_wav_reader_close(tb_wav_reader *reader)`: Close a reader
+- `tb_wav_result tb_wav_writer_open(stream, spec, allocator, writer, error)`: Begin a WAV file whose length is not known yet, at a stream's position
+- `tb_wav_result tb_wav_writer_write(writer, samples, frames, error)`: Write the next frames, in the format of the spec
+- `tb_wav_result tb_wav_writer_write_floats(writer, samples, frames, error)`: Write the next frames from floats
+- `uint64_t tb_wav_writer_frame_count(const tb_wav_writer *writer)`: How many frames are written
+- `tb_wav_result tb_wav_writer_finish(tb_wav_writer *writer, tb_wav_error *error)`: Say how long the file is
+- `void tb_wav_writer_close(tb_wav_writer *writer)`: Release a writer, finished or not
 - `const char *tb_wav_result_name(tb_wav_result result)`: A short name of a result, such as "malformed"
 
 ### `badger/audio_device.h`
@@ -4321,6 +4327,15 @@ A band: instruments that play a piece together, and that can be played live.
 - `void tb_band_process(band, outputs, output_count, frames)`: Render the next frames into each output of the band's graph
 - `void tb_band_get_status(const tb_band *band, tb_band_status *status)`: What a band is doing
 
+### `badger/band_export.h`
+
+A piece rendered to WAV files, with no audio device and as fast as the processor can.
+
+- `const char *tb_band_export_result_name(tb_band_export_result result)`: The name of a result
+- `tb_band_export_result tb_band_export(band, piece, path, options, report)`: Export a piece to a WAV file
+- `tb_band_export_result tb_band_export_to(band, piece, streams, stream_count, options, report)`: Export a piece to streams
+- `tb_band_result tb_band_add_stems(const tb_band *band, tb_sound_graph *graph)`: Give a graph an output for each part that it has a channel of, `stem_0` and on
+
 ### `badger/dsp.h`
 
 Signal processing, a block of samples at a time: oscillators, noise, envelopes, low-frequency oscillators, filters, delay lines, ramps, and the arithmetic of buffers.
@@ -4630,6 +4645,7 @@ A score played by instruments: what a musician makes of what is written.
 - `bool tb_score_is_kit(const tb_musicxml_score *score, size_t part)`: Whether a part is a drum kit
 - `const char *tb_score_instrument(const tb_musicxml_score *score, size_t part, size_t instrument)`: The instrument of the catalog (badger/instrument_catalog.h) that is nearest to what a score asks for, by the...
 - `tb_band_result tb_score_add_parts(band, score, choose, user)`: Give a band a part for each part of a score
+- `tb_band_export_result tb_score_export(score, path, options, report)`: Render a score to a WAV file
 
 ### `badger/sequence.h`
 

@@ -30,6 +30,7 @@
 #include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/band.h"
+#include "badger/band_export.h"
 #include "badger/musicxml.h"
 #include "badger/sequence.h"
 
@@ -120,5 +121,32 @@ typedef const char *tb_score_choose(void *user, const tb_musicxml_score *score, 
  */
 TB_API tb_band_result tb_score_add_parts(tb_band *band, const tb_musicxml_score *score,
                                          tb_score_choose *choose, void *user);
+
+/** @brief How a score is exported. Zero-initialize it. */
+typedef struct tb_score_export_options
+{
+    uint32_t rate;                      /**< Frames a second; 0 for 48000. */
+    const tb_score_options *performing; /**< As tb_score_perform(); or NULL. */
+    tb_score_choose *choose;            /**< As tb_score_add_parts(); or NULL. */
+    void *user;                         /**< Given to `choose`. */
+    const tb_band_export_options *file; /**< As tb_band_export(); or NULL. */
+} tb_score_export_options;
+
+/**
+ * @brief Render a score to a WAV file: performed, played by the instruments that are nearest to its
+ * parts, mixed in a room, and written, with no audio device. Of the productivity layer: it is
+ * tb_score_perform(), tb_score_add_parts(), tb_band_make_graph() and tb_band_export(), which a
+ * program calls itself to change what is between them.
+ * @param score Required.
+ * @param path Where, as tb_band_export().
+ * @param options NULL for all of their usual.
+ * @param[out] report Optional; what was made, or why not.
+ * @return As tb_band_export(): OK, CANCELLED, OUTPUT_FAILED or NO_MEMORY; TOO_LARGE for a score of
+ * more than a band plays; and INVALID for one that cannot be performed, for a rate, and for a name
+ * that `choose` gives and the catalog has not.
+ */
+TB_API tb_band_export_result tb_score_export(const tb_musicxml_score *score, const char *path,
+                                             const tb_score_export_options *options,
+                                             tb_band_export_report *report);
 
 #endif

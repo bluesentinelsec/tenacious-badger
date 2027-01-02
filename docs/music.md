@@ -299,6 +299,14 @@ the score asks for: by the sound it names, or its MIDI program, or its name. A f
 program's own chooses others, for the same piece. A drum is the one that its MIDI note says, or its
 name, or else its place on the staff.
 
+`tb_score_export` does all of it and writes the sound to a file, with no audio device:
+
+```c
+tb_score_export(score, "tune.wav", NULL, &report);
+```
+
+Its options are those of each step, and [a band's export](bands.md#to-a-file) says what the file holds.
+
 Not played yet: dynamics within a note that is held, accidentals over ornaments, caesuras, and a
 fermata over a barline.
 

@@ -856,10 +856,35 @@ chunk. A file read back is the same sound, sample for sample.
 RIFF counts in 32 bits, so samples of 4 GiB or more are `TB_WAV_TOO_LARGE`
 before anything is written; the writer does not write RF64.
 
+### Writing a block at a time
+
+A recording has no length until it ends, and a piece of music is longer than
+anyone wants in memory. A `tb_wav_writer` takes frames as they come, in the
+file's own format or as floats, which it rounds:
+
+```c
+tb_wav_writer *writer = NULL;
+const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_S24, .sample_rate = 48000, .channels = 2};
+if (tb_wav_writer_open(&stream, &spec, NULL, &writer, &error) != TB_WAV_OK) { ... }
+while (record(block, &frames))
+{
+    tb_wav_writer_write_floats(writer, block, frames, &error);
+}
+tb_wav_writer_finish(writer, &error);  /* says in the header how long it is */
+tb_wav_writer_close(writer);
+```
+
+Its stream must be able to go back to the header. Until `finish` the file says
+that it has no frames, so what a program leaves when it ends in the middle is
+an empty sound. The write that would pass 4 GiB is refused whole, and what is
+there may still be finished. Music is rendered to a file by
+[`badger/band_export.h`](bands.md#to-a-file).
+
 ### Threading
 
 Reading and writing are thread-safe for different sounds and streams; each
-stream is externally synchronized, as streams are, and so is a reader.
+stream is externally synchronized, as streams are, and so are a reader and a
+writer.
 
 ## Images of light
 

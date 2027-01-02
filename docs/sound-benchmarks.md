@@ -68,7 +68,7 @@ Each part knows only those it is built on.
 | RT-09 | Voice management | Predictable voice allocation and stealing | High | Met: `audio_mixer.important_sounds_keep_their_voices`, `instrument` tests |
 | RT-10 | Streaming | Bounded-memory playback of long audio | High | Met: `audio.music_is_streamed_from_its_file_and_repeats` |
 | RT-11 | Silence optimization | Idle voices consume negligible processing time | High | Not met |
-| RT-12 | Deterministic offline mode | Repeated renders produce identical samples on the same build/platform | Critical | Not met |
+| RT-12 | Deterministic offline mode | Repeated renders produce identical samples on the same build/platform | Critical | Met: two new bands render the same file |
 
 ## DSP foundation
 
@@ -229,26 +229,26 @@ Each part knows only those it is built on.
 | XML-09 | Export | Musical document can be written as MusicXML | High | Met: `tb_musicxml_write()`, `tb_musicxml_write_draft()`; `musicxml_write.*`, of a score that was read and of one made from nothing |
 | XML-10 | Round-trip | Supported score semantics survive export/import | High | Met: `musicxml_write.a_score_comes_back_the_same` compares everything that is read of a score, in both kinds of file; `musicxml_write.a_change_is_written` |
 | XML-11 | Instrument substitution | Same score plays with different instrument catalog | High | Met: `score.a_band_is_made_for_a_score_and_plays_it` |
-| XML-12 | Headless rendering | Score renders to WAV without audio device | High | Not met |
+| XML-12 | Headless rendering | Score renders to WAV without audio device | High | Met: `tb_score_export` |
 
 ## WAV export
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| WAV-01 | 16-bit PCM | Correct RIFF/WAVE output | High | Not met |
-| WAV-02 | 24-bit PCM | Correct sample packing | High | Not met |
-| WAV-03 | 32-bit float | Correct floating-point output | High | Not met |
-| WAV-04 | Sample rates | Configurable output rates | High | Not met |
-| WAV-05 | Channels | Mono, stereo, multichannel | High | Not met |
-| WAV-06 | Offline rendering | No audio device required | High | Not met |
-| WAV-07 | Faster-than-real-time | Rendering not paced by wall clock | High | Not met |
-| WAV-08 | Determinism | Identical input produces identical output | High | Not met |
-| WAV-09 | Stems | Export individual instrument/bus outputs | High | Not met |
-| WAV-10 | Tail handling | Effects tails included | High | Not met |
-| WAV-11 | Metadata | Correct format and duration information | High | Not met |
-| WAV-12 | Large files | Correct handling or explicit format-limit errors | High | Not met |
-| WAV-13 | Cancellation | Incomplete exports handled safely | High | Not met |
-| WAV-14 | Validation | Independent WAV reader verifies output | High | Not met |
+| WAV-01 | 16-bit PCM | Correct RIFF/WAVE output | High | Met: read back, and by Python |
+| WAV-02 | 24-bit PCM | Correct sample packing | High | Met: read back, and by Python |
+| WAV-03 | 32-bit float | Correct floating-point output | High | Met: the samples a device is given |
+| WAV-04 | Sample rates | Configurable output rates | High | Met: the band's rate, of any |
+| WAV-05 | Channels | Mono, stereo, multichannel | High | Met: 1, 2 and 6 in tests |
+| WAV-06 | Offline rendering | No audio device required | High | Met: `tb_band_export` |
+| WAV-07 | Faster-than-real-time | Rendering not paced by wall clock | High | Met: as fast as the processor can |
+| WAV-08 | Determinism | Identical input produces identical output | High | Met: the same file each time |
+| WAV-09 | Stems | Export individual instrument/bus outputs | High | Met: a file for every output of the graph |
+| WAV-10 | Tail handling | Effects tails included | High | Met: until all has died away |
+| WAV-11 | Metadata | Correct format and duration information | High | Met: compared with the piece |
+| WAV-12 | Large files | Correct handling or explicit format-limit errors | High | Met: refused before rendering, and by the writer |
+| WAV-13 | Cancellation | Incomplete exports handled safely | High | Met: the old file stays, and nothing beside it |
+| WAV-14 | Validation | Independent WAV reader verifies output | High | Met: Python reads what its own code exported |
 
 ## Sound in games
 
