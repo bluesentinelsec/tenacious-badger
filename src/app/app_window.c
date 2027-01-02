@@ -982,7 +982,7 @@ static void tb_app_open_loop(tb_app *app)
         .clock = desc->clock, .input = desc->input, .disable_input = desc->no_input,
         .gamepads = desc->gamepads, .disable_gamepads = desc->no_gamepads,
         .tick_rate = desc->tick_rate, .max_frame_seconds = desc->max_frame_seconds,
-        .disable_pacing = desc->no_pacing));
+        .disable_pacing = desc->no_pacing, .prompt_events = desc->prompt_events));
     app->input = tb_game_loop_input(app->loop);
     app->gamepads = tb_game_loop_gamepads(app->loop);
     /* A gamepad walks the GUI by the first player's `ui` actions. */

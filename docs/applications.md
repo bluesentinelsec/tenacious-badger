@@ -417,7 +417,7 @@ ticking, the sound open (`tests/app/app_hatch_test.c`).
 | The default | Replaced by | Proof |
 | --- | --- | --- |
 | The loop | `tb_app_open()`, `tb_app_step()`, `tb_app_close()` | `app_hatch.the_loop_is_the_callers_and_the_rest_is_kept` |
-| The frame's timing | `clock`, a `tb_game_clock`; `tick_rate`; `max_frame_seconds`; `no_pacing`; `tick_seconds` for a front without a window | `app_hatch.a_clock_of_the_callers_times_the_ticks_exactly`, `app_service.a_daemon_ticks_at_its_period_until_it_quits` |
+| The frame's timing | `clock`, a `tb_game_clock`; `tick_rate`; `max_frame_seconds`; `no_pacing`; `prompt_events`, which takes window events between frames too, so that a key is heard without waiting for a frame; `tick_seconds` for a front without a window | `app_hatch.a_clock_of_the_callers_times_the_ticks_exactly`, `app_service.a_daemon_ticks_at_its_period_until_it_quits` |
 | The input mapping | `input`, a `tb_input` of the application's; `no_input` for none | `app_hatch.an_input_of_the_callers_is_fed_and_ticked_in_place_of_the_runners` |
 | The gamepads | `gamepads`, a `tb_gamepad_system`; `no_gamepads` | `app_hatch.gamepads_of_the_callers_are_polled_in_place_of_the_platforms` |
 | Where resources are loaded from | `vfs`, a `tb_vfs` of the application's, handed back by `tb_app_vfs()` | `app_hatch.a_vfs_of_the_callers_is_where_the_runner_reads_from` |

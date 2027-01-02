@@ -31,6 +31,10 @@
 /* A tick, in the accumulator's units of nanoseconds times the tick rate. */
 #define TB_GAME_LOOP_TICK UINT64_C(1000000000)
 
+/* What is left of a wait to the platform, in nanoseconds: a window system may wake a little late.
+ */
+#define TB_GAME_LOOP_EXACT_WAIT UINT64_C(2000000)
+
 /* Where the system has no dialog, asking to quit a second time within this
  * long confirms it. */
 #define TB_GAME_LOOP_CONFIRM_NANOSECONDS UINT64_C(3000000000)
@@ -106,6 +110,7 @@ struct tb_game_loop
     uint32_t tick_rate;       /* The game's own; 0 for the setting's. */
     double max_frame_seconds; /* The game's own; 0 for the setting's. */
     bool pacing;              /* The loop waits out the frame limit. */
+    bool prompt;              /* And takes events while it does. */
     bool controls_applied;    /* The settings below have been applied once. */
     uint64_t vibration_version;
     uint64_t confirm_version;
@@ -221,6 +226,8 @@ tb_game_loop *tb_game_loop_create(const tb_game_loop_options *options)
     loop->tick_rate = options->tick_rate;
     loop->max_frame_seconds = options->max_frame_seconds;
     loop->pacing = !options->disable_pacing;
+    /* The window system waits in real time, which a clock of the caller's need not keep. */
+    loop->prompt = options->prompt_events && options->clock == NULL && options->system != NULL;
     loop->time.focused = true;
     loop->time.visible = true;
     if (loop->window != NULL)
@@ -1086,6 +1093,18 @@ static void tb_game_loop_tick(tb_game_loop *loop, uint64_t elapsed)
     loop->time.alpha = (double)(loop->accumulator % TB_GAME_LOOP_TICK) / (double)TB_GAME_LOOP_TICK;
 }
 
+/* Take events as they come until shortly before the deadline: the system's wait is not exact. */
+static void tb_game_loop_attend(tb_game_loop *loop)
+{
+    uint64_t now = tb_game_now(loop);
+    while (!loop->quitting && now + TB_GAME_LOOP_EXACT_WAIT < loop->deadline)
+    {
+        tb_window_system_wait(loop->system, loop->deadline - TB_GAME_LOOP_EXACT_WAIT - now);
+        tb_game_loop_read_events(loop);
+        now = tb_game_now(loop);
+    }
+}
+
 /* Wait until the next frame may begin, as the frame limit says: the
  * background limit while the window has no focus or is not seen. */
 static void tb_game_loop_pace(tb_game_loop *loop)
@@ -1111,7 +1130,11 @@ static void tb_game_loop_pace(tb_game_loop *loop)
         loop->deadline = now;
         return;
     }
-    if (loop->deadline > now)
+    if (loop->prompt)
+    {
+        tb_game_loop_attend(loop);
+    }
+    if (loop->deadline > now && !loop->quitting)
     {
         loop->clock.wait_until(loop->clock.context, loop->deadline);
     }
