@@ -631,13 +631,19 @@ TB_TEST(instrument, rendering_allocates_nothing)
     TB_TEST_EXPECT_STRING(tb_counting_allocator_violation(&counting), ==, "none");
 }
 
-/* The controlling thread of the test below. */
+/* What the controlling thread of the test below is given. Its presets are made before it starts,
+   since making them checks, and only one thread may check at a time. */
+typedef struct controller
+{
+    tb_instrument *instrument;
+    const tb_instrument_preset *sine;
+    const tb_instrument_preset *saw;
+} controller;
+
 static void control(void *argument)
 {
-    tb_instrument *const instrument = (tb_instrument *)argument;
-    tb_instrument_preset *const sine = plain_sine();
-    tb_instrument_preset *const saw = preset_of(NULL, "subtractive");
-    set_value(saw, "voices", 5.0f);
+    const controller *const given = (const controller *)argument;
+    tb_instrument *const instrument = given->instrument;
     for (uint32_t step = 0; step < 3000; step++)
     {
         const tb_music_event struck =
@@ -648,19 +654,20 @@ static void control(void *argument)
         (void)tb_instrument_set(instrument, 0, -(float)(step % 20));
         if (step % 10 == 0)
         {
-            (void)tb_instrument_replace(instrument, step % 20 == 0 ? saw : sine);
+            (void)tb_instrument_replace(instrument, step % 20 == 0 ? given->saw : given->sine);
         }
     }
-    tb_instrument_preset_destroy(saw);
-    tb_instrument_preset_destroy(sine);
 }
 
 TB_TEST(instrument, one_thread_controls_what_another_renders)
 {
     tb_instrument_preset *const preset = plain_sine();
+    tb_instrument_preset *const saw = preset_of(NULL, "subtractive");
     tb_instrument *const instrument = instrument_of(preset);
+    controller given = {instrument, preset, saw};
     tb_thread thread = TB_ZERO;
-    tb_thread_create(&thread, control, instrument);
+    set_value(saw, "voices", 5.0f);
+    tb_thread_create(&thread, control, &given);
     for (size_t block = 0; block < 2000; block++)
     {
         tb_instrument_render(instrument, NULL, 0, left, right, 64);
@@ -669,6 +676,7 @@ TB_TEST(instrument, one_thread_controls_what_another_renders)
     tb_thread_join(&thread);
     TB_TEST_EXPECT_UINT(status_of(instrument).faults, ==, 0);
     tb_instrument_destroy(instrument);
+    tb_instrument_preset_destroy(saw);
     tb_instrument_preset_destroy(preset);
 }
 
