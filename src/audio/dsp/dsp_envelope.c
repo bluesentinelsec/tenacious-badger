@@ -12,9 +12,8 @@
 static void begin(tb_envelope *envelope, tb_envelope_stage stage, double target, float seconds,
                   double curve, float rate)
 {
-    const double frames = floor(tb_dsp_within((double)seconds, 0.0, TB_ENVELOPE_LONGEST) *
-                                    tb_dsp_within((double)rate, TB_DSP_MIN_RATE, TB_DSP_MAX_RATE) +
-                                0.5);
+    const double frames =
+        floor(tb_dsp_within((double)seconds, 0.0, TB_ENVELOPE_LONGEST) * tb_dsp_rate(rate) + 0.5);
     const double bend = tb_dsp_within(curve, 0.0, TB_ENVELOPE_MOST_CURVE);
     envelope->stage = stage;
     envelope->target = target;
@@ -63,7 +62,7 @@ static void advance(tb_envelope *envelope, const tb_envelope_desc *desc, float r
     case TB_ENVELOPE_RELEASE:
         break;
     }
-    *envelope = TB_LITERAL(tb_envelope){0};
+    *envelope = TB_LITERAL(tb_envelope) TB_ZERO;
 }
 
 void tb_envelope_start(tb_envelope *envelope, const tb_envelope_desc *desc, float rate)
@@ -202,7 +201,7 @@ void tb_lfo_render(tb_lfo *lfo, tb_lfo_wave wave, float frequency, float rate, f
 {
     TB_ASSERT(lfo != NULL);
     TB_ASSERT(samples != NULL || count == 0);
-    const double frames = tb_dsp_within((double)rate, TB_DSP_MIN_RATE, TB_DSP_MAX_RATE);
+    const double frames = tb_dsp_rate(rate);
     const double step = tb_dsp_within((double)frequency, 0.0, 0.5 * frames) / frames;
     for (size_t frame = 0; frame < count; frame++)
     {
