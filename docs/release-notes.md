@@ -35,7 +35,8 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   synthesizer. `badger/music_event.h` is how anything plays them.
 - **Fifteen effects.** `badger/sound_effect.h` has a compressor, limiter, gate, equalizer, filter,
   distortion, guitar amplifier, cabinet, bit crusher, delay, reverb, chorus, flanger, phaser and
-  tremolo, each with parameters that are described, and a registry for a program's own.
+  tremolo, each with parameters that are described, and a registry for a program's own. A preset may
+  have a chain of them, so that an instrument carries its amplifier, its speaker and its room.
 - **A sound at another rate keeps its tones.** `tb_sound_resample`, and with it every clip a mixer
   plays, goes through a filter, where it drew lines between samples and let tones fold back.
   `badger/resampler.h` has it for a program's own signals, and oversampling too.

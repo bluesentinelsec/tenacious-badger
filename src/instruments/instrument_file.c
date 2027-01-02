@@ -18,6 +18,7 @@ typedef struct preset_reader
 {
     tb_sound_reader file;
     const tb_instrument_types *types;
+    const tb_effect_types *effects;
     tb_instrument_preset *preset;
 } preset_reader;
 
@@ -162,18 +163,6 @@ static bool read_samples(preset_reader *in, const tb_json_value *array, size_t l
     return true;
 }
 
-static bool layer_name_is_taken(const tb_instrument_preset *preset, const char *name, size_t length)
-{
-    for (size_t index = 0; index < preset->layer_count; index++)
-    {
-        if (tb_sound_key_is(name, length, preset->layers[index].name))
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
 /* What is read of a layer before it is made. */
 typedef struct layer_text
 {
@@ -196,11 +185,11 @@ static bool read_layer_member(preset_reader *in, const tb_json_value *value, con
     {
         layer->name = tb_sound_string_of(value, &layer->name_length);
         if (layer->name == NULL || !tb_sound_name_is_right(layer->name, layer->name_length) ||
-            layer_name_is_taken(in->preset, layer->name, layer->name_length))
+            tb_instrument_preset_has_name(in->preset, layer->name, layer->name_length))
         {
-            return tb_sound_fail(&in->file, TB_SOUND_FILE_MALFORMED, tb_json_offset_of(value),
-                                 where,
-                                 "expected a name of a-z, 0-9 and _ that no other layer has");
+            return tb_sound_fail(
+                &in->file, TB_SOUND_FILE_MALFORMED, tb_json_offset_of(value), where,
+                "expected a name of a-z, 0-9 and _ that no other layer or effect has");
         }
         return true;
     }
@@ -289,7 +278,7 @@ static bool read_layer(preset_reader *in, const tb_json_value *object, size_t in
         return tb_sound_fail(&in->file, TB_SOUND_FILE_NOT_FOUND, offset, where,
                              "no type \"%s\" is registered", type_name);
     }
-    if (read.name_length == 0 && layer_name_is_taken(in->preset, "", 0))
+    if (read.name_length == 0 && tb_instrument_preset_has_name(in->preset, "", 0))
     {
         return tb_sound_fail(&in->file, TB_SOUND_FILE_MALFORMED, offset, where,
                              "expected a name, since another layer has none");
@@ -332,10 +321,135 @@ static bool read_layers(preset_reader *in, const tb_json_value *root, const tb_j
     return true;
 }
 
+/* What is read of an effect before it is made. */
+typedef struct effect_text
+{
+    const char *name;
+    size_t name_length;
+    const char *type;
+    size_t type_length;
+    double version;
+    const tb_json_value *parameters;
+} effect_text;
+
+static bool read_effect_members(preset_reader *in, const tb_json_value *object, const char *where,
+                                effect_text *effect)
+{
+    for (size_t member = 0; member < tb_json_count(object); member++)
+    {
+        const char *key = NULL;
+        size_t length = 0;
+        const tb_json_value *const value = tb_json_member_at(object, member, &key, &length);
+        if (tb_sound_key_is(key, length, "name"))
+        {
+            effect->name = tb_sound_string_of(value, &effect->name_length);
+        }
+        else if (tb_sound_key_is(key, length, "type"))
+        {
+            effect->type = tb_sound_string_of(value, &effect->type_length);
+        }
+        else if (tb_sound_key_is(key, length, "parameters"))
+        {
+            effect->parameters = value;
+        }
+        else if (!tb_sound_key_is(key, length, "type_version"))
+        {
+            return tb_sound_fail(&in->file, TB_SOUND_FILE_MALFORMED, tb_json_offset_of(value),
+                                 where, "an effect has no member \"%.*s\"",
+                                 (int)(length < 64 ? length : 64), key);
+        }
+        else if (!tb_sound_read_number(&in->file, value, where, 1.0, 1000000.0, &effect->version))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool read_effect(preset_reader *in, const tb_json_value *object, size_t index)
+{
+    char where[TB_WHERE_SIZE] = {0};
+    char within[TB_WHERE_SIZE] = {0};
+    char type_name[TB_SOUND_NAME_SIZE] = {0};
+    const size_t offset = tb_json_offset_of(object);
+    effect_text read = {.version = 1.0};
+    (void)tb_fmt_buffer(where, sizeof(where), "effects[%zu]", index);
+    (void)tb_fmt_buffer(within, sizeof(within), "%s.parameters", where);
+    if (tb_json_type_of(object) != TB_JSON_OBJECT)
+    {
+        return tb_sound_fail(&in->file, TB_SOUND_FILE_MALFORMED, offset, where,
+                             "expected an object");
+    }
+    if (!read_effect_members(in, object, where, &read))
+    {
+        return false;
+    }
+    if (read.type == NULL)
+    {
+        return tb_sound_fail(&in->file, TB_SOUND_FILE_MALFORMED, offset, where,
+                             "expected \"type\", the name of a kind of effect");
+    }
+    memcpy(type_name, read.type,
+           read.type_length < sizeof(type_name) ? read.type_length : sizeof(type_name) - 1);
+    const tb_effect_type *const type = tb_effect_types_find(in->effects, type_name);
+    if (type == NULL)
+    {
+        return tb_sound_fail(&in->file, TB_SOUND_FILE_NOT_FOUND, offset, where,
+                             "no effect \"%s\" is registered", type_name);
+    }
+    if (read.name == NULL)
+    {
+        read.name = type_name;
+        read.name_length = tb_str_length(type_name);
+    }
+    if (!tb_sound_name_is_right(read.name, read.name_length) ||
+        tb_instrument_preset_has_name(in->preset, read.name, read.name_length))
+    {
+        return tb_sound_fail(&in->file, TB_SOUND_FILE_MALFORMED, offset, where,
+                             "expected a name of a-z, 0-9 and _ that no other layer or effect has");
+    }
+    if (read.version > (double)type->version)
+    {
+        return tb_sound_fail(&in->file, TB_SOUND_FILE_UNSUPPORTED, offset, where,
+                             "written for version %g of %s, and this is %u", read.version,
+                             type_name, (unsigned)type->version);
+    }
+    const tb_preset_effect *const effect =
+        tb_instrument_preset_push_effect(in->preset, type, read.name, read.name_length);
+    const tb_sound_table table = tb_effect_type_table(effect->type);
+    return read.parameters == NULL ||
+           tb_sound_read_values(&in->file, read.parameters, within, &table, (uint32_t)read.version,
+                                in->preset->values + effect->first);
+}
+
+static bool read_effects(preset_reader *in, const tb_json_value *effects)
+{
+    if (effects == NULL)
+    {
+        return true;
+    }
+    if (tb_json_type_of(effects) != TB_JSON_ARRAY ||
+        tb_json_count(effects) > TB_INSTRUMENT_MOST_EFFECTS)
+    {
+        return tb_sound_fail(&in->file, TB_SOUND_FILE_MALFORMED, tb_json_offset_of(effects),
+                             "effects", "expected an array of at most %d effects",
+                             TB_INSTRUMENT_MOST_EFFECTS);
+    }
+    for (size_t index = 0; index < tb_json_count(effects); index++)
+    {
+        if (!read_effect(in, tb_json_at(effects, index), index))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool read_preset(preset_reader *in, const tb_json_value *root)
 {
     const tb_sound_table common = tb_instrument_common_table();
     const tb_json_value *layers = NULL;
+    const tb_json_value *effects = NULL;
     for (size_t index = 0; index < tb_json_count(root); index++)
     {
         const char *key = NULL;
@@ -361,6 +475,10 @@ static bool read_preset(preset_reader *in, const tb_json_value *root)
         {
             layers = value;
         }
+        else if (tb_sound_key_is(key, length, "effects"))
+        {
+            effects = value;
+        }
         else if (!tb_sound_key_is(key, length, "format") &&
                  !tb_sound_key_is(key, length, "version"))
         {
@@ -369,7 +487,7 @@ static bool read_preset(preset_reader *in, const tb_json_value *root)
                                  (int)(length < 64 ? length : 64), key);
         }
     }
-    return read_layers(in, root, layers);
+    return read_layers(in, root, layers) && read_effects(in, effects);
 }
 
 static tb_instrument_result result_of(tb_sound_file_status status)
@@ -403,7 +521,8 @@ tb_instrument_result tb_instrument_preset_load(const tb_instrument_types *types,
     preset_reader in = {.file = {.text = (const char *)bytes,
                                  .length = length,
                                  .error = error == NULL ? &unused : error},
-                        .types = types};
+                        .types = types,
+                        .effects = tb_instrument_types_known_effects(types)};
     *in.file.error = unused;
     if (length >= TB_INSTRUMENT_MAGIC_SIZE &&
         memcmp(bytes, TB_INSTRUMENT_MAGIC, TB_INSTRUMENT_MAGIC_SIZE) == 0)
@@ -526,6 +645,20 @@ static void write_layer(tb_json_writer *out, const tb_instrument_preset *preset,
     (void)tb_json_write_end_object(out);
 }
 
+static void write_effect(tb_json_writer *out, const tb_instrument_preset *preset,
+                         const tb_preset_effect *effect)
+{
+    const tb_sound_table table = tb_effect_type_table(effect->type);
+    (void)tb_json_write_begin_object(out);
+    tb_sound_write_text(out, "name", effect->name);
+    tb_sound_write_text(out, "type", effect->type->name);
+    tb_sound_write_key(out, "type_version");
+    (void)tb_json_write_uint64(out, effect->type->version);
+    tb_sound_write_key(out, "parameters");
+    tb_sound_write_values(out, &table, preset->values + effect->first);
+    (void)tb_json_write_end_object(out);
+}
+
 tb_instrument_result tb_instrument_preset_save(const tb_instrument_preset *preset, tb_stream *sink)
 {
     TB_ASSERT(preset != NULL);
@@ -547,6 +680,16 @@ tb_instrument_result tb_instrument_preset_save(const tb_instrument_preset *prese
         write_layer(out, preset, &preset->layers[index]);
     }
     (void)tb_json_write_end_array(out);
+    if (preset->effect_count > 0)
+    {
+        tb_sound_write_key(out, "effects");
+        (void)tb_json_write_begin_array(out);
+        for (size_t index = 0; index < preset->effect_count; index++)
+        {
+            write_effect(out, preset, &preset->effects[index]);
+        }
+        (void)tb_json_write_end_array(out);
+    }
     (void)tb_json_write_end_object(out);
     const tb_json_result result = tb_json_writer_finish(out);
     tb_json_writer_destroy(out);

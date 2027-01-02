@@ -6,6 +6,7 @@
 #include "badger/instrument.h"
 
 #include "../core/blocks.h"
+#include "../effects/effect_slot.h"
 #include "../sound/sound_file.h"
 
 #define TB_INSTRUMENT_NAME_SIZE 64
@@ -42,15 +43,27 @@ typedef struct tb_preset_layer
     size_t sample_count;
 } tb_preset_layer;
 
+typedef struct tb_preset_effect
+{
+    const tb_effect_type *type;
+    char name[TB_SOUND_NAME_SIZE];
+    size_t first; /* The number of its first parameter. */
+} tb_preset_effect;
+
 struct tb_instrument_preset
 {
     tb_blocks blocks;
     char name[TB_INSTRUMENT_NAME_SIZE];
     tb_preset_layer *layers;
     size_t layer_count;
+    tb_preset_effect *effects; /* In the order that sound goes through them. */
+    size_t effect_count;
     float *values; /* Every parameter's, by number. */
     size_t value_count;
 };
+
+/* The effects that a registry's presets may name. */
+const tb_effect_types *tb_instrument_types_known_effects(const tb_instrument_types *types);
 
 /* A preset without layers, which its reader adds. */
 tb_instrument_preset *tb_instrument_preset_empty(const tb_allocator *allocator);
@@ -60,6 +73,15 @@ tb_preset_layer *tb_instrument_preset_push_layer(tb_instrument_preset *preset,
                                                  const tb_instrument_type *type, const char *name,
                                                  size_t name_length,
                                                  const tb_instrument_zone *zone);
+
+/* Add an effect whose name and type were checked, after the others. */
+tb_preset_effect *tb_instrument_preset_push_effect(tb_instrument_preset *preset,
+                                                   const tb_effect_type *type, const char *name,
+                                                   size_t name_length);
+
+/* Whether a layer or an effect has a name. */
+bool tb_instrument_preset_has_name(const tb_instrument_preset *preset, const char *name,
+                                   size_t length);
 
 /* Add a sample that is right, taking `kept`, a block of the preset's blocks. */
 void tb_instrument_preset_push_sample(tb_instrument_preset *preset, tb_preset_layer *layer,

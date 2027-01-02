@@ -112,8 +112,10 @@ TB_API void tb_effect_types_destroy(tb_effect_types *types);
 
 /** @brief Add a type, so that files may name it. @param types Required.
  * @param type Required; borrowed until it is removed and nothing made with it is left.
- * @return OK; INVALID for one without a name, a label, a version or `process`, or with a malformed
- * parameter; or DUPLICATE. */
+ * @return OK; INVALID for one without a name, a label, a version or `process`, or with a parameter
+ * that is malformed or called `bypass`, which every effect of a preset or a graph has; or
+ * DUPLICATE.
+ */
 TB_API tb_effect_result tb_effect_types_add(tb_effect_types *types, const tb_effect_type *type);
 
 /** @brief Remove a type, as a module that is unloaded does. @param types Required.

@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3488 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3495 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4330,6 +4330,7 @@ Instruments: kinds of synthesis in a registry, presets that are data, and instan
 - `const tb_instrument_type *tb_instrument_types_find(types, name)`: Find a type
 - `size_t tb_instrument_types_count(const tb_instrument_types *types)`: How many types there are
 - `const tb_instrument_type *tb_instrument_types_at(const tb_instrument_types *types, size_t index)`: A type by its place
+- `tb_effect_types *tb_instrument_types_effects(tb_instrument_types *types)`: The effects that presets may name
 - `tb_instrument_result tb_instrument_preset_create(types, type, allocator, preset)`: Make a preset of one layer, each parameter as it is unless set
 - `tb_instrument_result tb_instrument_preset_load(types, bytes, length, allocator, preset, error)`: Read a preset
 - `tb_instrument_result tb_instrument_preset_save(preset, sink)`: Write a preset as JSON, every parameter in the order of its table
@@ -4342,8 +4343,13 @@ Instruments: kinds of synthesis in a registry, presets that are data, and instan
 - `size_t tb_instrument_preset_layers(const tb_instrument_preset *preset)`: How many layers a preset has
 - `const tb_instrument_type *tb_instrument_preset_layer(preset, layer, zone)`: The type and the notes of a layer
 - `tb_instrument_result tb_instrument_preset_add_sample(preset, layer, sample)`: Give a layer a sample of 16-bit sound
+- `tb_instrument_result tb_instrument_preset_add_effect(preset, types, type, name)`: Add an effect
+- `tb_instrument_result tb_instrument_preset_replace_effect(preset, types, effect, type)`: Put an effect of another type in the place of one, under its name, each parameter as it is unless set
+- `void tb_instrument_preset_remove_effect(tb_instrument_preset *preset, size_t effect)`: Take an effect out
+- `size_t tb_instrument_preset_effects(const tb_instrument_preset *preset)`: How many effects a preset has
+- `const tb_effect_type *tb_instrument_preset_effect(preset, effect, name)`: An effect's type and name
 - `size_t tb_instrument_preset_parameter_count(const tb_instrument_preset *preset)`: How many parameters a preset has
-- `const tb_sound_parameter *tb_instrument_preset_parameter(preset, index, layer)`: Describe a parameter
+- `const tb_sound_parameter *tb_instrument_preset_parameter(preset, index, part)`: Describe a parameter
 - `size_t tb_instrument_preset_find(const tb_instrument_preset *preset, const char *name)`: Find a parameter by its name
 - `float tb_instrument_preset_get(const tb_instrument_preset *preset, size_t index)`: The value of a parameter
 - `void tb_instrument_preset_set(tb_instrument_preset *preset, size_t index, float value)`: Set a parameter
@@ -4355,6 +4361,7 @@ Instruments: kinds of synthesis in a registry, presets that are data, and instan
 - `bool tb_instrument_set(tb_instrument *instrument, size_t index, float value)`: Move a parameter
 - `tb_instrument_result tb_instrument_replace(instrument, preset)`: Give an instrument another preset while it plays
 - `void tb_instrument_reset(tb_instrument *instrument)`: End every note at once
+- `size_t tb_instrument_latency(const tb_instrument *instrument)`: How late an instrument sounds because of its effects
 - `void tb_instrument_get_status(const tb_instrument *instrument, tb_instrument_status *status)`: What an instrument is doing
 - `const tb_instrument_type *tb_instrument_type_subtractive(void)`: Two waves, a third an octave below and noise, through a filter
 

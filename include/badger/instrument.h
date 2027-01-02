@@ -6,7 +6,8 @@
  *   parameters. The engine has several, and a program registers its own with one call.
  * - A **preset** (#tb_instrument_preset) is an instrument as data: one or more **layers**, each of
  * a type with its parameters set, and the notes it answers to. It is read from JSON or from the
- *   compact form that tb_instrument_preset_cook() makes of it, and both sound the same.
+ *   compact form that tb_instrument_preset_cook() makes of it, and both sound the same. What its
+ *   layers sound may go through **effects** (badger/sound_effect.h), one after another.
  * - An **instrument** (#tb_instrument) plays a preset: it starts and steals voices, follows bends,
  *   glides, vibrato, the pedal and parameters that move, and mixes what its voices sound. A type's
  *   functions do none of that.
@@ -39,6 +40,7 @@
 #include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/music_event.h"
+#include "badger/sound_effect.h"
 #include "badger/sound_parameter.h"
 #include "badger/stream.h"
 
@@ -169,6 +171,9 @@ TB_API size_t tb_instrument_types_count(const tb_instrument_types *types);
  * @return The type, borrowed as it was added, or NULL past the last. */
 TB_API const tb_instrument_type *tb_instrument_types_at(const tb_instrument_types *types,
                                                         size_t index);
+/** @brief The effects that presets may name, which a program adds its own to.
+ * @param types Required. @return The registry's own, never NULL; valid as long as it is. */
+TB_API tb_effect_types *tb_instrument_types_effects(tb_instrument_types *types);
 /** @} */
 
 /** @name Presets
@@ -178,6 +183,8 @@ TB_API const tb_instrument_type *tb_instrument_types_at(const tb_instrument_type
 #define TB_INSTRUMENT_MOST_LAYERS 64
 /** @brief The most samples of a layer. */
 #define TB_INSTRUMENT_MOST_SAMPLES 64
+/** @brief The most effects of a preset. */
+#define TB_INSTRUMENT_MOST_EFFECTS 16
 /** @brief The most voices of an instrument. */
 #define TB_INSTRUMENT_MOST_VOICES 64
 
@@ -271,19 +278,53 @@ TB_API tb_instrument_result tb_instrument_preset_add_sample(tb_instrument_preset
                                                             size_t layer,
                                                             const tb_instrument_sample *sample);
 
+/** @brief Add an effect, which all that the layers sound goes through, after those there are.
+ * @param preset Required. @param types Required. @param type Its type.
+ * @param name What its parameters are called by, before a dot: `a-z 0-9 _`, and no other effect's
+ * or layer's; NULL for its type's name.
+ * @return OK; NOT_FOUND; INVALID for a name; DUPLICATE for one taken; or TOO_LARGE. */
+TB_API tb_instrument_result tb_instrument_preset_add_effect(tb_instrument_preset *preset,
+                                                            tb_instrument_types *types,
+                                                            const char *type, const char *name);
+
+/** @brief Put an effect of another type in the place of one, under its name, each parameter as it
+ * is unless set: another amplifier before the same cabinet. Parameters after it change their
+ * numbers.
+ * @param preset Required. @param types Required. @param effect Below the count. @param type Its
+ * type.
+ * @return OK, or NOT_FOUND. */
+TB_API tb_instrument_result tb_instrument_preset_replace_effect(tb_instrument_preset *preset,
+                                                                tb_instrument_types *types,
+                                                                size_t effect, const char *type);
+
+/** @brief Take an effect out. Parameters after it change their numbers. @param preset Required.
+ * @param effect Below the count. */
+TB_API void tb_instrument_preset_remove_effect(tb_instrument_preset *preset, size_t effect);
+
+/** @brief How many effects a preset has. @param preset Required. @return The count. */
+TB_API size_t tb_instrument_preset_effects(const tb_instrument_preset *preset);
+
+/** @brief An effect's type and name. @param preset Required. @param effect Below the count.
+ * @param[out] name Optional; the preset's own. @return The type, borrowed as it was registered;
+ * never NULL. */
+TB_API const tb_effect_type *tb_instrument_preset_effect(const tb_instrument_preset *preset,
+                                                         size_t effect, const char **name);
+
 /** @brief How many parameters a preset has: first those of every instrument
- * (#tb_instrument_common), then each layer's, its level, pan and tuning before its type's.
+ * (#tb_instrument_common), then those of each layer and effect in the order they were added: a
+ * layer's level, pan and tuning before its type's, and an effect's `bypass` before its type's.
  * @param preset Required. @return The count. */
 TB_API size_t tb_instrument_preset_parameter_count(const tb_instrument_preset *preset);
 
 /** @brief Describe a parameter. @param preset Required. @param index Below the count.
- * @param[out] layer Optional; its layer's name, the preset's own, or "" of the whole instrument and
- * of a preset's only layer. @return Its description; static, or its type's; never NULL. */
+ * @param[out] part Optional; the name of its layer or effect, the preset's own, or "" of the whole
+ * instrument and of a preset's only layer. @return Its description; static, or its type's; never
+ * NULL. */
 TB_API const tb_sound_parameter *tb_instrument_preset_parameter(const tb_instrument_preset *preset,
-                                                                size_t index, const char **layer);
+                                                                size_t index, const char **part);
 
 /** @brief Find a parameter by its name. @param preset Required. @param name As `"cutoff"`, or
- * `"kick.decay"` of a layer with a name. @return Its number, or the count for none. */
+ * `"kick.decay"` of a layer or an effect with a name. @return Its number, or the count for none. */
 TB_API size_t tb_instrument_preset_find(const tb_instrument_preset *preset, const char *name);
 
 /** @brief The value of a parameter. @param preset Required. @param index Below the count.
@@ -324,7 +365,9 @@ typedef struct tb_instrument_status
     size_t stolen;  /**< Notes cut short for newer ones, since it was made. */
     size_t dropped; /**< Events of tb_instrument_send() that found no room. */
     size_t faults;  /**< Voices ended because what they wrote was no sound. */
-    bool settled;   /**< The last preset given is playing, and the one before it has died away. */
+    /** Nothing sounds, and nothing will until a note: voices have ended, and effects rest. */
+    bool silent;
+    bool settled; /**< The last preset given is playing, and the one before it has died away. */
 } tb_instrument_status;
 
 /** @brief Make an instrument of a preset. @param preset Required; copied.
@@ -366,9 +409,10 @@ TB_API const tb_instrument_preset *tb_instrument_get_preset(const tb_instrument 
  * @par Threading The controlling thread's. */
 TB_API bool tb_instrument_set(tb_instrument *instrument, size_t index, float value);
 
-/** @brief Give an instrument another preset while it plays. Where the two have the same layers of
- * the same types, and as many voices, notes that sound go on and take the new parameters. Otherwise
- * they are let go and ring out as they were, and new notes are the new preset's.
+/** @brief Give an instrument another preset while it plays. Where the two have the same layers and
+ * effects of the same types, and as many voices, notes that sound go on and take the new
+ * parameters. Otherwise they are let go and ring out as they were, and new notes are the new
+ * preset's.
  * @param instrument Required; its handle stays. @param preset Required; copied.
  * @return OK, or BUSY while the last one is not taken up: render a block, and ask again.
  * @par Errors Running out of memory ends the process. @par Threading The controlling thread's. */
@@ -378,6 +422,10 @@ TB_API tb_instrument_result tb_instrument_replace(tb_instrument *instrument,
 /** @brief End every note at once, and forget bends, the pedal and events that wait, as a seek does.
  * @param instrument Required. @par Threading The rendering thread's. */
 TB_API void tb_instrument_reset(tb_instrument *instrument);
+
+/** @brief How late an instrument sounds because of its effects, with the preset it was given last.
+ * @param instrument Required. @return Frames. @par Threading The controlling thread's. */
+TB_API size_t tb_instrument_latency(const tb_instrument *instrument);
 
 /** @brief What an instrument is doing. @param instrument Required. @param[out] status Required.
  * @par Threading Thread-safe. */

@@ -26,7 +26,15 @@ typedef struct tb_effect_slot
     tb_delay_line dry[2]; /* The sound as it was, as late as the effect is. */
 } tb_effect_slot;
 
-/* A type's parameters, with none that all effects have. */
+/* The parameters that every effect has before its type's, where it is part of something: a preset,
+ * or a graph. */
+typedef enum tb_effect_shared
+{
+    TB_EFFECT_SHARED_BYPASS,
+    TB_EFFECT_SHARED_COUNT
+} tb_effect_shared;
+
+/* The parameters of an effect that is part of something: those, and its type's. */
 tb_sound_table tb_effect_type_table(const tb_effect_type *type);
 
 /* What a slot takes, 16-byte aligned. Of the parameters, the fixed ones matter. */

@@ -7,6 +7,7 @@
 struct tb_instrument_types
 {
     tb_blocks blocks;
+    tb_effect_types *effects;
     const tb_instrument_type **types;
     size_t count;
     size_t capacity;
@@ -44,6 +45,7 @@ tb_instrument_types *tb_instrument_types_create(const tb_allocator *allocator)
     const tb_blocks blocks = tb_blocks_make(allocator);
     tb_instrument_types *const types = TB_BLOCKS_NEW(&blocks, tb_instrument_types);
     types->blocks = blocks;
+    types->effects = tb_effect_types_create(&blocks.allocator);
     for (size_t index = 0; index < sizeof(engine) / sizeof(engine[0]); index++)
     {
         const tb_instrument_result added = tb_instrument_types_add(types, engine[index]);
@@ -60,6 +62,7 @@ void tb_instrument_types_destroy(tb_instrument_types *types)
         return;
     }
     const tb_blocks blocks = types->blocks;
+    tb_effect_types_destroy(types->effects);
     tb_blocks_free(&blocks, types->types);
     tb_blocks_free(&blocks, types);
 }
@@ -158,4 +161,15 @@ const tb_instrument_type *tb_instrument_types_at(const tb_instrument_types *type
 {
     TB_ASSERT(types != NULL);
     return index < types->count ? types->types[index] : NULL;
+}
+
+tb_effect_types *tb_instrument_types_effects(tb_instrument_types *types)
+{
+    TB_ASSERT(types != NULL);
+    return types->effects;
+}
+
+const tb_effect_types *tb_instrument_types_known_effects(const tb_instrument_types *types)
+{
+    return types->effects;
 }

@@ -2,7 +2,8 @@
  *
  *   "TBIN", version u8, name, values, layer count u8, then for each layer: name, type name, type
  *   version u32, zone (5 f32, choke u32), values, sample count u8, and for each sample: name,
- *   rate f32, root f32, low f32, high f32, loop u32 u32, count u32, samples i16. */
+ *   rate f32, root f32, low f32, high f32, loop u32 u32, count u32, samples i16. Then effect count
+ *   u8, and for each effect: name, type name, type version u32, values. */
 #include "instrument_internal.h"
 
 #include "badger/assert.h"
@@ -62,6 +63,16 @@ tb_instrument_result tb_instrument_preset_cook(const tb_instrument_preset *prese
     {
         pack_layer(&out, preset, &preset->layers[index]);
     }
+    tb_sound_pack_number(&out, (uint32_t)preset->effect_count, 1);
+    for (size_t index = 0; index < preset->effect_count; index++)
+    {
+        const tb_preset_effect *const effect = &preset->effects[index];
+        const tb_sound_table table = tb_effect_type_table(effect->type);
+        tb_sound_pack_text(&out, effect->name);
+        tb_sound_pack_text(&out, effect->type->name);
+        tb_sound_pack_number(&out, effect->type->version, 4);
+        tb_sound_pack_values(&out, &table, preset->values + effect->first);
+    }
     return out.failed ? TB_INSTRUMENT_OUTPUT_FAILED : TB_INSTRUMENT_OK;
 }
 
@@ -98,6 +109,46 @@ static bool unpack_sample(tb_sound_unpacker *in, tb_instrument_preset *preset, s
     return true;
 }
 
+/* Say that a part's type is not the one it was cooked for: `found` is its version here, or 0. */
+static void refuse_type(tb_sound_file_error *error, tb_instrument_result *result, const char *part,
+                        size_t index, const char *type, uint32_t found)
+{
+    *result = found == 0 ? TB_INSTRUMENT_NOT_FOUND : TB_INSTRUMENT_UNSUPPORTED;
+    (void)tb_fmt_buffer(error->where, sizeof(error->where), "%s[%zu]", part, index);
+    (void)tb_fmt_buffer(error->message, sizeof(error->message),
+                        found == 0
+                            ? "no type \"%s\" is registered"
+                            : "cooked for another version of %s: cook it again from its JSON",
+                        type);
+}
+
+static bool unpack_effect(tb_sound_unpacker *in, const tb_effect_types *types,
+                          tb_instrument_preset *preset, tb_sound_file_error *error,
+                          tb_instrument_result *result)
+{
+    char name[TB_SOUND_NAME_SIZE] = {0};
+    char type_name[TB_SOUND_NAME_SIZE] = {0};
+    const bool named = tb_sound_unpack_text(in, name, sizeof(name));
+    const bool typed = tb_sound_unpack_text(in, type_name, sizeof(type_name));
+    const uint32_t version = tb_sound_unpack_number(in, 4);
+    if (!named || !typed || in->failed ||
+        tb_instrument_preset_has_name(preset, name, tb_str_length(name)))
+    {
+        return false;
+    }
+    const tb_effect_type *const type = tb_effect_types_find(types, type_name);
+    if (type == NULL || type->version != version)
+    {
+        refuse_type(error, result, "effects", preset->effect_count, type_name,
+                    type == NULL ? 0 : type->version);
+        return false;
+    }
+    const tb_preset_effect *const effect =
+        tb_instrument_preset_push_effect(preset, type, name, tb_str_length(name));
+    const tb_sound_table table = tb_effect_type_table(effect->type);
+    return tb_sound_unpack_values(in, &table, preset->values + effect->first);
+}
+
 static bool unpack_layer(tb_sound_unpacker *in, const tb_instrument_types *types,
                          tb_instrument_preset *preset, tb_sound_file_error *error,
                          tb_instrument_result *result)
@@ -123,13 +174,7 @@ static bool unpack_layer(tb_sound_unpacker *in, const tb_instrument_types *types
     const tb_instrument_type *const type = tb_instrument_types_find(types, type_name);
     if (type == NULL || type->version != version)
     {
-        *result = type == NULL ? TB_INSTRUMENT_NOT_FOUND : TB_INSTRUMENT_UNSUPPORTED;
-        (void)tb_fmt_buffer(error->where, sizeof(error->where), "layers[%zu]", index);
-        (void)tb_fmt_buffer(error->message, sizeof(error->message),
-                            type == NULL
-                                ? "no type \"%s\" is registered"
-                                : "cooked for another version of %s: cook it again from its JSON",
-                            type_name);
+        refuse_type(error, result, "layers", index, type_name, type == NULL ? 0 : type->version);
         return false;
     }
     const tb_preset_layer *const layer =
@@ -174,6 +219,12 @@ tb_instrument_result tb_instrument_preset_read_cooked(const tb_instrument_types 
     for (size_t index = 0; right && index < layers; index++)
     {
         right = unpack_layer(&in, types, read, error, &result);
+    }
+    const size_t effects = right ? tb_sound_unpack_number(&in, 1) : 0;
+    right = right && !in.failed && effects <= TB_INSTRUMENT_MOST_EFFECTS;
+    for (size_t index = 0; right && index < effects; index++)
+    {
+        right = unpack_effect(&in, tb_instrument_types_known_effects(types), read, error, &result);
     }
     if (right && in.at == length)
     {

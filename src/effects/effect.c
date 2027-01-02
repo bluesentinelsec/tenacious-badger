@@ -32,9 +32,18 @@ static size_t round_up(size_t size)
     return (size + 15u) & ~(size_t)15u;
 }
 
+static const tb_sound_parameter shared_parameters[TB_EFFECT_SHARED_COUNT] = {
+    {.name = "bypass",
+     .unit = TB_SOUND_UNIT_SWITCH,
+     .maximum = 1.0f,
+     .doc = "Lets sound through as it is."},
+};
+
 tb_sound_table tb_effect_type_table(const tb_effect_type *type)
 {
     return TB_LITERAL(tb_sound_table){.owner = type->name,
+                                      .shared = shared_parameters,
+                                      .shared_count = TB_EFFECT_SHARED_COUNT,
                                       .own = type->parameters,
                                       .own_count = type->parameter_count,
                                       .version = type->version,
