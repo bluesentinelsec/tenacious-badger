@@ -7,23 +7,6 @@
 
 #include <string.h>
 
-/* Where the music of one part is. */
-typedef struct tb_mx_part
-{
-    tb_musicxml_part shown;
-    tb_xml_node *measures; /* For each measure, the element with the part's music. */
-} tb_mx_part;
-
-struct tb_musicxml_score
-{
-    const tb_xml_document *document;
-    tb_musicxml_info info;
-    tb_mx_part *parts;
-    size_t *by_id; /* The parts' positions, in the order of their IDs. */
-    size_t part_count;
-    size_t measure_count;
-};
-
 /* -------------------------------------------------------------------------
  * XML.
  * ------------------------------------------------------------------------- */
@@ -86,19 +69,19 @@ static size_t tb_mx_count(const tb_xml_document *document, tb_xml_node node, tb_
     return count;
 }
 
-static tb_text tb_mx_attribute_of(const tb_xml_document *document, tb_xml_node node, tb_text name)
+tb_text tb_mx_attribute_of(const tb_xml_document *document, tb_xml_node node, tb_text name)
 {
     tb_text value = TB_ZERO;
     (void)tb_xml_find_attribute(document, node, name, &value);
     return tb_mx_trim(value);
 }
 
-static tb_text tb_mx_child_text(const tb_xml_document *document, tb_xml_node node, tb_text name)
+tb_text tb_mx_child_text(const tb_xml_document *document, tb_xml_node node, tb_text name)
 {
     return tb_mx_trim(tb_xml_text(document, tb_xml_child(document, node, name)));
 }
 
-static tb_musicxml_result tb_mx_fail_memory_of(tb_musicxml_error *error)
+tb_musicxml_result tb_mx_fail_memory_of(tb_musicxml_error *error)
 {
     return tb_mx_fail_file(error, TB_MUSICXML_NO_MEMORY, TB_MUSICXML_FAULT_MEMORY,
                            "there is no more memory");
@@ -393,6 +376,10 @@ static tb_musicxml_result tb_mx_read_xml(const void *bytes, size_t length, size_
                                     : tb_mx_read_partwise(read, arena, error);
     if (result == TB_MUSICXML_OK)
     {
+        result = tb_mx_read_notes(read, arena, error);
+    }
+    if (result == TB_MUSICXML_OK)
+    {
         *score = read;
     }
     return result;
@@ -519,4 +506,8 @@ void tb_musicxml_measure_at(const tb_musicxml_score *score, size_t part, size_t 
     measure->number = tb_mx_attribute_of(score->document, numbered, TB_TEXT("number"));
     measure->is_implicit = tb_text_equal(
         tb_mx_attribute_of(score->document, numbered, TB_TEXT("implicit")), TB_TEXT("yes"));
+    measure->start = score->times[index].start;
+    measure->length = score->times[index].length;
+    measure->first_note = score->parts[part].first_notes[index];
+    measure->note_count = score->parts[part].first_notes[index + 1] - measure->first_note;
 }

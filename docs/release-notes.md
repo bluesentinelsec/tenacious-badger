@@ -18,9 +18,9 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **XML is read.** `badger/xml.h` has a reader that reports markup as it parses, and a document in
   an arena, in UTF-8 or UTF-16, strict and safe with files nobody vouches for
   ([serialization](serialization.md#xml)).
-- **MusicXML is read, strictly.** `badger/musicxml.h` reads the parts, the measures and the metadata
-  of a `.musicxml` or `.mxl` file. It holds the score to the schema of MusicXML 4.0 and says what is
-  wrong, where, and what was expected ([music](music.md)). Reading its notes comes next.
+- **MusicXML is read, strictly.** `badger/musicxml.h` reads the parts, the measures, the metadata and
+  the notes, in exact time, of a `.musicxml` or `.mxl` file. It holds the score to the schema of MusicXML 4.0 and says what is
+  wrong, where, and what was expected ([music](music.md)).
 - **Exact fractions.** `badger/fraction.h` holds thirds and sevenths without drift, and tells of
   overflow where it cannot.
 

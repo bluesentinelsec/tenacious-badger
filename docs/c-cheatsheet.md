@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3331 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3335 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2217,6 +2217,10 @@ MusicXML 4.0: scores read from files, strictly, and what is wrong with one that 
 - `bool tb_musicxml_find_part(const tb_musicxml_score *score, tb_text id, size_t *index)`: Find a part by its ID
 - `size_t tb_musicxml_measure_count(const tb_musicxml_score *score)`: How many measures a score has
 - `void tb_musicxml_measure_at(score, part, index, measure)`: A measure of a part, found at once whatever its position
+- `const tb_musicxml_note *tb_musicxml_notes(score, part, count)`: All the notes and rests of a part, in the order of time
+- `size_t tb_musicxml_find_note(const tb_musicxml_score *score, size_t part, tb_fraction time)`: Find the first note of a part that begins at a time or after it, by binary search
+- `bool tb_musicxml_find_measure(const tb_musicxml_score *score, tb_fraction time, size_t *index)`: Find the measure a time is in, by binary search
+- `bool tb_musicxml_written_length(tb_musicxml_note_type type, uint32_t dots, tb_fraction *length)`: How long a written note is, before a tuplet changes it
 - `const char *tb_musicxml_result_name(tb_musicxml_result result)`: Name a result
 - `const char *tb_musicxml_fault_name(tb_musicxml_fault fault)`: Name a fault
 

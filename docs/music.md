@@ -3,8 +3,8 @@
 MusicXML is how notation programs exchange scores. `badger/musicxml.h` reads version 4.0 of it, in
 the steps issue [#999](https://github.com/bluesentinelsec/tenacious-badger/issues/999) lists
 ([decision 0067](decisions/0067-musicxml.md)). What exists today reads a score's structure: whether
-it is what the format allows, its parts, its measures and what it says of itself. What its notes
-mean comes next.
+it is what the format allows, its parts, its measures, what it says of itself, and its notes in
+exact time. Keys, clefs, ties and chord symbols come next.
 
 ## Reading a score
 
@@ -34,6 +34,38 @@ if (tb_musicxml_read(bytes, length, NULL, arena, &score, &error) == TB_MUSICXML_
 
 An `.mxl` file is an archive whose container names the score. What the archive holds is measured
 against the limit before it is taken out.
+
+## Notes in time
+
+`tb_musicxml_notes` gives all the notes and rests of a part as one array, in the order of time.
+
+```c
+size_t count = 0;
+const tb_musicxml_note *notes = tb_musicxml_notes(score, part, &count);
+
+for (size_t index = 0; index < count; index++)
+{
+    /* notes[index].onset and .duration are in quarter notes, exactly. */
+}
+```
+
+- **Time is exact.** It is in quarter notes, as fractions ([`badger/fraction.h`](../include/badger/fraction.h)):
+  an eighth of a triplet lasts 1/3, and three of them last 1. Nothing is rounded, however long the
+  score is. `tb_fraction_to_double` is for playback.
+- **What is written is apart from what lasts.** `duration` counts in time. `type`, `dots` and the
+  tuplet's ratio are what is drawn, and `tb_musicxml_written_length` says how long that would be.
+  `alter` is the pitch; `accidental` is the sign that is printed.
+- **Voices, staves and chords** are told by each note's `voice`, `staff` and `is_chord`. Notes that
+  begin together are in the file's order, so a grace note comes before the note it leads to.
+- **A measure is as long as its longest part**, whatever its time signature says, so pickups and
+  irregular measures need no special case. One that no part has music in lasts 0.
+- **Finding by time** is a binary search: `tb_musicxml_find_note` and `tb_musicxml_find_measure`.
+
+A part that never gives its `divisions` has one to a quarter note, as notation programs take it. A
+note that joins a chord where there is none, and a `backup` to before its measure began, are
+invalid. Some programs read past the second; here it would put notes at the wrong time unsaid.
+
+## What a part must be
 
 Beyond the schema, each part must be in the part list, and come once. Parts with different counts of
 measures are unsupported.
