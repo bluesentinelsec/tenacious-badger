@@ -99,10 +99,13 @@ void tb_oscillator_render(tb_oscillator *oscillator, const tb_oscillator_desc *d
                                             1.0 - TB_OSCILLATOR_LEAST_DUTY);
     double phase = tb_dsp_turn(tb_dsp_keep(oscillator->phase));
     double step = frequency / frames;
+    /* Most pitches stay as they are for a while, and a division is what costs most here. */
+    float scaled = 1.0f;
     for (size_t frame = 0; frame < count; frame++)
     {
-        if (scale != NULL)
+        if (scale != NULL && scale[frame] != scaled)
         {
+            scaled = scale[frame];
             step = tb_dsp_within(frequency * (double)scale[frame], 0.0, frames) / frames;
         }
         if (step >= 0.5)

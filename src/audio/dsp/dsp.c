@@ -88,11 +88,28 @@ void tb_dsp_multiply(float *samples, const float *by, size_t count)
     }
 }
 
+#define PEAK_LANES 4
+
 float tb_dsp_peak(const float *samples, size_t count)
 {
+    float peaks[PEAK_LANES] = {0};
     float peak = 0.0f;
+    size_t frame = 0;
     TB_ASSERT(samples != NULL || count == 0);
-    for (size_t frame = 0; frame < count; frame++)
+    /* Each lane waits only for itself: a comparison takes longer than the time to begin four. */
+    for (; frame + PEAK_LANES <= count; frame += PEAK_LANES)
+    {
+        for (size_t lane = 0; lane < PEAK_LANES; lane++)
+        {
+            const float size = fabsf(samples[frame + lane]);
+            peaks[lane] = size > peaks[lane] ? size : peaks[lane];
+        }
+    }
+    for (size_t lane = 0; lane < PEAK_LANES; lane++)
+    {
+        peak = peaks[lane] > peak ? peaks[lane] : peak;
+    }
+    for (; frame < count; frame++)
     {
         const float size = fabsf(samples[frame]);
         peak = size > peak ? size : peak;
@@ -100,10 +117,29 @@ float tb_dsp_peak(const float *samples, size_t count)
     return peak;
 }
 
+/* Whether every sample is a number. What is none has every bit of its exponent, and looking at bits
+ * is done for several samples at once where comparing numbers is not. */
+static bool are_numbers(const float *samples, size_t count)
+{
+    uint32_t others = 0;
+    for (size_t frame = 0; frame < count; frame++)
+    {
+        uint32_t bits = 0;
+        memcpy(&bits, &samples[frame], sizeof(bits));
+        /* Carries into the sign's place only from an exponent that is full. */
+        others |= (bits & 0x7FFFFFFFu) + 0x00800000u;
+    }
+    return (others & 0x80000000u) == 0;
+}
+
 size_t tb_dsp_clean(float *samples, size_t count)
 {
     size_t cleaned = 0;
     TB_ASSERT(samples != NULL || count == 0);
+    if (are_numbers(samples, count))
+    {
+        return 0;
+    }
     for (size_t frame = 0; frame < count; frame++)
     {
         if (!isfinite(samples[frame]))

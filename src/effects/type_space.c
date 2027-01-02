@@ -92,8 +92,12 @@ static void delay_process(const tb_effect_block *block)
         const double away = target - state->time;
         state->time = fabs(away) < 0.001 ? target : state->time + away * glide;
         const double time = tb_dsp_within(state->time, 2.0, (double)state->lines[0].capacity - 4.0);
-        const float left = tb_delay_line_read_between(&state->lines[0], time);
-        const float right = tb_delay_line_read_between(&state->lines[1], time);
+        /* Once it is there it is a whole number of frames, with nothing to work out between. */
+        const bool is_there = state->time == target;
+        const float left = is_there ? tb_delay_line_read(&state->lines[0], (size_t)time)
+                                    : tb_delay_line_read_between(&state->lines[0], time);
+        const float right = is_there ? tb_delay_line_read(&state->lines[1], (size_t)time)
+                                     : tb_delay_line_read_between(&state->lines[1], time);
         const double left_again = within_echo(state, 0, (double)left * feedback, low, high);
         const double right_again = within_echo(state, 1, (double)right * feedback, low, high);
         const double in_left = (double)block->left[frame];

@@ -268,8 +268,12 @@ static bool render(const tb_voice *voice)
     float slow[TB_VOICE_MOST_FRAMES] = {0};
     float *const out = voice->samples_out;
     tb_dsp_clear(out, voice->frames);
-    tb_lfo_render(&state->slow, (tb_lfo_wave)(int)values[LFO_WAVE], values[LFO_RATE], voice->rate,
-                  slow, voice->frames);
+    /* It waits while it moves nothing, which most instruments leave it at. */
+    if (values[LFO_FILTER] > 0.0f || values[LFO_DUTY] > 0.0f)
+    {
+        tb_lfo_render(&state->slow, (tb_lfo_wave)(int)values[LFO_WAVE], values[LFO_RATE],
+                      voice->rate, slow, voice->frames);
+    }
     if (voice->since_tick == 0)
     {
         state->duty_shift = slow[0] * values[LFO_DUTY] * 0.48f;

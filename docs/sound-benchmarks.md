@@ -35,7 +35,7 @@ Each part knows only those it is built on.
 | API-01 | Independent consumption | External C17 program synthesizes audio using installed SDK | Critical | Met: `examples/headless_synth`, built against the installed SDK |
 | API-02 | Primitive independence | Generate PCM without device, GUI, Ruby, or host | Critical | Met: the same program holds no window, renderer, GUI or Ruby |
 | API-03 | Productivity independence | Play sounds using facade without studio or scenes | Critical | Met: `audio_unit.a_band_plays_on_the_music_volume_until_it_is_released`, with no scene, studio or command line |
-| API-04 | Composability | Mix custom DSP with built-in instruments and effects | Critical | Not met |
+| API-04 | Composability | Mix custom DSP with built-in instruments and effects | Critical | Met: `examples/synth_three_ways` plays an instrument of its own, written with DSP primitives, through the engine's sequencer, voices and echo, and mixes the parts itself |
 | API-05 | Explicit ownership | Counting allocator validates resource lifetimes | Critical | Met: every allocation goes back to a counting allocator in the tests of bands, instruments, mixers and the facade |
 | API-06 | Error transparency | Invalid operations return actionable errors | Critical | Not met |
 | API-07 | Thread contracts | Every public function documents permitted threads | Critical | Not met |
@@ -48,7 +48,7 @@ Each part knows only those it is built on.
 | API-14 | FFI compatibility | Python ctypes calls audio primitives | High | Met: Python writes a piece and renders it |
 | API-15 | Independent allocation | Audio subsystem accepts its own allocator | Critical | Met: `instrument.rendering_allocates_nothing`, `band.rendering_allocates_nothing_and_everything_is_given_back`, on a counting allocator |
 | API-16 | No hidden initialization | Instrument creation does not initialize unrelated systems | Critical | Not met |
-| API-17 | Configurable defaults | Replace any facade policy independently | Critical | Partial: a band's types, allocator, rate, graph, player and instruments are each replaced alone (`band` tests); the same synthesizer three ways comes later |
+| API-17 | Configurable defaults | Replace any facade policy independently | Critical | Met: a band's types, allocator, rate, graph, player and instruments are each replaced alone (`band` tests), and `examples/synth_three_ways` replaces the oscillator and the mix and keeps the rest |
 | API-18 | Data migration | Versioned instrument definitions migrate correctly | High | Met: `instrument_preset.an_older_file_is_brought_up_to_date` |
 | API-19 | Documentation | Doxygen and examples cover every public operation | High | Not met |
 | API-20 | Shared/static parity | Identical audio results from both library variants | High | Not met |
@@ -324,4 +324,4 @@ Each uses the library as an outside project does.
 | MusicXML player | A score played, rendered and written again | Met: `examples/score_player` |
 | Game sound | Places in space, music, priorities, volumes, crossfades, pause, a device that goes | Met: `examples/game_sound` |
 | Instrument workshop | Parameters shown and edited, notes played, presets reloaded, WAV written | Met: `examples/instrument_workshop` |
-| One small synthesizer, three ways | From primitives, on the productivity layer, and with its oscillator and mixing replaced: the same music, about half the code, within 5% of the time | Not met |
+| One small synthesizer, three ways | From primitives, on the productivity layer, and with its oscillator and mixing replaced: the same music, about half the code, within 5% of the time | Met: `examples/synth_three_ways`. The three are within 0.1 dB of each other in every twentieth of a second, the second has 84 lines where the first has 171, and it costs 0.96 of its time (0.87% of a core); the third replaces the oscillator and the mix, and its test holds all three to this but the time, which the program prints |
