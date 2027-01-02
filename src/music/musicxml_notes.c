@@ -89,6 +89,11 @@ static const tb_text tb_mx_type_names[] = {
     TB_TEXT_INIT("quarter"), TB_TEXT_INIT("half"),  TB_TEXT_INIT("whole"), TB_TEXT_INIT("breve"),
     TB_TEXT_INIT("long"),    TB_TEXT_INIT("maxima")};
 
+tb_text tb_mx_type_name(tb_musicxml_note_type type)
+{
+    return type == TB_MUSICXML_TYPE_NONE ? TB_TEXT("") : tb_mx_type_names[(size_t)type - 1];
+}
+
 tb_musicxml_note_type tb_mx_type_of(tb_text name)
 {
     for (size_t type = 0; type < sizeof(tb_mx_type_names) / sizeof(tb_mx_type_names[0]); type++)

@@ -48,6 +48,10 @@ tb_embed_test_data(TB_JPEG_DATA_SOURCE tb_jpeg_files jpeg "*.jpg")
 # Lead sheets and what is played of them (see data/musicxml/README.md).
 tb_embed_test_data(TB_MUSICXML_DATA_SOURCE tb_musicxml_files musicxml "*.*")
 
+# A score with one of everything that is read of scores, to write it and read it again.
+tb_embed_test_data(TB_MUSICXML_WRITE_DATA_SOURCE tb_musicxml_write_files musicxml_write
+    "*.musicxml")
+
 # A model of Kenney's Platformer Kit, CC0, and its texture (see data/gltf/README.md).
 tb_embed_test_data(TB_GLTF_DATA_SOURCE tb_gltf_files gltf "**/*.[gp][ln][bg]")
 
@@ -282,9 +286,12 @@ set(TB_TEST_CASE_SOURCES
     music/musicxml_signs_test.c
     music/musicxml_tunes_test.c
     ${TB_MUSICXML_DATA_SOURCE}
+    ${TB_MUSICXML_WRITE_DATA_SOURCE}
     music/musicxml_schema_test.c
     music/musicxml_score_test.c
     music/musicxml_spans_test.c
+    music/musicxml_describe.c
+    music/musicxml_write_test.c
     demo/level_world_test.c
     demo/level_edit_test.c
     demo/level_tools_test.c

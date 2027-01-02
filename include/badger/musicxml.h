@@ -58,7 +58,8 @@ typedef enum tb_musicxml_result
     TB_MUSICXML_NO_MEMORY,   /**< The allocator gave no more memory. */
     TB_MUSICXML_INVALID,     /**< The document is not a MusicXML 4.0 score. */
     TB_MUSICXML_UNSUPPORTED, /**< It may be a right one, and asks for what is not supported here. */
-    TB_MUSICXML_TOO_LARGE    /**< It is longer, or nests deeper, than the limit. */
+    TB_MUSICXML_TOO_LARGE,   /**< It is longer, or nests deeper, than the limit. */
+    TB_MUSICXML_OUTPUT_FAILED /**< The stream that it is written to refused it. */
 } tb_musicxml_result;
 
 /** @brief What is wrong: a code to act on, where tb_musicxml_error::reason is words to show. */

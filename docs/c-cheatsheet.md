@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3710 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3713 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4538,6 +4538,14 @@ Musical events: what a player does to an instrument, and when.
 - `tb_music_event tb_music_control(uint32_t frame, tb_music_event_kind kind, float value)`: An event that is a kind and a value, of the whole instrument
 - `tb_music_event tb_music_parameter(uint32_t frame, uint32_t index, float value)`: A parameter moves
 - `const char *tb_articulation_name(tb_articulation articulation)`: The name of an articulation
+
+### `badger/musicxml_write.h`
+
+Scores written as MusicXML 4.0: one that was read, or one that a program has made or changed.
+
+- `tb_musicxml_result tb_musicxml_write(score, file, sink)`: Write a score that was read
+- `void tb_musicxml_draft_of(score, arena, draft)`: Take a score as a draft
+- `tb_musicxml_result tb_musicxml_write_draft(draft, file, sink, error)`: Write a draft as a score
 
 ### `badger/pack.h`
 

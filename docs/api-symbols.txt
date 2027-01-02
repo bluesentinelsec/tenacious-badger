@@ -1920,6 +1920,7 @@ tb_musicxml_clefs
 tb_musicxml_concert_letter
 tb_musicxml_concert_pitch
 tb_musicxml_document
+tb_musicxml_draft_of
 tb_musicxml_fault_name
 tb_musicxml_find_event
 tb_musicxml_find_measure
@@ -1955,6 +1956,8 @@ tb_musicxml_transpositions
 tb_musicxml_tuplets
 tb_musicxml_unfold
 tb_musicxml_validate
+tb_musicxml_write
+tb_musicxml_write_draft
 tb_musicxml_written_length
 tb_mutex_lock
 tb_mutex_try_lock

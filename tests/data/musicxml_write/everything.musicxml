@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- One of everything that badger reads of a score. Written for these tests; CC0. -->
+<score-partwise version="4.0">
+  <work><work-number>Op. 1</work-number><work-title>Everything</work-title></work>
+  <movement-number>2</movement-number>
+  <movement-title>All &amp; Sundry</movement-title>
+  <identification><creator type="composer">C. One</creator><creator type="poet">L. One</creator><creator type="arranger">A. One</creator><rights>CC0</rights><encoding><software>badger</software><encoding-date>2027-01-01</encoding-date></encoding></identification>
+  <part-list>
+    <part-group type="start" number="1"><group-name>All</group-name><group-abbreviation>A.</group-abbreviation><group-symbol>bracket</group-symbol><group-barline>yes</group-barline><group-time/></part-group>
+    <part-group type="start" number="2"><group-symbol>brace</group-symbol><group-barline>Mensurstrich</group-barline></part-group>
+    <score-part id="P1"><part-name>Piano</part-name><part-abbreviation>Pno.</part-abbreviation><score-instrument id="P1-A"><instrument-name>Grand</instrument-name><instrument-sound>keyboard.piano.grand</instrument-sound></score-instrument><score-instrument id="P1-B"><instrument-name>Snare</instrument-name></score-instrument><midi-instrument id="P1-A"><midi-channel>1</midi-channel><midi-bank>2</midi-bank><midi-program>3</midi-program><volume>80.5</volume><pan>-45</pan></midi-instrument><midi-instrument id="P1-B"><midi-unpitched>39</midi-unpitched></midi-instrument></score-part>
+    <part-group type="stop" number="2"/>
+    <score-part id="P2"><part-name>Flute</part-name></score-part>
+    <part-group type="stop" number="1"/>
+  </part-list>
+  <part id="P1">
+    <measure number="0" implicit="yes">
+      <print><system-layout><system-distance>90</system-distance></system-layout></print>
+      <barline location="left"><bar-style>heavy-light</bar-style><fermata/><ending number="1" type="start" default-y="40">First</ending><repeat direction="forward"/></barline>
+      <attributes><divisions>12</divisions><key number="1"><fifths>-3</fifths><mode>minor</mode></key><key number="2"><key-step>F</key-step><key-alter>1</key-alter><key-step>B</key-step><key-alter>-0.5</key-alter></key><time><beats>3+2</beats><beat-type>8</beat-type><beats>1</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef><clef number="2"><sign>F</sign><line>4</line></clef><transpose number="1"><diatonic>-1</diatonic><chromatic>-2</chromatic><octave-change>-1</octave-change><double/></transpose><transpose number="2"><diatonic>1</diatonic><chromatic>2</chromatic><double above="yes"/></transpose></attributes>
+      <direction placement="above"><direction-type><words font-weight="bold">Slowly &amp; freely</words></direction-type><staff>1</staff><sound tempo="66.5"/></direction>
+      <direction><direction-type><metronome parentheses="yes"><beat-unit>quarter</beat-unit><beat-unit-dot/><per-minute>c. 66</per-minute></metronome></direction-type></direction>
+      <direction><direction-type><metronome><beat-unit>eighth</beat-unit><beat-unit>quarter</beat-unit></metronome></direction-type></direction>
+      <direction><direction-type><rehearsal>A</rehearsal></direction-type><direction-type><segno/></direction-type><sound segno="S"/></direction>
+      <direction><direction-type><dynamics><mf/><other-dynamics>subito</other-dynamics></dynamics></direction-type><staff>2</staff><sound dynamics="80"/></direction>
+      <sound><swing><first>2</first><second>1</second><swing-type>eighth</swing-type><swing-style>light</swing-style></swing></sound>
+      <sound time-only="2" dynamics="50.5"/>
+      <harmony><root><root-step>C</root-step><root-alter>1</root-alter></root><kind text="m7">minor-seventh</kind><inversion>0</inversion><bass><bass-step>G</bass-step><bass-alter>1</bass-alter></bass><degree><degree-value>9</degree-value><degree-alter>-1</degree-alter><degree-type>add</degree-type></degree><degree><degree-value>5</degree-value><degree-alter>0</degree-alter><degree-type>subtract</degree-type></degree><root><root-step>E</root-step></root><kind>major</kind><frame unplayed="x" height="40"><frame-strings>6</frame-strings><frame-frets>4</frame-frets><first-fret>3</first-fret><frame-note><string>5</string><fret>3</fret><fingering>1</fingering><barre type="start"/></frame-note><frame-note><string>1</string><fret>3</fret><barre type="stop"/></frame-note></frame><staff>1</staff></harmony>
+      <harmony type="alternate"><numeral><numeral-root>5</numeral-root><numeral-alter>-1</numeral-alter></numeral><kind>dominant</kind><inversion>2</inversion></harmony>
+      <harmony><function>IV</function><kind>major</kind></harmony>
+      <harmony><root><root-step>C</root-step></root><kind>none</kind><offset>6</offset></harmony>
+      <note><grace slash="yes"/><pitch><step>C</step><octave>5</octave></pitch><voice>1</voice><type>eighth</type><staff>1</staff></note>
+      <note dynamics="80"><pitch><step>C</step><octave>5</octave></pitch><duration>12</duration><tie type="start"/><instrument id="P1-A"/><voice>1</voice><type>quarter</type><accidental cautionary="yes">natural</accidental><stem>down</stem><notehead parentheses="yes">normal</notehead><staff>1</staff><beam number="1">begin</beam><notations><tied type="start"/><slur type="start" number="2" placement="above"/><articulations><staccato/><accent/></articulations><ornaments><trill-mark/><accidental-mark>sharp</accidental-mark><wavy-line type="start" number="2"/></ornaments><technical><fingering>3</fingering><bend><bend-alter>2</bend-alter><release/></bend></technical><dynamics><sfz/></dynamics><fermata type="inverted">angled</fermata><arpeggiate/><accidental-mark>flat</accidental-mark></notations><lyric number="1"><syllabic>begin</syllabic><text>A</text><elision>_</elision><syllabic>single</syllabic><text>ve</text><extend/></lyric><lyric number="2" name="chorus" time-only="2"><text>La</text><text>la</text></lyric></note>
+      <note><chord/><pitch><step>E</step><alter>-1</alter><octave>5</octave></pitch><duration>12</duration><instrument id="P1-B"/><voice>1</voice><type>quarter</type><staff>1</staff><notations><non-arpeggiate type="top"/></notations></note>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>12</duration><tie type="stop"/><instrument id="P1-A"/><voice>1</voice><type>quarter</type><dot/><dot/><notehead>slash</notehead><staff>1</staff><beam number="1">end</beam><notations><tied type="stop"/><slur type="stop" number="2"/><ornaments><wavy-line type="stop" number="2"/><tremolo type="unmeasured">0</tremolo></ornaments><glissando type="start" line-type="wavy">gliss.</glissando></notations><lyric number="1"><extend type="stop"/></lyric><lyric number="2"><laughing/></lyric><lyric number="3"><humming/></lyric></note>
+      <note><unpitched><display-step>D</display-step><display-octave>5</display-octave></unpitched><duration>6</duration><instrument id="P1-B"/><voice>1</voice><type>eighth</type><staff>1</staff><notations><glissando type="stop"/></notations></note>
+      <note><rest/><duration>12</duration><voice>1</voice><type>quarter</type><staff>1</staff></note>
+      <backup><duration>42</duration></backup>
+      <direction><direction-type><pedal type="start" line="yes"/></direction-type><staff>2</staff></direction>
+      <direction><direction-type><wedge type="crescendo" spread="0"/></direction-type><direction-type><dashes type="start" number="2"/></direction-type><staff>2</staff></direction>
+      <direction><direction-type><bracket type="start" line-end="down"/></direction-type><staff>2</staff></direction>
+      <direction><direction-type><octave-shift type="down" size="15"/></direction-type><staff>2</staff></direction>
+      <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><instrument id="P1-A"/><voice>5</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes><normal-type>eighth</normal-type></time-modification><staff>2</staff><notations><tuplet type="start" bracket="yes"/></notations></note>
+      <note><pitch><step>D</step><octave>3</octave></pitch><duration>4</duration><instrument id="P1-A"/><voice>5</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes><normal-type>eighth</normal-type></time-modification><staff>2</staff></note>
+      <note><pitch><step>E</step><octave>3</octave></pitch><duration>4</duration><instrument id="P1-A"/><voice>5</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes><normal-type>eighth</normal-type></time-modification><staff>2</staff><notations><tuplet type="stop"/></notations></note>
+      <direction><direction-type><wedge type="stop"/></direction-type><staff>2</staff></direction>
+      <direction><direction-type><dashes type="stop" number="2"/></direction-type><staff>2</staff></direction>
+      <direction><direction-type><bracket type="stop" line-end="none"/></direction-type><staff>2</staff></direction>
+      <direction><direction-type><octave-shift type="stop" size="15"/></direction-type><staff>2</staff></direction>
+      <direction><direction-type><pedal type="change"/></direction-type><staff>2</staff></direction>
+      <direction><direction-type><pedal type="stop"/></direction-type><staff>2</staff></direction>
+      <direction><direction-type><eyeglasses/></direction-type></direction>
+      <attributes><clef number="2"><sign>C</sign><line>3</line></clef></attributes>
+      <note><cue/><pitch><step>F</step><octave>3</octave></pitch><duration>30</duration><voice>5</voice><staff>2</staff></note>
+      <barline location="right"><bar-style>light-heavy</bar-style><fermata/><ending number="1" type="discontinue"/><repeat direction="backward" times="3" after-jump="yes"/></barline>
+    </measure>
+    <measure number="1">
+      <attributes><time><senza-misura/></time><measure-style><multiple-rest>2</multiple-rest></measure-style><measure-style number="2"><measure-repeat type="start" slashes="1">1</measure-repeat></measure-style><measure-style><beat-repeat type="start"/></measure-style><measure-style><slash type="start" use-stems="yes"><slash-type>quarter</slash-type></slash></measure-style></attributes>
+      <direction><direction-type><coda/></direction-type><sound coda="C"/></direction>
+      <sound tocoda="C"/>
+      <sound dalsegno="S"/>
+      <direction><direction-type><words>D.C.</words></direction-type><sound dacapo="yes"/></direction>
+      <note time-only="1"><pitch><step>C</step><octave>4</octave></pitch><duration>12</duration><instrument id="P1-A"/><voice>1</voice><staff>1</staff><notations><ornaments><tremolo type="start">2</tremolo></ornaments></notations></note>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>12</duration><instrument id="P1-A"/><voice>1</voice><type>quarter</type><staff>1</staff><notations><ornaments><tremolo type="stop">2</tremolo></ornaments></notations></note>
+      <attributes><measure-style number="2"><measure-repeat type="stop"/></measure-style><measure-style><beat-repeat type="stop"/></measure-style><measure-style><slash type="stop"/></measure-style></attributes>
+      <direction><direction-type><words>Fine</words></direction-type><sound fine="yes"/></direction>
+      <sound><swing><straight/></swing></sound>
+      <barline location="middle"><bar-style>dashed</bar-style><repeat direction="forward"/></barline>
+      <note><rest measure="yes"><display-step>B</display-step><display-octave>4</display-octave></rest><duration>24</duration><voice>1</voice><staff>1</staff></note>
+    </measure>
+  </part>
+  <part id="P2">
+    <measure number="0" implicit="yes">
+      <attributes><divisions>2</divisions></attributes>
+      <note><rest measure="yes"><display-step>B</display-step><display-octave>4</display-octave></rest><duration>7</duration><voice>1</voice></note>
+    </measure>
+    <measure number="1">
+      <note><pitch><step>A</step><octave>5</octave></pitch><duration>8</duration><voice>1</voice><type>whole</type></note>
+    </measure>
+  </part>
+</score-partwise>
