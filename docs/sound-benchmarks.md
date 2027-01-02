@@ -1,0 +1,327 @@
+# The sound engine's benchmarks
+
+What the sound engine is held to, what proves each benchmark, and how each stands. The author gave
+them on 2027-01-01; decision [0068](decisions/0068-the-sound-engine.md) says what was decided with
+them, and [#1025](https://github.com/bluesentinelsec/tenacious-badger/issues/1025) tracks the work.
+How sound is used is in [audio](audio.md).
+
+- **Met**: a test that runs with the suite proves it, and the row names it.
+- **Partial**: some of it is proven. The row says what is missing.
+- **Not met**: nothing proves it.
+
+A demonstration that sounds convincing proves nothing here. A row is changed by the pull request
+that changes how it stands. A priority is critical for the foundation and high for the first
+release; where the author named none, it is high.
+
+## The parts
+
+Each part knows only those it is built on.
+
+| Part | What it does | Must not know |
+| --- | --- | --- |
+| Devices (`platform`) | Native devices, callbacks and their events | Instruments, scores, the GUI |
+| Mixing (`audio`) | Buffers, voices, routing, streams, places in space | Scores, MIDI hardware, scenes |
+| Signal processing | Oscillators, filters, envelopes, modulation | Devices, instruments, the GUI |
+| Effects | Processors of sound, and their graph | Instruments, scores |
+| Instruments | Definitions, synthesis, voices | Devices, scores |
+| Sequencer | Musical events, tempo, transport | Scores, hardware |
+| MIDI | Messages, ports, files | Instruments, scores |
+| Music | MusicXML, read and written | Devices, synthesis |
+
+## API quality
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| API-01 | Independent consumption | External C17 program synthesizes audio using installed SDK | Critical | Not met |
+| API-02 | Primitive independence | Generate PCM without device, GUI, Ruby, or host | Critical | Not met |
+| API-03 | Productivity independence | Play sounds using facade without studio or scenes | Critical | Not met |
+| API-04 | Composability | Mix custom DSP with built-in instruments and effects | Critical | Not met |
+| API-05 | Explicit ownership | Counting allocator validates resource lifetimes | Critical | Not met |
+| API-06 | Error transparency | Invalid operations return actionable errors | Critical | Not met |
+| API-07 | Thread contracts | Every public function documents permitted threads | Critical | Not met |
+| API-08 | Runtime registration | Register a new instrument without editing core code | Critical | Not met |
+| API-09 | Hot reload | Replace instrument data while playback continues | High | Not met |
+| API-10 | Stable handles | Instrument and voice handles survive supported resource replacement | High | Not met |
+| API-11 | ABI validation | Reject incompatible modules with diagnostic | High | Not met |
+| API-12 | C17 portability | MSVC, GCC, Clang builds | Critical | Not met |
+| API-13 | C++ compatibility | Public headers and source compile under required C++ configurations | High | Not met |
+| API-14 | FFI compatibility | Python ctypes calls audio primitives | High | Not met |
+| API-15 | Independent allocation | Audio subsystem accepts its own allocator | Critical | Not met |
+| API-16 | No hidden initialization | Instrument creation does not initialize unrelated systems | Critical | Not met |
+| API-17 | Configurable defaults | Replace any facade policy independently | Critical | Not met |
+| API-18 | Data migration | Versioned instrument definitions migrate correctly | High | Not met |
+| API-19 | Documentation | Doxygen and examples cover every public operation | High | Not met |
+| API-20 | Shared/static parity | Identical audio results from both library variants | High | Not met |
+
+## Real-time audio
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| RT-01 | Allocation-free callback | Zero allocations during processing | Critical | Not met |
+| RT-02 | Nonblocking callback | No blocking mutexes, waits, or filesystem calls | Critical | Not met |
+| RT-03 | Bounded processing | Processing completes within buffer deadline | Critical | Not met |
+| RT-04 | Stable playback | No underruns under defined reference workloads | Critical | Not met |
+| RT-05 | Thread-safe commands | Game thread can schedule audio without data races | Critical | Not met |
+| RT-06 | Independent timing | Audio remains stable during variable game FPS | Critical | Not met |
+| RT-07 | Device recovery | Recover from supported device changes | High | Not met |
+| RT-08 | Sample-rate conversion | Correct playback across supported sample rates | High | Not met |
+| RT-09 | Voice management | Predictable voice allocation and stealing | High | Not met |
+| RT-10 | Streaming | Bounded-memory playback of long audio | High | Not met |
+| RT-11 | Silence optimization | Idle voices consume negligible processing time | High | Not met |
+| RT-12 | Deterministic offline mode | Repeated renders produce identical samples on the same build/platform | Critical | Not met |
+
+## DSP foundation
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| DSP-01 | Sine oscillator | Correct frequency and phase | High | Not met |
+| DSP-02 | Sawtooth oscillator | Correct waveform and bounded aliasing | High | Not met |
+| DSP-03 | Square/pulse oscillator | Configurable duty cycle | High | Not met |
+| DSP-04 | Triangle oscillator | Correct waveform | High | Not met |
+| DSP-05 | Noise generators | Deterministic seeded output | High | Not met |
+| DSP-06 | ADSR envelopes | Correct attack, decay, sustain, release | High | Not met |
+| DSP-07 | Filters | Low-pass, high-pass, band-pass | High | Not met |
+| DSP-08 | Resonance | Stable behavior at supported parameter extremes | High | Not met |
+| DSP-09 | LFO | Multiple waveforms and synchronization | High | Not met |
+| DSP-10 | Modulation | Parameters controllable by other signals | High | Not met |
+| DSP-11 | Oversampling | Optional per processor or instrument | High | Not met |
+| DSP-12 | Resampling | Verified frequency and amplitude behavior | High | Not met |
+| DSP-13 | Denormal handling | No pathological CPU slowdown | High | Not met |
+| DSP-14 | Numerical safety | No unintended NaN/Inf propagation | High | Not met |
+| DSP-15 | SIMD | Optimized implementations compared against scalar reference | High | Not met |
+| DSP-16 | Block independence | Equivalent output across supported processing block sizes | High | Not met |
+
+## Instruments
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| INS-01 | Custom C instrument | New implementation registers without modifying mixer | Critical | Not met |
+| INS-02 | Data-driven instrument | New preset created without compiling C | Critical | Not met |
+| INS-03 | Multiple synthesis types | Different generators coexist in one session | Critical | Not met |
+| INS-04 | Parameter discovery | Parameters expose names, ranges, units, defaults | Critical | Not met |
+| INS-05 | Polyphony | Multiple simultaneous notes | Critical | Not met |
+| INS-06 | Monophonic mode | Legato and retrigger behavior configurable | High | Not met |
+| INS-07 | Pitch bend | Continuous pitch control | High | Not met |
+| INS-08 | Velocity response | Velocity changes sound as configured | High | Not met |
+| INS-09 | Expression | Modulation, aftertouch, articulation controls | High | Not met |
+| INS-10 | Preset serialization | Save/load produces equivalent behavior | Critical | Not met |
+| INS-11 | Hot reload | Preset changes without restarting application | High | Not met |
+| INS-12 | State preservation | Active voices follow documented reload policy | High | Not met |
+| INS-13 | Version migration | Older preset loads through registered migration | High | Not met |
+| INS-14 | Instrument isolation | One faulty instrument cannot corrupt another's state | Critical | Not met |
+| INS-15 | Voice limits | Predictable behavior at polyphony limit | High | Not met |
+| INS-16 | Offline rendering | Instrument works without hardware | Critical | Not met |
+| INS-17 | Realtime safety | Instrument processing satisfies callback rules | Critical | Not met |
+| INS-18 | Instrument replacement | Change sound without modifying musical events | Critical | Not met |
+
+## Instrument definitions
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| DATA-01 | Text definitions | Instrument can be authored entirely as data | High | Not met |
+| DATA-02 | Binary cooking | Text definition converts to versioned binary | High | Not met |
+| DATA-03 | Round-trip correctness | Cooked instrument behaves equivalently | High | Not met |
+| DATA-04 | Compact storage | Instrument size recorded and budget enforced | High | Not met |
+| DATA-05 | No mandatory samples | Every synthesis backend supports sample-free operation | High | Not met |
+| DATA-06 | Optional samples | Small samples may be used when explicitly requested | High | Not met |
+| DATA-07 | Asset reload | Changed definition reloads safely | High | Not met |
+| DATA-08 | Schema migration | Older definitions migrate through registry | High | Not met |
+| DATA-09 | Diagnostics | Invalid parameter reports exact field and reason | High | Not met |
+| DATA-10 | Standalone packaging | Instrument works from embedded or VFS assets | High | Not met |
+
+## Chip instruments
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| CHIP-01 | Platform-specific synthesis | Each family has its own generator model | High | Not met |
+| CHIP-02 | Unlimited modern polyphony | No mandatory historical channel limits | High | Not met |
+| CHIP-03 | Modern sample rates | Render at 44.1, 48, and 96 kHz | High | Not met |
+| CHIP-04 | Modern effects | Any chip instrument can use normal effects chains | High | Not met |
+| CHIP-05 | Parameter exposure | Chip-specific controls available through standard API | High | Not met |
+| CHIP-06 | Preset portability | Definitions load on all supported platforms | High | Not met |
+| CHIP-07 | Determinism | Identical offline output on same build/platform | High | Not met |
+| CHIP-08 | Reference comparison | Compare characteristic waveforms against reference fixtures | High | Not met |
+| CHIP-09 | Mixed synthesis | Chip and acoustic instruments play together | High | Not met |
+| CHIP-10 | Independent registration | Adding a chip family requires no mixer changes | High | Not met |
+
+## Effects
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| FX-01 | Compressor | Threshold, ratio, attack, release, makeup gain | High | Not met |
+| FX-02 | Reverb | Size/decay, damping, wet/dry | High | Not met |
+| FX-03 | Phaser | Rate, depth, feedback, stages | High | Not met |
+| FX-04 | Flanger | Rate, depth, feedback, wet/dry | High | Not met |
+| FX-05 | Chorus | Rate, depth, voices, wet/dry | High | Not met |
+| FX-06 | Delay | Time, feedback, filtering, wet/dry | High | Not met |
+| FX-07 | Distortion | Drive, tone, output level | High | Not met |
+| FX-08 | Equalizer | Frequency, gain, bandwidth | High | Not met |
+| FX-09 | Limiter | Threshold, release | High | Not met |
+| FX-10 | Arpeggiator | Rate, note order, gate, octave range | High | Not met |
+
+## Routing
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| ROUTE-01 | Linear chains | Multiple effects execute in defined order | High | Not met |
+| ROUTE-02 | Parallel paths | Signals can split and recombine | High | Not met |
+| ROUTE-03 | Auxiliary buses | Multiple instruments share effects | High | Not met |
+| ROUTE-04 | Sidechains | Processor receives independent control signal | High | Not met |
+| ROUTE-05 | Master bus | All output routes through configurable master | High | Not met |
+| ROUTE-06 | Bypass | Effects can be disabled without losing configuration | High | Not met |
+| ROUTE-07 | Hot replacement | Effects graph can change safely during playback | High | Not met |
+| ROUTE-08 | Cycle detection | Invalid instantaneous feedback loops rejected | High | Not met |
+| ROUTE-09 | Latency reporting | Each processor reports processing latency | High | Not met |
+| ROUTE-10 | Tail handling | Reverb and delay tails continue after source stops | High | Not met |
+| ROUTE-11 | Automation | Parameters change without clicks | High | Not met |
+| ROUTE-12 | Graph serialization | Save/load preserves routing and parameters | High | Not met |
+
+## Musical events and sequencing
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| SEQ-01 | Sample-accurate events | Notes begin at correct sample offsets | High | Not met |
+| SEQ-02 | Polyphony | Simultaneous notes retain independent state | High | Not met |
+| SEQ-03 | Tempo changes | Correct timing across tempo map | High | Not met |
+| SEQ-04 | Swing | Configurable swing interpretation | High | Not met |
+| SEQ-05 | Tuplets | Accurate rhythmic scheduling | High | Not met |
+| SEQ-06 | Repeats | Correct performance order | High | Not met |
+| SEQ-07 | Looping | No unintended gaps at loop boundaries | High | Not met |
+| SEQ-08 | Seeking | Correct note/controller state after seek | High | Not met |
+| SEQ-09 | Pause/resume | No stuck notes | High | Not met |
+| SEQ-10 | Instrument changes | Correct sound selection at event boundary | High | Not met |
+| SEQ-11 | Automation | Scheduled parameter changes | High | Not met |
+| SEQ-12 | Deterministic playback | Same events produce same offline result | High | Not met |
+| SEQ-13 | Event processors | Arpeggiators and transposers operate independently | High | Not met |
+| SEQ-14 | Musical time | Exact score-relative timing representation | High | Not met |
+
+## MIDI
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| MIDI-01 | Virtual MIDI input | Inject messages without hardware | High | Not met |
+| MIDI-02 | Virtual MIDI output | Capture outgoing messages | High | Not met |
+| MIDI-03 | MIDI parsing | Correctly decode supported MIDI 1.0 messages | High | Not met |
+| MIDI-04 | MIDI encoding | Correctly serialize supported messages | High | Not met |
+| MIDI-05 | Note mapping | MIDI note events drive instruments | High | Not met |
+| MIDI-06 | Controller mapping | CC messages control exposed parameters | High | Not met |
+| MIDI-07 | Pitch bend | Correct continuous pitch changes | High | Not met |
+| MIDI-08 | Timing | Preserve message timestamps | High | Not met |
+| MIDI-09 | Port enumeration | Discover ports through backend interface | High | Not met |
+| MIDI-10 | Port lifecycle | Open, close, reconnect | High | Not met |
+| MIDI-11 | Device absence | No hardware required for virtual tests | High | Not met |
+| MIDI-12 | Backend independence | Core MIDI tests run identically on all platforms | High | Not met |
+| MIDI-13 | Standard MIDI Files | Import/export supported event sequences | High | Not met |
+| MIDI-14 | Round-trip correctness | Exported MIDI reimports with equivalent events | High | Not met |
+
+## MusicXML
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| XML-01 | Score playback | Parsed score produces musical events | High | Not met |
+| XML-02 | Multiple parts | Parts map to independently configurable instruments | High | Not met |
+| XML-03 | Tempo | Tempo markings affect playback | High | Not met |
+| XML-04 | Dynamics | Dynamic markings influence expression | High | Not met |
+| XML-05 | Articulations | Supported articulations map to instrument controls | High | Not met |
+| XML-06 | Repeats | Correct playback sequence | High | Not met |
+| XML-07 | Transposition | Correct sounding pitch | High | Not met |
+| XML-08 | Chord symbols | Structured harmony remains accessible | High | Not met |
+| XML-09 | Export | Musical document can be written as MusicXML | High | Not met |
+| XML-10 | Round-trip | Supported score semantics survive export/import | High | Not met |
+| XML-11 | Instrument substitution | Same score plays with different instrument catalog | High | Not met |
+| XML-12 | Headless rendering | Score renders to WAV without audio device | High | Not met |
+
+## WAV export
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| WAV-01 | 16-bit PCM | Correct RIFF/WAVE output | High | Not met |
+| WAV-02 | 24-bit PCM | Correct sample packing | High | Not met |
+| WAV-03 | 32-bit float | Correct floating-point output | High | Not met |
+| WAV-04 | Sample rates | Configurable output rates | High | Not met |
+| WAV-05 | Channels | Mono, stereo, multichannel | High | Not met |
+| WAV-06 | Offline rendering | No audio device required | High | Not met |
+| WAV-07 | Faster-than-real-time | Rendering not paced by wall clock | High | Not met |
+| WAV-08 | Determinism | Identical input produces identical output | High | Not met |
+| WAV-09 | Stems | Export individual instrument/bus outputs | High | Not met |
+| WAV-10 | Tail handling | Effects tails included | High | Not met |
+| WAV-11 | Metadata | Correct format and duration information | High | Not met |
+| WAV-12 | Large files | Correct handling or explicit format-limit errors | High | Not met |
+| WAV-13 | Cancellation | Incomplete exports handled safely | High | Not met |
+| WAV-14 | Validation | Independent WAV reader verifies output | High | Not met |
+
+## Sound in games
+
+| | Benchmark | What proves it | Priority | Stands |
+| --- | --- | --- | --- | --- |
+| GAME-01 | One-call playback | Play a sound with minimal setup | High | Not met |
+| GAME-02 | Sound categories | Music, SFX, UI, dialogue | High | Not met |
+| GAME-03 | Category volume | Independent controls | High | Not met |
+| GAME-04 | 3D spatialization | Listener-relative positioning | High | Not met |
+| GAME-05 | Distance attenuation | Configurable attenuation curves | High | Not met |
+| GAME-06 | Panning | Correct stereo placement | High | Not met |
+| GAME-07 | Doppler | Optional velocity-dependent pitch | High | Not met |
+| GAME-08 | Voice priority | Important sounds survive voice exhaustion | High | Not met |
+| GAME-09 | Pause/resume | Configurable category behavior | High | Not met |
+| GAME-10 | Scene transitions | Music can persist across scenes | High | Not met |
+| GAME-11 | Crossfading | Smooth transitions between tracks | High | Not met |
+| GAME-12 | Streaming | Long music plays without full-file loading | High | Not met |
+| GAME-13 | Silent mode | Game audio progresses without a device | High | Not met |
+| GAME-14 | Device loss | Recover without crashing | High | Not met |
+| GAME-15 | Settings persistence | Audio preferences survive restart | High | Not met |
+| GAME-16 | Custom mixer | Replace default routing without abandoning facade | High | Not met |
+
+## Budgets
+
+Measured by `tb_bench` and by tests, on the hardware we own.
+
+| What | Target | Stands |
+| --- | --- | --- |
+| Internal format | 32-bit float | Not met |
+| Rates | 44.1, 48 and 96 kHz; 48 kHz unless told otherwise | Not met |
+| Blocks | 64 to 2048 frames; 256 unless told otherwise | Not met |
+| Voices at once | 256 | Not met |
+| Instruments at once | 64 | Not met |
+| Time to process a block | Below half of what the block lasts, in the worst case measured | Not met |
+| Allocations and waits in the callback | None | Not met |
+| A synthesized preset | Under 64 KB | Not met |
+| A chip preset | Under 16 KB | Not met |
+| The catalog | Under 10 MB, with no library of samples to fetch | Not met |
+
+Workloads to measure: 256 oscillators; 64 voices with filters and modulation; 128 chip voices; 32
+modeled strings; 64 channels of three effects; 128 placed sources; 32 streams; 100,000 events; a
+piece of five minutes rendered; 1,000 presets loaded. Each gives its time, its worst block, its
+memory and its allocations.
+
+## The catalog
+
+Each instrument has a phrase of its own, rendered by a test that checks pitch, envelope and its
+articulations, and kept as a file to be listened to.
+
+| Instrument | What it must do | Stands |
+| --- | --- | --- |
+| Jazz guitar | Pluck, natural decay, a tone that follows velocity, damping, vibrato, legato, pickup and tone | Not met |
+| Electric guitar, overdriven | Drive, sustain, pickup, vibrato, bends, palm muting, power chords; an amplifier and a cabinet that can be replaced | Not met |
+| Lead guitar, distorted | More gain, sustained leads, legato, bends, vibrato, control of noise | Not met |
+| Bass guitar, clean | Low end, pluck, fingers, mutes, slides, velocity, controlled decay | Not met |
+| Jazz drums | Kick, snare, closed and open hi-hat, ride and its bell, crash, toms, cross-stick, brushes; choke groups | Not met |
+| Lead synthesizer, jazz fusion | A smooth, singing tone, bends, vibrato, legato, a moving filter, chorus and delay | Not met |
+| Commodore 64 | Pulse, saw, triangle, noise and its filter | Not met |
+| Game Boy | Duty cycles, wave tables, noise | Not met |
+| NES | Pulse, triangle, noise and DPCM | Not met |
+| SNES | Small samples as its BRR kept them, with pitch modulation | Not met |
+| Sega Genesis | Four-operator FM, and PSG voices | Not met |
+| MS-DOS | The speaker, and two- and four-operator FM | Not met |
+
+## The programs that prove it
+
+Each uses the library as an outside project does.
+
+| Program | What it proves | Stands |
+| --- | --- | --- |
+| Headless synthesizer | An instrument loaded, played and written to WAV | Not met |
+| Chiptune composer | Chip instruments and effects together, an arrangement saved and loaded | Not met |
+| MusicXML player | A score played, rendered and written again | Not met |
+| Game sound | Places in space, music, priorities, volumes, crossfades, pause, a device that goes | Not met |
+| Instrument workshop | Parameters shown and edited, notes played, presets reloaded, WAV written | Not met |
+| One small synthesizer, three ways | From primitives, on the productivity layer, and with its oscillator and mixing replaced: the same music, about half the code, within 5% of the time | Not met |

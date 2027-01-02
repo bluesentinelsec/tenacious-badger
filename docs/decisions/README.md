@@ -82,3 +82,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0065](0065-applications-and-games.md) | `badger new --type app` makes a desktop application and `--type game` a game; the manifest of both is of the type `app`, and one loop runs them |
 | [0066](0066-code-in-c-is-not-hot-reloaded.md) | A program's code in C is built and started again when it changes; replacing code while a program runs is Ruby's |
 | [0067](0067-musicxml.md) | MusicXML 4.0 is read in two layers, with exact time, strictly, by tables made from the W3C's schema; it neither draws nor plays |
+| [0068](0068-the-sound-engine.md) | The runtime makes sound: instruments as registered generators and data, effects as a graph, musical events as the common language, one engine live and offline |
