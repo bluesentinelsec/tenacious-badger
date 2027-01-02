@@ -18,6 +18,8 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **XML is read.** `badger/xml.h` has a reader that reports markup as it parses, and a document in
   an arena, in UTF-8 or UTF-16, strict and safe with files nobody vouches for
   ([serialization](serialization.md#xml)).
+- **XML is written**, by elements or from a document that was read: escaped, checked, compact or
+  indented ([serialization](serialization.md#writing-xml)).
 - **MusicXML is read, strictly.** `badger/musicxml.h` reads the parts, the instruments, the
   measures, the metadata and the notes of a `.musicxml` or `.mxl` file: in exact time, with the
   pitch that is written and the one that sounds, the keys, time signatures and clefs that hold, the

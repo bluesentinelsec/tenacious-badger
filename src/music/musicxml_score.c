@@ -44,6 +44,7 @@ tb_musicxml_result tb_mx_parse(const void *bytes, size_t length, size_t max_leng
         break;
     case TB_XML_INVALID:
     case TB_XML_MALFORMED:
+    case TB_XML_OUTPUT_FAILED: /* Of writing, and never of this. */
         break;
     }
     (void)tb_mx_fail_file(error, result, fault, found.reason);

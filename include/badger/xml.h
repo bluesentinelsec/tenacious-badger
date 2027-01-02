@@ -1,14 +1,17 @@
 /** @file xml.h
- * @brief XML 1.0 (fifth edition): a reader that reports markup as it parses,
- * and a document built from it in an arena.
+ * @brief XML 1.0 (fifth edition): a reader that reports markup as it parses, a
+ * document built from it in an arena, and a writer.
  *
- * MusicXML and many formats that tools exchange are XML. Two ways in:
+ * MusicXML and many formats that tools exchange are XML. Two ways in,
+ * and one way out:
  *
  * - **A reader** (the primitive) walks a UTF-8 text and reports each tag,
  *   text, comment and instruction as an event. It never copies the text.
  * - **A document** (tb_xml_parse(), built from the reader) takes the bytes of
  *   a file, in UTF-8 or UTF-16, and holds them as nodes in an arena of the
  *   caller's, with references decoded. It does not borrow the bytes.
+ * - **A writer** (tb_xml_writer_create()) writes elements to a stream, compact
+ *   or indented, and can write a whole document. What it writes, both read.
  *
  * @code
  * const tb_xml_document *document = NULL;
@@ -38,7 +41,7 @@
  * process.
  *
  * @par Threading
- * A reader is externally synchronized. A document is immutable once parsed:
+ * A reader and a writer are externally synchronized. A document is immutable once parsed:
  * its accessors are thread-safe, for as long as its arena is neither reset
  * nor destroyed. Separate parses share nothing.
  */
@@ -48,13 +51,14 @@
 #include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/arena.h"
+#include "badger/stream.h"
 #include "badger/text.h"
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-/** @brief Why reading failed. */
+/** @brief Why reading or writing failed. */
 typedef enum tb_xml_result
 {
     TB_XML_OK,                  /**< Success. */
@@ -66,7 +70,8 @@ typedef enum tb_xml_result
     TB_XML_BAD_ENCODING,        /**< The bytes are not text in the encoding they claim. */
     TB_XML_TRUNCATED,           /**< The text ends before the document does. */
     TB_XML_MALFORMED,           /**< The text is not XML; the error says where and why. */
-    TB_XML_UNSUPPORTED          /**< The text may be XML, of a kind that is not read here. */
+    TB_XML_UNSUPPORTED,         /**< The text may be XML, of a kind that is not read here. */
+    TB_XML_OUTPUT_FAILED        /**< A writer's stream refused what it was given. */
 } tb_xml_result;
 
 /** @brief What a document keeps beside elements and their text. None by default. */
@@ -453,6 +458,137 @@ TB_API bool tb_xml_find_attribute(const tb_xml_document *document, tb_xml_node n
  */
 TB_API size_t tb_xml_locate(const tb_xml_document *document, tb_xml_node node, size_t *line,
                             size_t *column);
+
+/* -------------------------------------------------------------------------
+ * Writing.
+ * ------------------------------------------------------------------------- */
+
+/** @brief How a writer lays out its text. */
+typedef enum tb_xml_style
+{
+    TB_XML_COMPACT, /**< Nothing that is not asked for: the fewest bytes, and the exact content. */
+    /** An element per line, indented two spaces a level, for people to read and to compare. An
+     * element whose text comes before its elements is left on its line; one whose text comes after
+     * has space added before it, so a text with elements in it is written compact. */
+    TB_XML_INDENTED
+} tb_xml_style;
+
+/** @brief A writer of one document to a stream. Opaque. */
+typedef struct tb_xml_writer tb_xml_writer;
+
+/**
+ * @brief Create a writer of one document, in UTF-8.
+ *
+ * It holds the text in a buffer of its own, and passes it to the sink when
+ * that fills and at tb_xml_writer_finish().
+ *
+ * @code
+ * tb_xml_write_declaration(writer);
+ * tb_xml_write_begin(writer, TB_TEXT("note"));
+ * tb_xml_write_attribute(writer, TB_TEXT("default-x"), TB_TEXT("80"));
+ * tb_xml_write_element(writer, TB_TEXT("duration"), TB_TEXT("4"));
+ * tb_xml_write_end(writer);
+ * result = tb_xml_writer_finish(writer);
+ * @endcode
+ *
+ * **The first failure is kept.** Every later call does nothing and returns
+ * it, and so does the finish, so a program may check only that. What fails is
+ * what it is given: a name that is none, a character that XML does not hold,
+ * a sink that refuses. Calls in an order that makes no document (an end with
+ * nothing open, text or a second element beside the root) are a contract
+ * violation.
+ * @param sink Required open stream that can write; borrowed, and must stay open until the writer
+ * is destroyed.
+ * @param style How to lay out the text.
+ * @param allocator Where the writer's memory comes from, copied; NULL for the heap.
+ * @param[out] writer Required; the writer, the caller's to release with tb_xml_writer_destroy();
+ * NULL on failure.
+ * @return OK, or NO_MEMORY.
+ */
+TB_API tb_xml_result tb_xml_writer_create(tb_stream *sink, tb_xml_style style,
+                                          const tb_allocator *allocator, tb_xml_writer **writer);
+
+/** @brief Release a writer, without writing what it holds. @param writer A writer, or NULL. */
+TB_API void tb_xml_writer_destroy(tb_xml_writer *writer);
+
+/** @brief Write `<?xml version="1.0" encoding="UTF-8"?>`. @param writer Required; nothing is
+ * written yet. @return OK, or the failure kept. */
+TB_API tb_xml_result tb_xml_write_declaration(tb_xml_writer *writer);
+
+/**
+ * @brief Write a DOCTYPE. @param writer Required; before the root element, and once.
+ * @param doctype Required; its name, and its system identifier where it has a public one.
+ * @return OK; INVALID for a name that is none, and for identifiers XML does not allow.
+ */
+TB_API tb_xml_result tb_xml_write_doctype(tb_xml_writer *writer, const tb_xml_doctype *doctype);
+
+/** @brief Begin an element. @param writer Required. @param name Its name, as tb_xml_is_name() has
+ * it. @return OK; INVALID for another; NO_MEMORY; or the failure kept. */
+TB_API tb_xml_result tb_xml_write_begin(tb_xml_writer *writer, tb_text name);
+
+/**
+ * @brief Write an attribute of the element just begun, before anything that it holds.
+ * @param writer Required. @param name A name. @param value Any text, which is escaped.
+ * @return OK; INVALID for a name that is none or that the element has already, and for a value
+ * that XML cannot hold; NO_MEMORY; or the failure kept.
+ */
+TB_API tb_xml_result tb_xml_write_attribute(tb_xml_writer *writer, tb_text name, tb_text value);
+
+/** @brief Write text inside the innermost element, escaped; empty text is nothing.
+ * @param writer Required. @param text UTF-8. @return OK; INVALID for text that is not UTF-8 or has
+ * a character that XML cannot hold, as most control characters are; or the failure kept. */
+TB_API tb_xml_result tb_xml_write_text(tb_xml_writer *writer, tb_text text);
+
+/** @brief End the innermost element. @param writer Required. @return OK, or the failure kept. */
+TB_API tb_xml_result tb_xml_write_end(tb_xml_writer *writer);
+
+/** @brief Write a whole element that holds only text, as `<step>C</step>` does.
+ * @param writer Required. @param name Its name. @param text Its text; `<step/>` for none.
+ * @return As tb_xml_write_begin() and tb_xml_write_text(). */
+TB_API tb_xml_result tb_xml_write_element(tb_xml_writer *writer, tb_text name, tb_text text);
+
+/** @brief Write a comment. @param writer Required. @param text Its text.
+ * @return OK; INVALID for what a comment cannot hold: `--`, a `-` at its end, a carriage return,
+ * and what no text can; or the failure kept. */
+TB_API tb_xml_result tb_xml_write_comment(tb_xml_writer *writer, tb_text text);
+
+/**
+ * @brief Write a processing instruction. @param writer Required.
+ * @param target A name, other than `xml`. @param text What it says, or empty.
+ * @return OK; INVALID for a target that is none, and for text with `?>` or a carriage return in it
+ * or white space before it; or the failure kept.
+ */
+TB_API tb_xml_result tb_xml_write_instruction(tb_xml_writer *writer, tb_text target, tb_text text);
+
+/**
+ * @brief Write a node of a document, and everything inside it, without recursion.
+ *
+ * Text that stands between elements is never given space, whatever the style.
+ * @param writer Required; where the node may come: text, inside an element.
+ * @param document Required. @param node A node of it, or #TB_XML_NO_NODE for the root element and
+ * what is beside it.
+ * @return OK, or a failure.
+ */
+TB_API tb_xml_result tb_xml_write_node(tb_xml_writer *writer, const tb_xml_document *document,
+                                       tb_xml_node node);
+
+/**
+ * @brief Write a whole document: a declaration, its DOCTYPE and its nodes.
+ *
+ * Read again, it is the same document: each node with its name, its
+ * attributes in their order, and its text.
+ * @param writer Required; nothing is written yet. @param document Required.
+ * @return OK, or a failure. The document is not finished: tb_xml_writer_finish() does that.
+ */
+TB_API tb_xml_result tb_xml_write_document(tb_xml_writer *writer, const tb_xml_document *document);
+
+/**
+ * @brief Finish the document, and pass the rest of it to the sink. In the
+ * indented style it ends with a line break.
+ * @param writer Required; unless it has failed, its root element must be written and ended.
+ * @return OK; OUTPUT_FAILED when the sink refused any of it; or the failure kept.
+ */
+TB_API tb_xml_result tb_xml_writer_finish(tb_xml_writer *writer);
 
 /**
  * @brief Name a result, for a log or a message: "malformed data", "too deep".

@@ -269,6 +269,7 @@ set(TB_TEST_CASE_SOURCES
     serialize/json_writer_test.c
     serialize/xml_document_test.c
     serialize/xml_reader_test.c
+    serialize/xml_writer_test.c
     music/musicxml_attributes_test.c
     music/musicxml_chords_test.c
     music/musicxml_fuzz_test.c

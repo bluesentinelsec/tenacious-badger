@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3696 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3710 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2443,7 +2443,7 @@ JSON (RFC 8259): a reader that reports values as it parses, a document tree buil
 
 ### `badger/xml.h`
 
-XML 1.0 (fifth edition): a reader that reports markup as it parses, and a document built from it in an arena.
+XML 1.0 (fifth edition): a reader that reports markup as it parses, a document built from it in an arena, and a writer.
 
 - `void tb_xml_locate_in(tb_text text, size_t offset, size_t *line, size_t *column)`: The line and the column of a place in a text
 - `bool tb_xml_is_name(tb_text text)`: Whether a text is a name as XML has them
@@ -2471,6 +2471,20 @@ XML 1.0 (fifth edition): a reader that reports markup as it parses, and a docume
 - `void tb_xml_attribute_at(document, node, index, name, value)`: An attribute by position, in the order written
 - `bool tb_xml_find_attribute(document, node, name, value)`: Find an attribute by name
 - `size_t tb_xml_locate(document, node, line, column)`: Where a node begins in the text
+- `tb_xml_result tb_xml_writer_create(sink, style, allocator, writer)`: Create a writer of one document, in UTF-8
+- `void tb_xml_writer_destroy(tb_xml_writer *writer)`: Release a writer, without writing what it holds
+- `tb_xml_result tb_xml_write_declaration(tb_xml_writer *writer)`: Write `<?xml version="1.0" encoding="UTF-8"?>`
+- `tb_xml_result tb_xml_write_doctype(tb_xml_writer *writer, const tb_xml_doctype *doctype)`: Write a DOCTYPE
+- `tb_xml_result tb_xml_write_begin(tb_xml_writer *writer, tb_text name)`: Begin an element
+- `tb_xml_result tb_xml_write_attribute(tb_xml_writer *writer, tb_text name, tb_text value)`: Write an attribute of the element just begun, before anything that it holds
+- `tb_xml_result tb_xml_write_text(tb_xml_writer *writer, tb_text text)`: Write text inside the innermost element, escaped
+- `tb_xml_result tb_xml_write_end(tb_xml_writer *writer)`: End the innermost element
+- `tb_xml_result tb_xml_write_element(tb_xml_writer *writer, tb_text name, tb_text text)`: Write a whole element that holds only text
+- `tb_xml_result tb_xml_write_comment(tb_xml_writer *writer, tb_text text)`: Write a comment
+- `tb_xml_result tb_xml_write_instruction(tb_xml_writer *writer, tb_text target, tb_text text)`: Write a processing instruction
+- `tb_xml_result tb_xml_write_node(writer, document, node)`: Write a node of a document
+- `tb_xml_result tb_xml_write_document(tb_xml_writer *writer, const tb_xml_document *document)`: Write a whole document
+- `tb_xml_result tb_xml_writer_finish(tb_xml_writer *writer)`: Finish the document
 - `const char *tb_xml_result_name(tb_xml_result result)`: Name a result
 
 ### `badger/data.h`
