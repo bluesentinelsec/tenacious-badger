@@ -55,6 +55,9 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **A key may be answered between frames.** A program that sets `prompt_events` has its window's
   events as they come, and not only as a frame begins: what a key plays is then heard without
   waiting for a frame ([applications](applications.md)).
+- **MusicXML is written.** `badger/musicxml_write.h` writes a score that was read back as it was, and
+  a draft, which is a score as arrays that a program fills in or changes, as `.musicxml` or `.mxl`.
+  What it writes is checked against the schema first ([music](music.md#writing-a-score)).
 - **A score is played by instruments.** `badger/score.h` performs a MusicXML score: dynamics,
   hairpins, articulations, slurs, bends, ornaments, tremolos, grace notes, fermatas and the pedal,
   by the instruments that it asks for or by others ([music](music.md#a-score-played-by-instruments)).

@@ -302,6 +302,45 @@ name, or else its place on the staff.
 Not played yet: dynamics within a note that is held, accidentals over ornaments, caesuras, and a
 fermata over a barline.
 
+## Writing a score
+
+`badger/musicxml_write.h` writes scores as MusicXML 4.0, as `.musicxml` text or as an `.mxl` archive.
+
+**A score that was read** is written back whole by `tb_musicxml_write()`, with its layout and all that
+badger does not read:
+
+```c
+tb_musicxml_write(score, TB_MUSICXML_FILE_COMPRESSED, &file);
+```
+
+**A draft** is a score that a program owns: arrays of the same structures that reading gives. Take one
+of a score and change it, or fill one in:
+
+```c
+tb_musicxml_note notes[] = {
+    {.step = 'C', .octave = 4, .duration = {1, 1}},
+    {.step = 'E', .octave = 4, .onset = {1, 1}, .duration = {3, 1}},
+};
+tb_musicxml_measure measure = {.length = {4, 1}};
+tb_musicxml_draft_part part = {.name = TB_TEXT("Voice"), .notes = notes, .note_count = 2};
+tb_musicxml_draft draft = {.parts = &part, .part_count = 1, .measures = &measure, .measure_count = 1};
+tb_musicxml_write_draft(&draft, TB_MUSICXML_FILE_PLAIN, &file, &error);
+```
+
+- **Times are exact**, as they are read. Divisions, `backup`, `forward` and the order of elements are
+  worked out. A note that says nothing of how it is drawn is drawn as it lasts: three quarters as a
+  dotted half.
+- **Fields are what is written.** What no field holds (beams, stems, placements, the steps of a bend)
+  is copied from the element that a thing was read from, while the draft has its `source`. Without it
+  such things are left out, and what cannot be written without them is refused.
+- **Nothing wrong is written.** The text is read again, strictly, before any of it is passed on. An
+  error says what is wrong and where.
+
+A draft has what badger reads of a score and no more: the layout of pages and systems, figured bass,
+the drawing of a barline that has no repeat, ending or fermata, and what the file tells a synthesizer
+are left out. A program that opens the score draws it by its own rules, beams included. Notation is written from notation: a piece that was only
+recorded, or played as MIDI, has no spelling or voices to write, and none are guessed.
+
 ## What a part must be
 
 Beyond the schema, each part must be in the part list, and come once. Parts with different counts of

@@ -177,7 +177,7 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"json", name_of_json, TB_JSON_OUTPUT_FAILED},
         {"library", name_of_library, TB_LIBRARY_NO_MEMORY},
         {"log", name_of_log, TB_LOG_OS_ERROR},
-        {"musicxml", name_of_musicxml, TB_MUSICXML_TOO_LARGE},
+        {"musicxml", name_of_musicxml, TB_MUSICXML_OUTPUT_FAILED},
         {"package", name_of_package, TB_PACKAGE_NO_MEMORY},
         {"path", name_of_path, TB_PATH_TOO_LARGE},
         {"sound_graph", name_of_sound_graph, TB_SOUND_GRAPH_OUTPUT_FAILED},

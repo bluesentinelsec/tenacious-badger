@@ -226,8 +226,8 @@ Each part knows only those it is built on.
 | XML-06 | Repeats | Correct playback sequence | High | Met: `score.a_repeat_is_played_out`, `musicxml_order` tests |
 | XML-07 | Transposition | Correct sounding pitch | High | Met: `score.notes_are_played_as_they_sound` |
 | XML-08 | Chord symbols | Structured harmony remains accessible | High | Met: `musicxml_chords` tests |
-| XML-09 | Export | Musical document can be written as MusicXML | High | Not met |
-| XML-10 | Round-trip | Supported score semantics survive export/import | High | Not met |
+| XML-09 | Export | Musical document can be written as MusicXML | High | Met: `tb_musicxml_write()`, `tb_musicxml_write_draft()`; `musicxml_write.*`, of a score that was read and of one made from nothing |
+| XML-10 | Round-trip | Supported score semantics survive export/import | High | Met: `musicxml_write.a_score_comes_back_the_same` compares everything that is read of a score, in both kinds of file; `musicxml_write.a_change_is_written` |
 | XML-11 | Instrument substitution | Same score plays with different instrument catalog | High | Met: `score.a_band_is_made_for_a_score_and_plays_it` |
 | XML-12 | Headless rendering | Score renders to WAV without audio device | High | Not met |
 

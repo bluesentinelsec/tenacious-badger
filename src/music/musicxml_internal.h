@@ -177,6 +177,9 @@ bool tb_mx_place_changes(const tb_musicxml_score *score, tb_mx_changes *changes,
 /* Which note type a name is; none for a name that is none. */
 tb_musicxml_note_type tb_mx_type_of(tb_text name);
 
+/* The name of a note type; empty for none. */
+tb_text tb_mx_type_name(tb_musicxml_note_type type);
+
 /* How much of each thing the music of a part has. */
 typedef struct tb_mx_counts
 {

@@ -702,8 +702,8 @@ tb_musicxml_result tb_musicxml_validate(const tb_xml_document *document,
 
 const char *tb_musicxml_result_name(tb_musicxml_result result)
 {
-    static const char *const names[] = {"ok", "no memory", "invalid score", "unsupported",
-                                        "too large"};
+    static const char *const names[] = {"ok",          "no memory", "invalid score",
+                                        "unsupported", "too large", "output failed"};
     const size_t index = (size_t)result;
     return index < sizeof(names) / sizeof(names[0]) ? names[index] : "unknown result";
 }
