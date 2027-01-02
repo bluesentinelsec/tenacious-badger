@@ -74,7 +74,7 @@ static void play(const tb_instrument_preset *preset, float rate, float note, siz
     for (size_t at = 0; at < frames; at += block)
     {
         const size_t count = block < frames - at ? block : frames - at;
-        tb_music_event events[2] = {{TB_MUSIC_NOTE_ON}};
+        tb_music_event events[2] = TB_ZERO;
         size_t event_count = 0;
         if (at == 0)
         {
@@ -314,7 +314,7 @@ TB_TEST(chip, chips_play_many_notes_and_through_effects)
     tb_instrument_preset *preset = NULL;
     tb_instrument *instrument = NULL;
     tb_instrument_status status = TB_ZERO;
-    tb_music_event chord[32] = {{TB_MUSIC_NOTE_ON}};
+    tb_music_event chord[32] = TB_ZERO;
     TB_TEST_REQUIRE(tb_instrument_preset_create(types, "gameboy", NULL, &preset) ==
                     TB_INSTRUMENT_OK);
     TB_TEST_REQUIRE(tb_instrument_preset_add_effect(preset, types, "chorus", "chorus") ==
