@@ -81,6 +81,13 @@ set(TB_AUDIO_DEVICE_SOURCES
 target_sources(badger PRIVATE ${TB_AUDIO_DEVICE_SOURCES})
 target_sources(badger_static PRIVATE ${TB_AUDIO_DEVICE_SOURCES})
 
+# MIDI ports: winmm.dll, loaded at run time, behind the front in src/midi.
+# They are built on the foundation modules, as windowing is.
+set(TB_MIDI_PORT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/midi.c"
+    CACHE INTERNAL "Selected MIDI port sources")
+target_sources(badger PRIVATE ${TB_MIDI_PORT_SOURCES})
+target_sources(badger_static PRIVATE ${TB_MIDI_PORT_SOURCES})
+
 # The shader compilers: DXC, loaded at run time and called through COM, and
 # D3DCompiler, part of Windows, loaded from the system directory. They are
 # built on the foundation modules, as windowing is, so they are not part of

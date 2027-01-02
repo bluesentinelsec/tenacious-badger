@@ -15,6 +15,7 @@
 #include "badger/gamepad.h"
 #include "badger/library.h"
 #include "badger/message_box.h"
+#include "badger/midi_port.h"
 #include "badger/platform.h"
 #include "badger/process.h"
 #include "badger/random.h"
@@ -120,6 +121,13 @@ TB_TEST(platform_default, tb_dxc_release)
 TB_TEST(platform_default, tb_dxc_version)
 {
     (void)tb_dxc_version(NULL);
+}
+
+TB_TEST(platform_default, tb_midi_system_open)
+{
+    tb_midi_system *system = NULL;
+
+    (void)tb_midi_system_open(NULL, &system, NULL);
 }
 
 TB_TEST(platform_default, tb_audio_system_open)

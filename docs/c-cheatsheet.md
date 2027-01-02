@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3614 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3648 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4416,6 +4416,60 @@ The instruments that come with the engine: guitars, a bass, drums, keys, synthes
 Low latency: how soon a frame shows the input it was made from.
 
 - `const tb_latency_reducer *tb_latency_reflex(void)`: NVIDIA Reflex
+
+### `badger/midi.h`
+
+MIDI 1.0 messages: read from the bytes of a port, and written as them.
+
+- `bool tb_midi_parser_take(parser, byte, time, message)`: Take the next byte that came
+- `size_t tb_midi_encode(const tb_midi_message *message, uint8_t *bytes, size_t room)`: Write a message as bytes, its first byte always among them
+- `tb_midi_message tb_midi_note_on(uint8_t channel, uint8_t key, uint8_t velocity)`: A key is pressed
+- `tb_midi_message tb_midi_note_off(uint8_t channel, uint8_t key)`: A key is let go
+- `tb_midi_message tb_midi_control(uint8_t channel, uint8_t controller, uint8_t value)`: A controller moves
+- `tb_midi_message tb_midi_bend(uint8_t channel, uint16_t value)`: The pitch wheel moves
+- `const char *tb_midi_kind_name(tb_midi_kind kind)`: What a kind is called
+
+### `badger/midi_file.h`
+
+Standard MIDI Files, read as sequences (badger/sequence.h) and written from them.
+
+- `tb_sequence_result tb_midi_file_read(bytes, length, allocator, sequence, error)`: Read a file
+- `tb_sequence_result tb_midi_file_write(sequence, sink, lost)`: Write a file of format 1
+
+### `badger/midi_map.h`
+
+Makes musical events of MIDI messages, so that a keyboard plays an instrument.
+
+- `tb_midi_map *tb_midi_map_create(options, allocator)`: Make a map
+- `void tb_midi_map_destroy(tb_midi_map *map)`: Release a map
+- `void tb_midi_map_bind(map, controller, parameter, low, high)`: Let a controller move a parameter, in place of what it did
+- `void tb_midi_map_unbind(tb_midi_map *map, uint8_t controller)`: Let a controller do what it does by itself again
+- `size_t tb_midi_map_take(map, message, frame, events, room)`: Take a message
+- `size_t tb_midi_map_reset(tb_midi_map *map, uint32_t frame, tb_music_event *events, size_t room)`: Let go of every note and put every control at rest
+
+### `badger/midi_port.h`
+
+MIDI ports: the keyboards, controllers and synthesizers that are plugged in, and virtual ones that a program makes for itself.
+
+- `tb_midi_result tb_midi_system_open(allocator, system, error)`: Open the ports of this computer
+- `tb_midi_system *tb_midi_system_create(backend, native, allocator)`: Make a system of a backend
+- `void tb_midi_system_close(tb_midi_system *system)`: Close a system
+- `size_t tb_midi_system_list(system, direction, ports, room)`: Say which ports there are
+- `tb_midi_result tb_midi_input_open(system, id, input, error)`: Open an input
+- `void tb_midi_input_close(tb_midi_input *input)`: Close an input
+- `bool tb_midi_input_take(tb_midi_input *input, tb_midi_message *message)`: Take the next message that came
+- `bool tb_midi_input_check(tb_midi_input *input)`: See whether an input's device is there
+- `size_t tb_midi_input_lost(const tb_midi_input *input)`: How many bytes were lost, since nothing took them in time
+- `tb_midi_result tb_midi_output_open(system, id, output, error)`: Open an output
+- `void tb_midi_output_close(tb_midi_output *output)`: Close an output
+- `tb_midi_result tb_midi_output_send(tb_midi_output *output, const tb_midi_message *message)`: Send a message, now
+- `bool tb_midi_output_check(tb_midi_output *output)`: See whether an output's device is there
+- `tb_midi_system *tb_midi_system_create_virtual(const tb_allocator *allocator)`: Make a system of virtual ports
+- `bool tb_midi_virtual_add(tb_midi_system *system, tb_midi_direction direction, const char *name)`: Plug in a virtual port
+- `bool tb_midi_virtual_remove(system, direction, name)`: Unplug a virtual port
+- `bool tb_midi_virtual_play(system, name, message)`: Play a virtual input
+- `bool tb_midi_virtual_hear(tb_midi_system *system, const char *name, tb_midi_message *message)`: Hear what was sent to a virtual output
+- `const char *tb_midi_result_name(tb_midi_result result)`: What a result is called
 
 ### `badger/music_event.h`
 

@@ -12,6 +12,7 @@
 #include "badger/json.h"
 #include "badger/library.h"
 #include "badger/log.h"
+#include "badger/midi_port.h"
 #include "badger/musicxml.h"
 #include "badger/package.h"
 #include "badger/path.h"
@@ -70,6 +71,11 @@ static const char *name_of_sound_graph(int result)
 static const char *name_of_event_processor(int result)
 {
     return tb_event_processor_result_name((tb_event_processor_result)result);
+}
+
+static const char *name_of_midi(int result)
+{
+    return tb_midi_result_name((tb_midi_result)result);
 }
 
 static const char *name_of_sequence(int result)
@@ -170,6 +176,7 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"path", name_of_path, TB_PATH_TOO_LARGE},
         {"sound_graph", name_of_sound_graph, TB_SOUND_GRAPH_OUTPUT_FAILED},
         {"event_processor", name_of_event_processor, TB_EVENT_PROCESSOR_NOT_FOUND},
+        {"midi", name_of_midi, TB_MIDI_FAILED},
         {"sequence", name_of_sequence, TB_SEQUENCE_OUTPUT_FAILED},
         {"stream", name_of_stream, TB_STREAM_OS_ERROR},
         {"system", name_of_system, TB_SYSTEM_OS_ERROR},

@@ -199,20 +199,20 @@ Each part knows only those it is built on.
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| MIDI-01 | Virtual MIDI input | Inject messages without hardware | High | Not met |
-| MIDI-02 | Virtual MIDI output | Capture outgoing messages | High | Not met |
-| MIDI-03 | MIDI parsing | Correctly decode supported MIDI 1.0 messages | High | Not met |
-| MIDI-04 | MIDI encoding | Correctly serialize supported messages | High | Not met |
-| MIDI-05 | Note mapping | MIDI note events drive instruments | High | Not met |
-| MIDI-06 | Controller mapping | CC messages control exposed parameters | High | Not met |
-| MIDI-07 | Pitch bend | Correct continuous pitch changes | High | Not met |
-| MIDI-08 | Timing | Preserve message timestamps | High | Not met |
-| MIDI-09 | Port enumeration | Discover ports through backend interface | High | Not met |
-| MIDI-10 | Port lifecycle | Open, close, reconnect | High | Not met |
-| MIDI-11 | Device absence | No hardware required for virtual tests | High | Not met |
-| MIDI-12 | Backend independence | Core MIDI tests run identically on all platforms | High | Not met |
-| MIDI-13 | Standard MIDI Files | Import/export supported event sequences | High | Not met |
-| MIDI-14 | Round-trip correctness | Exported MIDI reimports with equivalent events | High | Not met |
+| MIDI-01 | Virtual MIDI input | Inject messages without hardware | High | Met: `midi_port.a_virtual_keyboard_is_played_and_heard`, `midi_play` |
+| MIDI-02 | Virtual MIDI output | Capture outgoing messages | High | Met: `midi_port.a_virtual_output_keeps_what_is_sent` |
+| MIDI-03 | MIDI parsing | Correctly decode supported MIDI 1.0 messages | High | Met: `midi.every_message_is_written_and_read_back`, `midi.a_first_byte_need_not_be_sent_again`, `midi.any_bytes_are_taken` |
+| MIDI-04 | MIDI encoding | Correctly serialize supported messages | High | Met: `midi.every_message_is_written_and_read_back` |
+| MIDI-05 | Note mapping | MIDI note events drive instruments | High | Met: `midi_play.keys_sound_while_they_are_held`, `midi_map.keys_become_notes` |
+| MIDI-06 | Controller mapping | CC messages control exposed parameters | High | Met: `midi_play.a_controller_turns_a_knob_of_the_instrument` |
+| MIDI-07 | Pitch bend | Correct continuous pitch changes | High | Met: `midi_play.one_channel_bends_and_another_holds`, `midi_map.each_channel_bends_its_own_notes` |
+| MIDI-08 | Timing | Preserve message timestamps | High | Met: `midi_port.a_virtual_keyboard_is_played_and_heard` |
+| MIDI-09 | Port enumeration | Discover ports through backend interface | High | Met: `midi_port.the_ports_of_this_computer_are_listed_and_opened`, and the virtual ones |
+| MIDI-10 | Port lifecycle | Open, close, reconnect | High | Met: `midi_port.a_device_that_goes_is_opened_again_when_it_is_back` |
+| MIDI-11 | Device absence | No hardware required for virtual tests | High | Met: every `midi` test, which needs no device |
+| MIDI-12 | Backend independence | Core MIDI tests run identically on all platforms | High | Met: the same `midi` tests run on Windows, Linux and macOS |
+| MIDI-13 | Standard MIDI Files | Import/export supported event sequences | High | Met: `midi_file.a_file_becomes_a_sequence`, `midi_file.what_is_written_reads_back_the_same` |
+| MIDI-14 | Round-trip correctness | Exported MIDI reimports with equivalent events | High | Met: `midi_file.what_is_written_reads_back_the_same` |
 
 ## MusicXML
 

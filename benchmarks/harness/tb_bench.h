@@ -362,6 +362,9 @@ void tb_bench_dsp(tb_bench *bench);
 void tb_bench_effect(tb_bench *bench);
 /** @brief Benchmarks of making a sequence ready and playing it. */
 void tb_bench_sequence(tb_bench *bench);
+
+/** @brief Benchmarks of MIDI messages and files. */
+void tb_bench_midi(tb_bench *bench);
 /** @brief Benchmarks of a mixer of 64 channels. */
 void tb_bench_sound_graph(tb_bench *bench);
 

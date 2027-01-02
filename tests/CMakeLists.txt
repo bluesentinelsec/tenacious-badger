@@ -197,6 +197,11 @@ set(TB_TEST_CASE_SOURCES
     effects/effect_test.c
     effects/sound_graph_test.c
     instruments/catalog_test.c
+    midi/midi_file_test.c
+    midi/midi_map_test.c
+    midi/midi_play_test.c
+    midi/midi_port_test.c
+    midi/midi_test.c
     sequence/event_processor_test.c
     sequence/sequence_file_test.c
     sequence/sequence_test.c
@@ -557,7 +562,8 @@ if(WIN32)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND TB_TEST_CASE_SOURCES platform/linux/window_x11_test.c)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    list(APPEND TB_TEST_CASE_SOURCES platform/macos/window_events_test.c)
+    list(APPEND TB_TEST_CASE_SOURCES platform/macos/midi_macos_test.c
+        platform/macos/window_events_test.c)
     if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         list(APPEND TB_TEST_CASE_SOURCES render/ray_effects.c render/rays_metal_test.c
             render/upscale_quality_test.c)
@@ -887,7 +893,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_APP_SOURCES} ${TB_MODULE_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
-    ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_SOUND_SOURCES} ${TB_EFFECT_SOURCES} ${TB_INSTRUMENT_SOURCES} ${TB_SEQUENCE_SOURCES} ${TB_TERMINAL_SOURCES} ${TB_EDIT_SOURCES} ${TB_REPL_SOURCES}
+    ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_SOUND_SOURCES} ${TB_EFFECT_SOURCES} ${TB_INSTRUMENT_SOURCES} ${TB_SEQUENCE_SOURCES} ${TB_MIDI_SOURCES} ${TB_MIDI_PORT_SOURCES} ${TB_TERMINAL_SOURCES} ${TB_EDIT_SOURCES} ${TB_REPL_SOURCES}
     ${TB_SAVE_SOURCES}
     ${TB_TERMINAL_DRIVER_SOURCES} ${TB_WATCH_SOURCES} ${TB_MESSAGE_BOX_SOURCES} ${TB_MRUBY_OBJECTS})
 
@@ -1594,6 +1600,7 @@ set(TB_PLATFORM_INTERFACE_HEADERS
     "${PROJECT_SOURCE_DIR}/include/badger/gamepad.h"
     "${PROJECT_SOURCE_DIR}/include/badger/library.h"
     "${PROJECT_SOURCE_DIR}/include/badger/message_box.h"
+    "${PROJECT_SOURCE_DIR}/include/badger/midi_port.h"
     "${PROJECT_SOURCE_DIR}/include/badger/platform.h"
     "${PROJECT_SOURCE_DIR}/include/badger/process.h"
     "${PROJECT_SOURCE_DIR}/include/badger/random.h"
@@ -1609,7 +1616,7 @@ add_test(NAME platform_default.every_function_reports_not_implemented
     COMMAND "${CMAKE_COMMAND}" "-DTB_PROBE=$<TARGET_FILE:tb_platform_default_probe>"
         "-DTB_HEADERS=${tb_platform_interface_headers}"
         "-DTB_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
-        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c,${PROJECT_SOURCE_DIR}/src/core/shutdown.c,${PROJECT_SOURCE_DIR}/src/core/message_box.c,${PROJECT_SOURCE_DIR}/src/core/environment.c,${PROJECT_SOURCE_DIR}/src/core/watch.c"
+        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c,${PROJECT_SOURCE_DIR}/src/core/shutdown.c,${PROJECT_SOURCE_DIR}/src/core/message_box.c,${PROJECT_SOURCE_DIR}/src/core/environment.c,${PROJECT_SOURCE_DIR}/src/core/watch.c,${PROJECT_SOURCE_DIR}/src/midi/midi_port.c,${PROJECT_SOURCE_DIR}/src/midi/midi_virtual.c"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPlatformDefault.cmake")
 # The package key: compiled in from a key file and from a password, it comes
 # back whole and is nowhere in the executable; and keys are made and kept.
