@@ -39,17 +39,17 @@ Each part knows only those it is built on.
 | API-05 | Explicit ownership | Counting allocator validates resource lifetimes | Critical | Not met |
 | API-06 | Error transparency | Invalid operations return actionable errors | Critical | Not met |
 | API-07 | Thread contracts | Every public function documents permitted threads | Critical | Not met |
-| API-08 | Runtime registration | Register a new instrument without editing core code | Critical | Not met |
-| API-09 | Hot reload | Replace instrument data while playback continues | High | Not met |
-| API-10 | Stable handles | Instrument and voice handles survive supported resource replacement | High | Not met |
+| API-08 | Runtime registration | Register a new instrument without editing core code | Critical | Met: `instrument` tests register a type from outside |
+| API-09 | Hot reload | Replace instrument data while playback continues | High | Met: `instrument.a_preset_is_replaced_while_it_plays` |
+| API-10 | Stable handles | Instrument and voice handles survive supported resource replacement | High | Met: the handle stays; the same test |
 | API-11 | ABI validation | Reject incompatible modules with diagnostic | High | Not met |
 | API-12 | C17 portability | MSVC, GCC, Clang builds | Critical | Not met |
 | API-13 | C++ compatibility | Public headers and source compile under required C++ configurations | High | Not met |
 | API-14 | FFI compatibility | Python ctypes calls audio primitives | High | Not met |
-| API-15 | Independent allocation | Audio subsystem accepts its own allocator | Critical | Not met |
+| API-15 | Independent allocation | Audio subsystem accepts its own allocator | Critical | Partial: instruments and oversamplers; `instrument.rendering_allocates_nothing` |
 | API-16 | No hidden initialization | Instrument creation does not initialize unrelated systems | Critical | Not met |
 | API-17 | Configurable defaults | Replace any facade policy independently | Critical | Not met |
-| API-18 | Data migration | Versioned instrument definitions migrate correctly | High | Not met |
+| API-18 | Data migration | Versioned instrument definitions migrate correctly | High | Met: `instrument_preset.an_older_file_is_brought_up_to_date` |
 | API-19 | Documentation | Doxygen and examples cover every public operation | High | Not met |
 | API-20 | Shared/static parity | Identical audio results from both library variants | High | Not met |
 
@@ -95,38 +95,38 @@ Each part knows only those it is built on.
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| INS-01 | Custom C instrument | New implementation registers without modifying mixer | Critical | Not met |
-| INS-02 | Data-driven instrument | New preset created without compiling C | Critical | Not met |
-| INS-03 | Multiple synthesis types | Different generators coexist in one session | Critical | Not met |
-| INS-04 | Parameter discovery | Parameters expose names, ranges, units, defaults | Critical | Not met |
-| INS-05 | Polyphony | Multiple simultaneous notes | Critical | Not met |
-| INS-06 | Monophonic mode | Legato and retrigger behavior configurable | High | Not met |
-| INS-07 | Pitch bend | Continuous pitch control | High | Not met |
-| INS-08 | Velocity response | Velocity changes sound as configured | High | Not met |
-| INS-09 | Expression | Modulation, aftertouch, articulation controls | High | Not met |
-| INS-10 | Preset serialization | Save/load produces equivalent behavior | Critical | Not met |
-| INS-11 | Hot reload | Preset changes without restarting application | High | Not met |
-| INS-12 | State preservation | Active voices follow documented reload policy | High | Not met |
-| INS-13 | Version migration | Older preset loads through registered migration | High | Not met |
-| INS-14 | Instrument isolation | One faulty instrument cannot corrupt another's state | Critical | Not met |
-| INS-15 | Voice limits | Predictable behavior at polyphony limit | High | Not met |
-| INS-16 | Offline rendering | Instrument works without hardware | Critical | Not met |
-| INS-17 | Realtime safety | Instrument processing satisfies callback rules | Critical | Not met |
-| INS-18 | Instrument replacement | Change sound without modifying musical events | Critical | Not met |
+| INS-01 | Custom C instrument | New implementation registers without modifying mixer | Critical | Met: `instrument` tests register one of their own |
+| INS-02 | Data-driven instrument | New preset created without compiling C | Critical | Met: `instrument_preset` tests load JSON |
+| INS-03 | Multiple synthesis types | Different generators coexist in one session | Critical | Partial: the interface has two types side by side in a test; the engine has one |
+| INS-04 | Parameter discovery | Parameters expose names, ranges, units, defaults | Critical | Met: `tb_sound_parameter`, by `instrument_preset` tests |
+| INS-05 | Polyphony | Multiple simultaneous notes | Critical | Met: `instrument` tests |
+| INS-06 | Monophonic mode | Legato and retrigger behavior configurable | High | Met: `instrument.one_note_at_a_time_strikes_or_moves` |
+| INS-07 | Pitch bend | Continuous pitch control | High | Met: `instrument.players_bend_and_shake_notes` |
+| INS-08 | Velocity response | Velocity changes sound as configured | High | Met: `instrument.loudness_follows_velocity_expression_and_pan` |
+| INS-09 | Expression | Modulation, aftertouch, articulation controls | High | Met: `instrument` tests of the wheel, expression, slides and the pedal |
+| INS-10 | Preset serialization | Save/load produces equivalent behavior | Critical | Met: `instrument.every_form_of_a_preset_sounds_the_same`, to the bit |
+| INS-11 | Hot reload | Preset changes without restarting application | High | Met: `instrument.a_preset_is_replaced_while_it_plays` |
+| INS-12 | State preservation | Active voices follow documented reload policy | High | Met: the same test; the policy is in [synthesis](synthesis.md) |
+| INS-13 | Version migration | Older preset loads through registered migration | High | Met: `instrument_preset.an_older_file_is_brought_up_to_date` |
+| INS-14 | Instrument isolation | One faulty instrument cannot corrupt another's state | Critical | Met: `instrument.a_faulty_one_leaves_the_others_as_they_are` |
+| INS-15 | Voice limits | Predictable behavior at polyphony limit | High | Met: `instrument.a_note_without_room_takes_the_place_of_the_least_missed` |
+| INS-16 | Offline rendering | Instrument works without hardware | Critical | Met: every `instrument` test runs with no device |
+| INS-17 | Realtime safety | Instrument processing satisfies callback rules | Critical | Met: `instrument.rendering_allocates_nothing`; it takes no lock |
+| INS-18 | Instrument replacement | Change sound without modifying musical events | Critical | Met: `instrument.a_preset_is_replaced_while_it_plays` |
 
 ## Instrument definitions
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| DATA-01 | Text definitions | Instrument can be authored entirely as data | High | Not met |
-| DATA-02 | Binary cooking | Text definition converts to versioned binary | High | Not met |
-| DATA-03 | Round-trip correctness | Cooked instrument behaves equivalently | High | Not met |
-| DATA-04 | Compact storage | Instrument size recorded and budget enforced | High | Not met |
-| DATA-05 | No mandatory samples | Every synthesis backend supports sample-free operation | High | Not met |
+| DATA-01 | Text definitions | Instrument can be authored entirely as data | High | Met: `instrument_preset` tests |
+| DATA-02 | Binary cooking | Text definition converts to versioned binary | High | Met: `instrument_preset.what_is_written_reads_back_the_same` |
+| DATA-03 | Round-trip correctness | Cooked instrument behaves equivalently | High | Met: `instrument.every_form_of_a_preset_sounds_the_same` |
+| DATA-04 | Compact storage | Instrument size recorded and budget enforced | High | Partial: a test holds a synthesizer to 256 bytes; the catalog has no budget yet |
+| DATA-05 | No mandatory samples | Every synthesis backend supports sample-free operation | High | Partial: the one type needs none |
 | DATA-06 | Optional samples | Small samples may be used when explicitly requested | High | Not met |
-| DATA-07 | Asset reload | Changed definition reloads safely | High | Not met |
-| DATA-08 | Schema migration | Older definitions migrate through registry | High | Not met |
-| DATA-09 | Diagnostics | Invalid parameter reports exact field and reason | High | Not met |
+| DATA-07 | Asset reload | Changed definition reloads safely | High | Met: `instrument.a_preset_is_replaced_while_it_plays` |
+| DATA-08 | Schema migration | Older definitions migrate through registry | High | Met: `instrument_preset.an_older_file_is_brought_up_to_date` |
+| DATA-09 | Diagnostics | Invalid parameter reports exact field and reason | High | Met: `instrument_preset.what_is_wrong_is_told_with_its_place` |
 | DATA-10 | Standalone packaging | Instrument works from embedded or VFS assets | High | Not met |
 
 ## Chip instruments

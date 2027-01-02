@@ -1306,6 +1306,13 @@ Tests and agents may run on the author's real devices.
 | Sign (of a score) | Something written at a note of a score: staccato, a trill, a fingering (`tb_musicxml_sign`) |
 | Passage | Music of a score that is played straight on, from one place in it to another (`tb_musicxml_passage`) |
 | Fault (of a score) | One thing wrong with a score, as a code whose meaning never changes (`tb_musicxml_fault`), beside the words and the place a person is shown |
+| Musical event | One thing a player does, at a frame: a note, a bend, the pedal, a parameter that moves (`badger/music_event.h`); it knows neither MIDI nor MusicXML |
+| Type (of an instrument) | A way of making a note's sound, a table of functions and of parameters, in a registry (`tb_instrument_type`) |
+| Preset | An instrument as data: layers of types with their parameters set, in JSON or cooked (`tb_instrument_preset`) |
+| Layer (of a preset) | A type, its parameters, and the notes and velocities it answers to |
+| Articulation | How a note is played: normal, muted, ghosted, joined, slid to, a harmonic |
+| Choke group | Layers of which a note of one silences the others', as a hi-hat that closes |
+| Tick (of an instrument) | The 32 frames in which its parameters hold still |
 
 ## Open Questions
 

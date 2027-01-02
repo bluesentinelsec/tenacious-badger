@@ -29,6 +29,10 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **Sound is made, and not only played.** `badger/dsp.h` has oscillators, noise, envelopes, filters,
   delay lines and slow movements, for a program's own instruments and effects, with no device
   ([synthesis](synthesis.md)).
+- **Instruments are data.** `badger/instrument.h` plays presets written in JSON, of kinds of synthesis
+  that a program adds to with one registration: voices, layers, bends, glides, vibrato, the pedal,
+  parameters that move, and a preset replaced while it plays. The first kind is a subtractive
+  synthesizer. `badger/music_event.h` is how anything plays them.
 - **A sound at another rate keeps its tones.** `tb_sound_resample`, and with it every clip a mixer
   plays, goes through a filter, where it drew lines between samples and let tones fold back.
   `badger/resampler.h` has it for a program's own signals, and oversampling too.

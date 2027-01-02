@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3408 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3455 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4318,11 +4318,61 @@ Graphics presets: one choice that trades the picture for the frame rate.
 - `void tb_graphics_preset_begin(preset, engine, device, refresh_millihertz)`: Begin with a preset
 - `size_t tb_graphics_preset_current(presets, count, engine, device, refresh_millihertz)`: Which preset the settings are
 
+### `badger/instrument.h`
+
+Instruments: kinds of synthesis in a registry, presets that are data, and instances that turn musical events into sound.
+
+- `const char *tb_instrument_result_name(tb_instrument_result result)`: The name of a result
+- `tb_instrument_types *tb_instrument_types_create(const tb_allocator *allocator)`: Make a registry with the engine's types in it
+- `void tb_instrument_types_destroy(tb_instrument_types *types)`: Release a registry
+- `tb_instrument_result tb_instrument_types_add(types, type)`: Add a type
+- `tb_instrument_result tb_instrument_types_remove(tb_instrument_types *types, const char *name)`: Remove a type
+- `const tb_instrument_type *tb_instrument_types_find(types, name)`: Find a type
+- `size_t tb_instrument_types_count(const tb_instrument_types *types)`: How many types there are
+- `const tb_instrument_type *tb_instrument_types_at(const tb_instrument_types *types, size_t index)`: A type by its place
+- `tb_instrument_result tb_instrument_preset_create(types, type, allocator, preset)`: Make a preset of one layer, each parameter as it is unless set
+- `tb_instrument_result tb_instrument_preset_load(types, bytes, length, allocator, preset, error)`: Read a preset
+- `tb_instrument_result tb_instrument_preset_save(preset, sink)`: Write a preset as JSON, every parameter in the order of its table
+- `tb_instrument_result tb_instrument_preset_cook(preset, sink)`: Write a preset in its compact form
+- `void tb_instrument_preset_destroy(tb_instrument_preset *preset)`: Release a preset
+- `tb_instrument_preset *tb_instrument_preset_duplicate(preset, allocator)`: Copy a preset
+- `const char *tb_instrument_preset_name(const tb_instrument_preset *preset)`: What a preset is called
+- `void tb_instrument_preset_rename(tb_instrument_preset *preset, const char *name)`: Name a preset
+- `tb_instrument_result tb_instrument_preset_add_layer(preset, types, type, name, zone)`: Add a layer to a preset
+- `size_t tb_instrument_preset_layers(const tb_instrument_preset *preset)`: How many layers a preset has
+- `const tb_instrument_type *tb_instrument_preset_layer(preset, layer, zone)`: The type and the notes of a layer
+- `tb_instrument_result tb_instrument_preset_add_sample(preset, layer, sample)`: Give a layer a sample of 16-bit sound
+- `size_t tb_instrument_preset_parameter_count(const tb_instrument_preset *preset)`: How many parameters a preset has
+- `const tb_sound_parameter *tb_instrument_preset_parameter(preset, index, layer)`: Describe a parameter
+- `size_t tb_instrument_preset_find(const tb_instrument_preset *preset, const char *name)`: Find a parameter by its name
+- `float tb_instrument_preset_get(const tb_instrument_preset *preset, size_t index)`: The value of a parameter
+- `void tb_instrument_preset_set(tb_instrument_preset *preset, size_t index, float value)`: Set a parameter
+- `tb_instrument_result tb_instrument_create(preset, rate, allocator, instrument)`: Make an instrument of a preset
+- `void tb_instrument_destroy(tb_instrument *instrument)`: Release an instrument that nothing renders any more
+- `void tb_instrument_render(instrument, events, event_count, left, right, frames)`: Render some frames
+- `bool tb_instrument_send(tb_instrument *instrument, const tb_music_event *event)`: Send an event from the controlling thread
+- `const tb_instrument_preset *tb_instrument_get_preset(const tb_instrument *instrument)`: The preset an instrument was given
+- `bool tb_instrument_set(tb_instrument *instrument, size_t index, float value)`: Move a parameter
+- `tb_instrument_result tb_instrument_replace(instrument, preset)`: Give an instrument another preset while it plays
+- `void tb_instrument_reset(tb_instrument *instrument)`: End every note at once
+- `void tb_instrument_get_status(const tb_instrument *instrument, tb_instrument_status *status)`: What an instrument is doing
+- `const tb_instrument_type *tb_instrument_type_subtractive(void)`: Two waves, a third an octave below and noise, through a filter
+
 ### `badger/latency.h`
 
 Low latency: how soon a frame shows the input it was made from.
 
 - `const tb_latency_reducer *tb_latency_reflex(void)`: NVIDIA Reflex
+
+### `badger/music_event.h`
+
+Musical events: what a player does to an instrument, and when.
+
+- `tb_music_event tb_music_note_on(uint32_t frame, uint32_t id, float note, float velocity)`: A note begins
+- `tb_music_event tb_music_note_off(uint32_t frame, uint32_t id)`: A note is let go
+- `tb_music_event tb_music_control(uint32_t frame, tb_music_event_kind kind, float value)`: An event that is a kind and a value, of the whole instrument
+- `tb_music_event tb_music_parameter(uint32_t frame, uint32_t index, float value)`: A parameter moves
+- `const char *tb_articulation_name(tb_articulation articulation)`: The name of an articulation
 
 ### `badger/pack.h`
 
@@ -4398,6 +4448,18 @@ Acceleration structures: what the GPU traces rays through.
 - `void tb_rhi_ray_instances_write(device, buffer, offset, instances, count)`: Write instances to a buffer
 - `void tb_rhi_cmd_build_accelerations(list, builds, count)`: Build structures on the GPU, in any order and at once
 - `void tb_rhi_cmd_acceleration_barrier(tb_rhi_command_list *list)`: Have what comes after wait for every build before
+
+### `badger/sound_parameter.h`
+
+What can be set of an instrument or an effect: its name, its unit, its range and what it is when nobody sets it.
+
+- `size_t tb_sound_parameter_find(parameters, count, name, length)`: Find a parameter by its name
+- `float tb_sound_parameter_keep(const tb_sound_parameter *parameter, float value)`: The nearest value that a parameter takes
+- `bool tb_sound_parameter_choice(parameter, name, length, value)`: The number of a choice
+- `const char *tb_sound_unit_name(tb_sound_unit unit)`: What to write after a value
+- `bool tb_sound_values_get(const tb_sound_values *values, const char *name, float *value)`: Read a value of an older file
+- `bool tb_sound_values_set(tb_sound_values *values, const char *name, float value)`: Set a value, adding it if it is not there
+- `bool tb_sound_values_remove(tb_sound_values *values, const char *name)`: Take a value out
 
 ### `badger/text_builder.h`
 
