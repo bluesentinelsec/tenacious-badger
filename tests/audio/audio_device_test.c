@@ -6,11 +6,13 @@
 #include "platform/shared/audio_device.h"
 
 #include "badger/audio.h"
+#include "badger/band.h"
 #include "badger/memory.h"
 #include "badger/str.h"
 
 #include "badger/test.h"
 
+#include <math.h>
 #include <string.h>
 
 #define FAKE_RATE 44100u
@@ -238,6 +240,72 @@ TB_TEST(audio_device, sounds_go_on_while_the_device_is_lost)
     tb_audio_close(audio);
     tb_audio_system_close(system);
     TB_TEST_EXPECT(tb_mixer_clip_destroy(clip));
+}
+
+/* Play a second through a device that asks for its blocks on time, while a game updates when it
+ * can: after so many blocks, and then after so many, round and round. */
+static void play_beside_a_game(const size_t *pauses, size_t pause_count, float *heard,
+                               size_t blocks)
+{
+    fake_backend backend = TB_ZERO;
+    tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
+    const tb_audio_options options = {.format = {.sample_rate = 48000, .channels = 2},
+                                      .system = system};
+    const tb_band_options played = {.rate = 48000.0f};
+    const tb_sequence_note note = {.at = tb_sequence_time(0, 1),
+                                   .length = tb_sequence_time(1, 4),
+                                   .note = 57.0f,
+                                   .velocity = 0.8f};
+    tb_audio *audio = NULL;
+    tb_band *band = NULL;
+    tb_mixer_voice voice = {0};
+    tb_sequence *const piece = tb_sequence_create(NULL);
+
+    TB_TEST_REQUIRE_UINT(tb_audio_open(&options, &audio, NULL), ==, TB_AUDIO_OK);
+    TB_TEST_REQUIRE_UINT(tb_band_create(&played, &band), ==, TB_BAND_OK);
+    TB_TEST_REQUIRE_UINT(tb_band_add(band, "lead", "nes-lead", NULL), ==, TB_BAND_OK);
+    TB_TEST_REQUIRE_UINT(tb_sequence_add_track(piece, "lead", NULL), ==, TB_SEQUENCE_OK);
+    TB_TEST_REQUIRE_UINT(tb_sequence_add_note(piece, 0, &note), ==, TB_SEQUENCE_OK);
+    TB_TEST_REQUIRE_UINT(tb_band_play(band, piece), ==, TB_BAND_OK);
+    TB_TEST_REQUIRE(tb_sequencer_loop(tb_band_sequencer(band), 0.0, 0.5));
+    TB_TEST_REQUIRE_UINT(tb_audio_play_unit(audio, tb_band_render, band, NULL, NULL), ==,
+                         TB_AUDIO_OK);
+    tb_mixer_clip *const clip = play_tone(audio, 0.1f, 30000, &voice);
+    size_t next = 0;
+    size_t until = pauses[0];
+    for (size_t block = 0; block < blocks; block++)
+    {
+        tb_audio_device_render(backend.device, heard + block * 2 * 256, 256, 2);
+        if (--until == 0)
+        {
+            tb_audio_update(audio, (double)pauses[next] * 256.0 / 48000.0);
+            next = (next + 1) % pause_count;
+            until = pauses[next];
+        }
+    }
+    tb_audio_close(audio);
+    tb_audio_system_close(system);
+    TB_TEST_EXPECT(tb_mixer_clip_destroy(clip));
+    tb_band_destroy(band);
+    tb_sequence_destroy(piece);
+}
+
+/* Music and sounds are on the device's clock: a game at 190 frames a second and one that drops from
+ * there to two are heard alike, to the last bit. */
+TB_TEST(audio_device, a_game_that_stutters_is_not_heard)
+{
+    enum
+    {
+        BLOCKS = 187
+    };
+    static const size_t steady[] = {1};
+    static const size_t uneven[] = {3, 1, 40, 2, 7, 90, 1};
+    static float smooth[BLOCKS * 2 * 256];
+    static float rough[BLOCKS * 2 * 256];
+    play_beside_a_game(steady, TB_TEST_COUNT_OF(steady), smooth, BLOCKS);
+    play_beside_a_game(uneven, TB_TEST_COUNT_OF(uneven), rough, BLOCKS);
+    TB_TEST_EXPECT_FLOAT(fabsf(smooth[2 * 256 * 40]), >, 0.0f);
+    TB_TEST_EXPECT_BYTES(smooth, rough, sizeof(smooth));
 }
 
 /* A program that must have sound asks for a failure instead of silence. */

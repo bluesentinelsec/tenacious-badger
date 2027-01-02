@@ -345,6 +345,7 @@ build/local-release/bin/tb_bench --memory scale_json  # what it holds
 | `scale_stream` | A gibibyte through a stream, 64 KiB at a time: from memory, into memory that grows, to a file and from it. | Mebibytes a second. In memory the gibibyte is 64 MiB sixteen times over. The file is in the temporary directory and is removed; it is left out, with a line that says so, where the disk has under 4 GiB free. Nothing is flushed, and the file is read from the system's cache: **this is the stream and the system's copy, not the disk**. |
 | `scale_vfs` | 10,000 files, the nearest thing to assets today, in a package in memory and in a directory on disk: mounted, asked after, opened and read. | Nanoseconds for one file. The package's are the VFS's own work; the directory's are the machine's file system as much as the engine. |
 | `scale_jobs` | 100,000 small jobs submitted by one thread, a tree of 131,071 jobs, and a loop of a million iterations, each on 1, 2, 4 and 8 workers and on a worker for each processor but one. | Each line but the first ends with what a job cost beside one worker: -50% is twice the jobs a second. The thread that submits runs jobs too, so one more thread is at work than there are workers. |
+| `scale_sound` | The sound engine's: 256 oscillators, 64 voices with filters and modulation, 128 voices of chips, 32 strings, 64 whole instruments, 64 channels of three effects, 128 placed sources, 32 streams, 100,000 events, a piece of five minutes written to a WAV file, and 1,000 presets read. | Nanoseconds for a block of 256 frames, every one of which is timed. A line below says what share of a core that is at 48 kHz, how long the slowest block took of the 5.33 ms there are, and how many were late. One thread renders, as a device's does, at an ordinary priority: a slowest block holds whatever else the machine did. |
 
 **A skipped case says so on stderr** (`tb_bench: scale_stream: left out:
 ...`), and is in nobody's results. CTest runs `tb_bench --quick --scale`,
@@ -434,6 +435,27 @@ for their size.
 | 100,000 small jobs from one thread | 90 ns a job on 1 worker; **129 ns on 2, 188 ns on 4, 294 ns on 8, 479 ns on 31**: slower with every worker (#686) | |
 | A tree of 131,071 small jobs | 118 ns a job on 1 worker; 46 ns on 8, 2.5 times the jobs a second; 62 ns on 31 | |
 | A loop of a million iterations of 30 ns | 11.8 ns an iteration on 1 worker; 3.6 ns on 8; 2.7 ns on 31, 4.3 times as fast | |
+
+The sound engine's, by `tb_bench --scale scale_sound` on 2027-01-01, on the same machine with little
+else running. Each is 20 seconds of sound in 3,750 blocks. None allocated, and no block was late but one
+of the 64 whole instruments', in one run of two.
+
+| Workload | Of a core | Slowest block, of 5.33 ms |
+| --- | --- | --- |
+| 256 oscillators | 23% | 4.5 ms |
+| 64 voices with filters and modulation | 16% | 2.2 ms |
+| 128 voices of seven chips | 10% | 1.5 ms |
+| 32 modeled strings | 4% | 0.9 ms |
+| 64 channels of three effects | 9% | 1.3 ms |
+| 128 placed sources, all moving | 6% | 1.0 ms |
+| 32 streams at 44.1 kHz | 6% | 1.4 ms |
+| 64 instruments of the catalog, three notes each, with their effects | 56% | 5.3 ms in one run, 9.3 ms in the other |
+
+| Workload | Measured | Memory |
+| --- | --- | --- |
+| 100,000 events | 41 ns an event | No allocation |
+| Five minutes of eight parts, to a WAV file | 67 ms a second of music: 15 times as fast as it plays | 71 MB at its peak, most of it the file |
+| 1,000 presets, compact | 0.71 µs each, read and released | 1.6 KB each |
 
 ## What is not measured
 

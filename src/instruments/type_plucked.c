@@ -285,7 +285,7 @@ static float turn_string(plucked_voice *state, float *ring, size_t mask, double 
     if ((double)state->age < state->pulse_frames)
     {
         const double place = ((double)state->age + 0.5) / state->pulse_frames;
-        const double pulse = 0.5 - 0.5 * tb_dsp_sine(place + 0.25);
+        const double pulse = 0.5 - 0.5 * tb_dsp_sine_at(place + 0.25);
         value += state->pulse_height * pulse * (1.0 + noise * state->noise_share);
     }
     const float written = (float)value;

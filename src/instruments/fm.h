@@ -84,8 +84,8 @@ typedef struct tb_fm_desc
     const int *waves;     /* The number of each operator's. */
     double feedback;      /* Turns that the first pushes itself. */
     double key_scale;     /* How much faster high notes rise and fall, 0 to 1. */
-    const float *vibrato; /* A factor of the pitch for each frame. */
-    const float *tremolo; /* A factor of what is heard for each frame. */
+    const float *vibrato; /* A factor of the pitch for each frame, or NULL for none. */
+    const float *tremolo; /* A factor of what is heard for each frame, or NULL for none. */
 } tb_fm_desc;
 
 typedef enum tb_fm_stage
@@ -97,12 +97,29 @@ typedef enum tb_fm_stage
     TB_FM_SILENT
 } tb_fm_stage;
 
+/* What an operator does in a frame, which its rows and the note decide. */
+typedef struct tb_fm_plan
+{
+    double speed; /* Turns in a frame, of a hertz. */
+    double level;
+    double sustain;
+    double rise; /* The factor of a frame, of each stage. */
+    double decay;
+    double fall;
+    double let_go;
+} tb_fm_plan;
+
 typedef struct tb_fm_operator
 {
     tb_fm_stage stage;
     double phase;
     double below; /* Decibels under the top, while it rises. */
     double gain;
+    /* The plan, and what it was made of: most notes keep theirs from beginning to end. */
+    tb_fm_plan plan;
+    float planned[TB_FM_ROWS];
+    float planned_for[3]; /* The note, its velocity and the key scale. */
+    bool is_planned;
 } tb_fm_operator;
 
 typedef struct tb_fm_voice
@@ -114,6 +131,11 @@ typedef struct tb_fm_voice
 void tb_fm_release(tb_fm_voice *state, size_t count);
 
 /* Write a voice's frames. Returns false once nothing of it is heard. */
+/* The factors of a pitch, and of a loudness, that a slow oscillator moves by so many cents each way
+ * and so many decibels down. Returns `factors`, or NULL where it moves nothing. */
+const float *tb_fm_vibrato(const float *slow, float cents, float *factors, size_t count);
+const float *tb_fm_tremolo(const float *slow, float decibels, float *factors, size_t count);
+
 bool tb_fm_render(tb_fm_voice *state, const tb_voice *voice, const tb_fm_desc *desc);
 
 #endif

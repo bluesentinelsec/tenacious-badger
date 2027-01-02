@@ -86,7 +86,7 @@ static tb_filter_shape shape_of(const tb_filter_desc *desc)
 static tb_filter_step step_at(const tb_filter_shape *shape, double frequency)
 {
     const double half = 0.5 * frequency;
-    const double tangent = shape->scale * tb_dsp_sine(half) / tb_dsp_sine(half + 0.25);
+    const double tangent = shape->scale * tb_dsp_sine_at(half) / tb_dsp_sine_at(half + 0.25);
     tb_filter_step step = {.a1 = 1.0 / (1.0 + tangent * (tangent + shape->damping))};
     step.a2 = tangent * step.a1;
     step.a3 = tangent * step.a2;
@@ -145,30 +145,18 @@ void tb_delay_line_init(tb_delay_line *line, float *samples, size_t capacity)
 void tb_delay_line_write(tb_delay_line *line, float sample)
 {
     TB_ASSERT(line != NULL);
-    line->samples[line->next] = (float)tb_dsp_keep((double)sample);
-    line->next = line->next + 1 < line->capacity ? line->next + 1 : 0;
+    tb_dsp_line_write(line, sample);
 }
 
 float tb_delay_line_read(const tb_delay_line *line, size_t delay)
 {
     TB_ASSERT(line != NULL);
     TB_ASSERT(delay >= 1 && delay <= line->capacity);
-    return line
-        ->samples[line->next >= delay ? line->next - delay : line->next + line->capacity - delay];
+    return tb_dsp_line_read(line, delay);
 }
 
 float tb_delay_line_read_between(const tb_delay_line *line, double delay)
 {
     TB_ASSERT(line != NULL);
-    const double within = tb_dsp_within(delay, 2.0, (double)line->capacity - 2.0);
-    const size_t whole = (size_t)within;
-    const double part = within - (double)whole;
-    const double before = (double)tb_delay_line_read(line, whole - 1);
-    const double first = (double)tb_delay_line_read(line, whole);
-    const double second = (double)tb_delay_line_read(line, whole + 1);
-    const double after = (double)tb_delay_line_read(line, whole + 2);
-    const double slope = 0.5 * (second - before);
-    const double bend = before - 2.5 * first + 2.0 * second - 0.5 * after;
-    const double twist = 0.5 * (after - before) + 1.5 * (first - second);
-    return (float)(first + part * (slope + part * (bend + part * twist)));
+    return tb_dsp_line_read_between(line, delay);
 }

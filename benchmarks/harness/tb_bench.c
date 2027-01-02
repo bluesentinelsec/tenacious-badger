@@ -134,6 +134,7 @@ static const tb_bench_module tb_bench_modules[] = {
     {"scale_stream", tb_bench_scale_stream, true},
     {"scale_vfs", tb_bench_scale_vfs, true},
     {"scale_jobs", tb_bench_scale_jobs, true},
+    {"scale_sound", tb_bench_scale_sound, true},
 };
 
 #define TB_BENCH_MODULE_COUNT (sizeof(tb_bench_modules) / sizeof(tb_bench_modules[0]))

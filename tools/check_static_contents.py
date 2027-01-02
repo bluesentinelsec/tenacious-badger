@@ -55,6 +55,9 @@ SUBSYSTEMS = {
     'renderer': [r'^render/'],
     'gui': [r'^gui/', r'^ui/', r'^menus/'],
     'audio': [r'^audio/', r'^core/audio_device\.c$', r'^platform/[^/]+/audio[^/]*\.c$'],
+    # What takes sound to a listener, which making it needs none of.
+    'sound_output': [r'^audio/[^/]+\.c$', r'^core/audio_device\.c$',
+                     r'^platform/[^/]+/(?:audio|midi)[^/]*\.c$'],
     'input': [r'^input/', r'^core/gamepad\.c$', r'^platform/[^/]+/gamepad[^/]*\.c$'],
     'shader': [r'^shader/'],
     'fonts': [r'^font/'],

@@ -100,19 +100,14 @@ static bool render(const tb_voice *voice)
     float tremolo[TB_VOICE_MOST_FRAMES] = {0};
     tb_lfo_render(&state->slow, TB_LFO_TRIANGLE, values[LFO_RATE], voice->rate, slow,
                   voice->frames);
-    for (size_t frame = 0; frame < voice->frames; frame++)
-    {
-        vibrato[frame] = exp2f(slow[frame] * values[VIBRATO] / 1200.0f);
-        tremolo[frame] = tb_dsp_gain(-0.5f * (1.0f + slow[frame]) * values[TREMOLO]);
-    }
     const tb_fm_desc desc = {
         .arrangement = &arrangements[(size_t)values[ALGORITHM]],
         .rows = values + OPERATORS,
         .stride = TB_FM_ROWS,
         .feedback = values[FEEDBACK] < 0.5f ? 0.0 : exp2((double)values[FEEDBACK] - 6.0),
         .key_scale = (double)values[KEY_SCALE],
-        .vibrato = vibrato,
-        .tremolo = tremolo};
+        .vibrato = tb_fm_vibrato(slow, values[VIBRATO], vibrato, voice->frames),
+        .tremolo = tb_fm_tremolo(slow, values[TREMOLO], tremolo, voice->frames)};
     const bool sounds = tb_fm_render(&state->fm, voice, &desc);
     for (size_t frame = 0; values[GRIT] > 0.5f && frame < voice->frames; frame++)
     {

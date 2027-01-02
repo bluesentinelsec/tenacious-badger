@@ -209,6 +209,7 @@ set(TB_TEST_CASE_SOURCES
     band/band_export_test.c
     band/band_test.c
     score/score_test.c
+    audio/audio_callback_test.c
     audio/audio_unit_test.c
     midi/midi_port_test.c
     midi/midi_test.c

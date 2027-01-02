@@ -92,26 +92,22 @@ static void delay_process(const tb_effect_block *block)
         const double away = target - state->time;
         state->time = fabs(away) < 0.001 ? target : state->time + away * glide;
         const double time = tb_dsp_within(state->time, 2.0, (double)state->lines[0].capacity - 4.0);
-        /* Once it is there it is a whole number of frames, with nothing to work out between. */
-        const bool is_there = state->time == target;
-        const float left = is_there ? tb_delay_line_read(&state->lines[0], (size_t)time)
-                                    : tb_delay_line_read_between(&state->lines[0], time);
-        const float right = is_there ? tb_delay_line_read(&state->lines[1], (size_t)time)
-                                     : tb_delay_line_read_between(&state->lines[1], time);
+        const float left = tb_dsp_line_read_between(&state->lines[0], time);
+        const float right = tb_dsp_line_read_between(&state->lines[1], time);
         const double left_again = within_echo(state, 0, (double)left * feedback, low, high);
         const double right_again = within_echo(state, 1, (double)right * feedback, low, high);
         const double in_left = (double)block->left[frame];
         const double in_right = (double)block->right[frame];
         if (crosses)
         {
-            tb_delay_line_write(&state->lines[0],
-                                (float)tb_dsp_keep(0.5 * (in_left + in_right) + right_again));
-            tb_delay_line_write(&state->lines[1], (float)tb_dsp_keep(left_again));
+            tb_dsp_line_write(&state->lines[0],
+                              (float)tb_dsp_keep(0.5 * (in_left + in_right) + right_again));
+            tb_dsp_line_write(&state->lines[1], (float)tb_dsp_keep(left_again));
         }
         else
         {
-            tb_delay_line_write(&state->lines[0], (float)tb_dsp_keep(in_left + left_again));
-            tb_delay_line_write(&state->lines[1], (float)tb_dsp_keep(in_right + right_again));
+            tb_dsp_line_write(&state->lines[0], (float)tb_dsp_keep(in_left + left_again));
+            tb_dsp_line_write(&state->lines[1], (float)tb_dsp_keep(in_right + right_again));
         }
         block->left[frame] = tb_effect_mix(block->left[frame], left, values[DELAY_MIX]);
         block->right[frame] = tb_effect_mix(block->right[frame], right, values[DELAY_MIX]);
@@ -250,16 +246,15 @@ static void reverb_start(const tb_effect_block *block)
 }
 
 /* All passes in a row: every frequency as loud as it was, and each click a burst. */
-static double smear(tb_delay_line *lines, float rate, double value)
+static double smear(tb_delay_line *lines, const size_t *delays, double value)
 {
     double smeared = value;
     for (size_t index = 0; index < REVERB_SMEARS; index++)
     {
-        const size_t delay = (size_t)(smear_seconds[index] * rate) + 1;
         const double gain = (double)smear_gains[index];
-        const double held = (double)tb_delay_line_read(&lines[index], delay);
+        const double held = (double)tb_dsp_line_read(&lines[index], delays[index]);
         const double entered = smeared - gain * held;
-        tb_delay_line_write(&lines[index], (float)tb_dsp_keep(entered));
+        tb_dsp_line_write(&lines[index], (float)tb_dsp_keep(entered));
         smeared = held + gain * entered;
     }
     return smeared;
@@ -279,6 +274,12 @@ static void reverb_process(const tb_effect_block *block)
     double targets[REVERB_LINES] = {0};
     double gains[REVERB_LINES] = {0};
     float motion[TB_EFFECT_MOST_FRAMES] = {0};
+    size_t smears[REVERB_SMEARS] = {0};
+    const double before = floor((double)values[REVERB_PREDELAY] * rate);
+    for (size_t index = 0; index < REVERB_SMEARS; index++)
+    {
+        smears[index] = (size_t)(smear_seconds[index] * block->rate) + 1;
+    }
     for (size_t index = 0; index < REVERB_LINES; index++)
     {
         targets[index] = length_for(block, index);
@@ -292,16 +293,17 @@ static void reverb_process(const tb_effect_block *block)
         double leaving[REVERB_LINES] = {0};
         double sum = 0.0;
         double sides[2] = {0};
-        state->before_length +=
-            (floor((double)values[REVERB_PREDELAY] * rate) - state->before_length) * glide;
+        state->before_length = fabs(before - state->before_length) < 0.001
+                                   ? before
+                                   : state->before_length + (before - state->before_length) * glide;
         for (size_t side = 0; side < 2; side++)
         {
             const double in = (double)(side == 0 ? block->left[frame] : block->right[frame]);
-            tb_delay_line_write(&state->before[side],
-                                (float)(in - tb_pole_low(&state->lows[side], in, low)));
-            entering[side] = smear(state->smears[side], block->rate,
-                                   (double)tb_delay_line_read_between(&state->before[side],
-                                                                      2.0 + state->before_length));
+            tb_dsp_line_write(&state->before[side],
+                              (float)(in - tb_pole_low(&state->lows[side], in, low)));
+            entering[side] = smear(
+                state->smears[side], smears,
+                (double)tb_dsp_line_read_between(&state->before[side], 2.0 + state->before_length));
         }
         for (size_t index = 0; index < REVERB_LINES; index++)
         {
@@ -312,7 +314,7 @@ static void reverb_process(const tb_effect_block *block)
             const double moved = index == 2   ? swing * (1.0 + (double)motion[frame])
                                  : index == 5 ? swing * (1.0 - (double)motion[frame])
                                               : 0.0;
-            const double out = (double)tb_delay_line_read_between(
+            const double out = (double)tb_dsp_line_read_between(
                 &state->lines[index], tb_dsp_within(state->lengths[index] + moved, 2.0, 1e9));
             leaving[index] = tb_pole_low(&state->damped[index], out, damping) * gains[index];
             sum += leaving[index];
@@ -321,8 +323,8 @@ static void reverb_process(const tb_effect_block *block)
         for (size_t index = 0; index < REVERB_LINES; index++)
         {
             const double fed = leaving[index] - sum * (2.0 / (double)REVERB_LINES);
-            tb_delay_line_write(&state->lines[index],
-                                (float)tb_dsp_keep(fed + 0.5 * entering[index % 2]));
+            tb_dsp_line_write(&state->lines[index],
+                              (float)tb_dsp_keep(fed + 0.5 * entering[index % 2]));
         }
         const double middle = 0.5 * (sides[0] + sides[1]);
         const double width = (double)values[REVERB_WIDTH];

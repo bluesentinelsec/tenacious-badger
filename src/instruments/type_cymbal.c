@@ -142,8 +142,8 @@ static void start(const tb_voice *voice)
         }
         const double shrink = ring > 0.001 ? exp(-6.907755 / (ring * rate)) : 0.0;
         const double turns = frequency / rate;
-        state->turn_across[state->count] = (float)(shrink * tb_dsp_sine(turns + 0.25));
-        state->turn_up[state->count] = (float)(shrink * tb_dsp_sine(turns));
+        state->turn_across[state->count] = (float)(shrink * tb_dsp_sine_at(turns + 0.25));
+        state->turn_up[state->count] = (float)(shrink * tb_dsp_sine_at(turns));
         /* Each begins at its middle, so that nothing steps. */
         state->across[state->count] = (float)strength;
         loudness += strength * strength;

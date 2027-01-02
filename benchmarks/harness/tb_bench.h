@@ -410,5 +410,8 @@ void tb_bench_scale_stream(tb_bench *bench);
 void tb_bench_scale_vfs(tb_bench *bench);
 /** @brief 100,000 small jobs on 1, 2, 4 and 8 threads, and on every processor. */
 void tb_bench_scale_jobs(tb_bench *bench);
+/** @brief The sound engine: voices, instruments, channels, sources and streams a block at a time,
+ * and a piece and presets whole. */
+void tb_bench_scale_sound(tb_bench *bench);
 
 #endif

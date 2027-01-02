@@ -72,6 +72,7 @@ add_executable(tb_bench
     render/mesh_levels_bench.c
     scale/json_scale.c
     scale/registry_scale.c
+    scale/sound_scale.c
     scale/stream_scale.c
     scale/vfs_scale.c
     serialize/json_bench.c
