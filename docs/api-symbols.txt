@@ -1478,6 +1478,7 @@ tb_instrument_catalog_at
 tb_instrument_catalog_count
 tb_instrument_catalog_find
 tb_instrument_catalog_load
+tb_instrument_catalog_of_program
 tb_instrument_create
 tb_instrument_destroy
 tb_instrument_find_playing
@@ -2524,6 +2525,10 @@ tb_scene_start
 tb_scene_started
 tb_scene_stop
 tb_scene_update
+tb_score_add_parts
+tb_score_instrument
+tb_score_is_kit
+tb_score_perform
 tb_screen_cell
 tb_screen_close
 tb_screen_colors_from

@@ -22,6 +22,7 @@
 #include "badger/instrument.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 /** @brief The bytes that a name or a family of the catalog has room for, its zero included. */
 #define TB_INSTRUMENT_CATALOG_NAME_SIZE 48
@@ -46,6 +47,12 @@ TB_API tb_instrument_catalog_entry tb_instrument_catalog_at(size_t index);
  * @param[out] index Which it is, when it is found; NULL for no matter.
  * @return Whether the catalog has it. */
 TB_API bool tb_instrument_catalog_find(const char *name, size_t *index);
+
+/** @brief The instrument of the catalog that is nearest to a program of General MIDI, as MIDI files
+ * and scores ask for them. @param program 0 to 127, as it is sent: 0 is a piano, and 32 a bass.
+ * @return Its name: static, never NULL; `piano` for a number that is none. Drums are not a program
+ * but a channel, and are `jazz-drums`. */
+TB_API const char *tb_instrument_catalog_of_program(uint32_t program);
 
 /** @brief Make a preset of an instrument of the catalog, to play or to change.
  * @param types Required: the kinds of instruments there are, with the engine's own among them.

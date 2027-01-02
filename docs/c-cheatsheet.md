@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3691 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3696 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4452,6 +4452,7 @@ The instruments that come with the engine: guitars, a bass, drums, keys, synthes
 - `size_t tb_instrument_catalog_count(void)`: How many instruments the catalog has
 - `tb_instrument_catalog_entry tb_instrument_catalog_at(size_t index)`: An instrument of the catalog, by its number
 - `bool tb_instrument_catalog_find(const char *name, size_t *index)`: Find an instrument by its name
+- `const char *tb_instrument_catalog_of_program(uint32_t program)`: The instrument of the catalog that is nearest to a program of General MIDI
 - `tb_instrument_result tb_instrument_catalog_load(types, name, allocator, preset)`: Make a preset of an instrument of the catalog
 
 ### `badger/latency.h`
@@ -4598,6 +4599,15 @@ Acceleration structures: what the GPU traces rays through.
 - `void tb_rhi_ray_instances_write(device, buffer, offset, instances, count)`: Write instances to a buffer
 - `void tb_rhi_cmd_build_accelerations(list, builds, count)`: Build structures on the GPU, in any order and at once
 - `void tb_rhi_cmd_acceleration_barrier(tb_rhi_command_list *list)`: Have what comes after wait for every build before
+
+### `badger/score.h`
+
+A score played by instruments: what a musician makes of what is written.
+
+- `tb_musicxml_result tb_score_perform(score, options, allocator, sequence, error)`: Make a piece of a score
+- `bool tb_score_is_kit(const tb_musicxml_score *score, size_t part)`: Whether a part is a drum kit
+- `const char *tb_score_instrument(const tb_musicxml_score *score, size_t part, size_t instrument)`: The instrument of the catalog (badger/instrument_catalog.h) that is nearest to what a score asks for, by the...
+- `tb_band_result tb_score_add_parts(band, score, choose, user)`: Give a band a part for each part of a score
 
 ### `badger/sequence.h`
 
