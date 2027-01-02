@@ -62,7 +62,7 @@ Open the audio once, play by path, close.
 - `tb_audio_result tb_audio_play(audio, path, options, voice)`: Play a sound file in one call (`badger/audio.h`)
 - `void tb_audio_close(tb_audio *audio)`: Stop the device and release everything the facade opened (`badger/audio.h`)
 
-No example calls `tb_audio_open()` yet.
+Examples that call `tb_audio_open()`: [`score_player`](../examples/score_player).
 
 ### 4. Read an action mapped from a key and a pad
 

@@ -1,0 +1,22 @@
+{
+  "format": "badger-instrument",
+  "version": 1,
+  "name": "Glass organ",
+  "parameters": {"volume": -6, "voices": 8, "velocity": 0.4},
+  "layers": [
+    {
+      "type": "subtractive",
+      "type_version": 1,
+      "parameters": {
+        "wave_1": "triangle", "level_1": 0.6, "wave_2": "sine", "level_2": 0.5, "tune_2": 12,
+        "cutoff": 2600, "resonance": 0.8, "tracking": 0.5, "filter_amount": 1.2,
+        "filter_attack": 0.01, "filter_decay": 0.6, "filter_sustain": 0.3,
+        "attack": 0.008, "decay": 0.8, "sustain": 0.6, "release": 0.5
+      }
+    }
+  ],
+  "effects": [
+    {"type": "chorus", "type_version": 1, "parameters": {"rate": 0.4, "depth": 0.3, "mix": 0.35}},
+    {"type": "reverb", "type_version": 1, "parameters": {"size": 0.7, "decay": 2.5, "mix": 0.25}}
+  ]
+}

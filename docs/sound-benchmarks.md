@@ -32,8 +32,8 @@ Each part knows only those it is built on.
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| API-01 | Independent consumption | External C17 program synthesizes audio using installed SDK | Critical | Not met |
-| API-02 | Primitive independence | Generate PCM without device, GUI, Ruby, or host | Critical | Not met |
+| API-01 | Independent consumption | External C17 program synthesizes audio using installed SDK | Critical | Met: `examples/headless_synth`, built against the installed SDK |
+| API-02 | Primitive independence | Generate PCM without device, GUI, Ruby, or host | Critical | Met: the same program holds no window, renderer, GUI or Ruby |
 | API-03 | Productivity independence | Play sounds using facade without studio or scenes | Critical | Met: `audio_unit.a_band_plays_on_the_music_volume_until_it_is_released`, with no scene, studio or command line |
 | API-04 | Composability | Mix custom DSP with built-in instruments and effects | Critical | Not met |
 | API-05 | Explicit ownership | Counting allocator validates resource lifetimes | Critical | Met: every allocation goes back to a counting allocator in the tests of bands, instruments, mixers and the facade |
@@ -45,7 +45,7 @@ Each part knows only those it is built on.
 | API-11 | ABI validation | Reject incompatible modules with diagnostic | High | Not met |
 | API-12 | C17 portability | MSVC, GCC, Clang builds | Critical | Not met |
 | API-13 | C++ compatibility | Public headers and source compile under required C++ configurations | High | Not met |
-| API-14 | FFI compatibility | Python ctypes calls audio primitives | High | Not met |
+| API-14 | FFI compatibility | Python ctypes calls audio primitives | High | Met: Python writes a piece and renders it |
 | API-15 | Independent allocation | Audio subsystem accepts its own allocator | Critical | Met: `instrument.rendering_allocates_nothing`, `band.rendering_allocates_nothing_and_everything_is_given_back`, on a counting allocator |
 | API-16 | No hidden initialization | Instrument creation does not initialize unrelated systems | Critical | Not met |
 | API-17 | Configurable defaults | Replace any facade policy independently | Critical | Partial: a band's types, allocator, rate, graph, player and instruments are each replaced alone (`band` tests); the same synthesizer three ways comes later |
@@ -141,7 +141,7 @@ Each part knows only those it is built on.
 | CHIP-06 | Preset portability | Definitions load on all supported platforms | High | Met: `tests/instruments/chip_test.c`; CI runs it on the three platforms |
 | CHIP-07 | Determinism | Identical offline output on same build/platform | High | Met: `tests/instruments/chip_test.c` |
 | CHIP-08 | Reference comparison | Compare characteristic waveforms against reference fixtures | High | Met: steps, registers, duties, loudness, FM and waves beside what is documented, `tests/instruments/chip_test.c` |
-| CHIP-09 | Mixed synthesis | Chip and acoustic instruments play together | High | Partial: both are layers of one preset, and inputs of one graph; the example programs are to come |
+| CHIP-09 | Mixed synthesis | Chip and acoustic instruments play together | High | Met: `examples/chiptune` plays chips of five machines in one mix |
 | CHIP-10 | Independent registration | Adding a chip family requires no mixer changes | High | Met: a file and a registration |
 
 ## Effects
@@ -319,9 +319,9 @@ Each uses the library as an outside project does.
 
 | Program | What it proves | Stands |
 | --- | --- | --- |
-| Headless synthesizer | An instrument loaded, played and written to WAV | Not met |
-| Chiptune composer | Chip instruments and effects together, an arrangement saved and loaded | Not met |
-| MusicXML player | A score played, rendered and written again | Not met |
+| Headless synthesizer | An instrument loaded, played and written to WAV | Met: `examples/headless_synth` |
+| Chiptune composer | Chip instruments and effects together, an arrangement saved and loaded | Met: `examples/chiptune` |
+| MusicXML player | A score played, rendered and written again | Met: `examples/score_player` |
 | Game sound | Places in space, music, priorities, volumes, crossfades, pause, a device that goes | Not met |
 | Instrument workshop | Parameters shown and edited, notes played, presets reloaded, WAV written | Not met |
 | One small synthesizer, three ways | From primitives, on the productivity layer, and with its oscillator and mixing replaced: the same music, about half the code, within 5% of the time | Not met |
