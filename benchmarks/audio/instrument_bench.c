@@ -65,8 +65,7 @@ void tb_bench_instrument(tb_bench *bench)
             {
                 tb_bench_case idle = {.name = "idle",
                                       .variant = "no voices",
-                                      .operations =
-                                          (double)(state.blocks * INSTRUMENT_BENCH_BLOCK),
+                                      .operations = (double)(state.blocks * INSTRUMENT_BENCH_BLOCK),
                                       .run = run_instrument,
                                       .context = &state};
                 state.voices = 0;
