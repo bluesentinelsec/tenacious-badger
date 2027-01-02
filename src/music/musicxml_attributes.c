@@ -107,7 +107,8 @@ static int tb_mx_compare_changes(const void *left, const void *right, void *cont
 }
 
 /* Move changes from the time of their measures to the score's, and sort them. */
-bool tb_mx_place_changes(const tb_musicxml_score *score, tb_mx_changes *changes, size_t size)
+bool tb_mx_place_changes(const tb_musicxml_score *score, tb_mx_changes *changes, size_t size,
+                         tb_sort_compare_function *compare)
 {
     for (size_t index = 0; index < changes->count; index++)
     {
@@ -120,17 +121,19 @@ bool tb_mx_place_changes(const tb_musicxml_score *score, tb_mx_changes *changes,
     }
     if (changes->count > 1)
     {
-        tb_sort(changes->items, changes->count, size, tb_mx_compare_changes, NULL);
+        tb_sort(changes->items, changes->count, size,
+                compare != NULL ? compare : tb_mx_compare_changes, NULL);
     }
     return true;
 }
 
 bool tb_mx_place_attributes(const tb_musicxml_score *score, tb_mx_part *part)
 {
-    return tb_mx_place_changes(score, &part->keys, sizeof(tb_musicxml_key)) &&
-           tb_mx_place_changes(score, &part->times, sizeof(tb_musicxml_time)) &&
-           tb_mx_place_changes(score, &part->clefs, sizeof(tb_musicxml_clef)) &&
-           tb_mx_place_changes(score, &part->transpositions, sizeof(tb_musicxml_transposition));
+    return tb_mx_place_changes(score, &part->keys, sizeof(tb_musicxml_key), NULL) &&
+           tb_mx_place_changes(score, &part->times, sizeof(tb_musicxml_time), NULL) &&
+           tb_mx_place_changes(score, &part->clefs, sizeof(tb_musicxml_clef), NULL) &&
+           tb_mx_place_changes(score, &part->transpositions, sizeof(tb_musicxml_transposition),
+                               NULL);
 }
 
 /* The last change for a staff at a time or before it, or NULL. */

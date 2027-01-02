@@ -5,7 +5,8 @@ the steps issue [#999](https://github.com/bluesentinelsec/tenacious-badger/issue
 ([decision 0067](decisions/0067-musicxml.md)). What exists today reads a score's structure: whether
 it is what the format allows, its parts, its measures, what it says of itself, and its notes in
 exact time, with the keys, time signatures, clefs and transpositions that hold for them, the
-ties, slurs and tuplets that join them, and the chord symbols over them. Repeats come next.
+ties, slurs and tuplets that join them, the chord symbols over them, and the marks that say where to go and how fast. The order
+a score is played in comes next.
 
 ## Reading a score
 
@@ -139,6 +140,27 @@ const tb_musicxml_chord *chords = tb_musicxml_chords(score, part, &count);
 - **Some kinds have no tones**: `none`, which is `N.C.`, and those that name a use, such as
   `Neapolitan` and `pedal`. Roman numerals and Nashville numbers are given as they are written, with
   no root worked out from the key.
+
+## Form, tempo and other marks
+
+`tb_musicxml_marks` gives what a part says between its notes, in the order of time. Each mark has a
+`kind`, a `place`, and the fields its kind has a use for.
+
+| Kinds | What they say |
+| --- | --- |
+| `REPEAT_START`, `REPEAT_END` | Repeat barlines. `count` is how often the music is played in all |
+| `ENDING_START`, `ENDING_END` | First and second endings. `times` is which times each is for |
+| `SEGNO`, `CODA`, `DA_CAPO`, `DAL_SEGNO`, `TO_CODA`, `FINE` | Jumps, and where they go. `text` is the name that pairs them |
+| `TEMPO`, `SWING` | How to play from here on: quarter notes a minute, and the ratio of two eighths or 16ths |
+| `METRONOME`, `REHEARSAL`, `WORDS`, `FERMATA` | What is printed: `♩. = 80`, `A`, `Medium swing`, a hold over a barline |
+| `MULTIPLE_REST`, `MEASURE_REPEAT_*`, `BEAT_REPEAT_*`, `SLASHES_*` | Measures drawn in short. The notes beneath are in the score as ever |
+
+- **What is played and what is printed are two things**, as the format has them. `D.S. al Coda` is
+  words to draw, and a jump only where the file says so beside them. Words are never guessed at.
+- **A mark may be for some times through only**: `tb_musicxml_mark_is_for` says whether it is for
+  one.
+- **A note has its own**: `has_fermata`, and the `notehead` it is drawn with, such as the `slash` of
+  a written rhythm.
 
 ## What a part must be
 

@@ -5,6 +5,7 @@
 #include "musicxml_tables.h"
 
 #include "badger/musicxml.h"
+#include "badger/sort.h"
 
 /* A text without the white space around it, as the schema reads every value but a string. */
 tb_text tb_mx_trim(tb_text text);
@@ -71,6 +72,7 @@ typedef struct tb_mx_part
     tb_mx_changes clefs; /* Of tb_musicxml_clef. */
     tb_mx_changes transpositions; /* Of tb_musicxml_transposition. */
     tb_mx_changes chords;         /* Of tb_musicxml_chord. */
+    tb_mx_changes marks;          /* Of tb_musicxml_mark. */
     tb_musicxml_degree *degrees;  /* Of all the chords, one after another. */
     size_t degree_count;
     tb_musicxml_tone *tones; /* The same. */
@@ -138,9 +140,23 @@ tb_musicxml_result tb_mx_read_staff(const tb_mx_cursor *cursor, tb_xml_node node
 bool tb_mx_make_changes(tb_mx_changes *changes, size_t count, size_t size, size_t alignment,
                         tb_arena *arena);
 
-/* Move changes from the time of their measures to the score's, and sort them. false when that is
- * beyond what can be held. */
-bool tb_mx_place_changes(const tb_musicxml_score *score, tb_mx_changes *changes, size_t size);
+/* Move changes from the time of their measures to the score's, and sort them: by `compare`, or by
+ * time and the order of the file when it is NULL. false when that is beyond what can be held. */
+bool tb_mx_place_changes(const tb_musicxml_score *score, tb_mx_changes *changes, size_t size,
+                         tb_sort_compare_function *compare);
+
+/* Which note type a name is; none for a name that is none. */
+tb_musicxml_note_type tb_mx_type_of(tb_text name);
+
+/* Make room for the marks of a part. false when there is no more memory. */
+bool tb_mx_make_marks(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena);
+
+/* Read the marks in an element of a measure, which has none when it is of another name. */
+tb_musicxml_result tb_mx_read_marks(const tb_mx_cursor *cursor, tb_mx_part *part, tb_xml_node node,
+                                    size_t measure);
+
+/* Put the marks of a part in the time of the score. false when that is beyond what can be held. */
+bool tb_mx_place_marks(const tb_musicxml_score *score, tb_mx_part *part);
 
 /* Make room for the chord symbols of a part. false when there is no more memory. */
 bool tb_mx_make_chords(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena);

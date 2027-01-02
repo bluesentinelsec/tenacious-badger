@@ -428,7 +428,7 @@ bool tb_mx_place_chords(const tb_musicxml_score *score, tb_mx_part *part)
     {
         return true;
     }
-    if (!tb_mx_place_changes(score, &part->chords, sizeof(tb_musicxml_chord)) ||
+    if (!tb_mx_place_changes(score, &part->chords, sizeof(tb_musicxml_chord), NULL) ||
         !tb_fraction_add(score->times[score->measure_count - 1].start,
                          score->times[score->measure_count - 1].length, &next))
     {

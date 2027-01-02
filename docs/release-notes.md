@@ -21,7 +21,8 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
 - **MusicXML is read, strictly.** `badger/musicxml.h` reads the parts, the measures, the metadata and
   the notes of a `.musicxml` or `.mxl` file: in exact time, with the pitch that is written and the
   one that sounds, the keys, time signatures and clefs that hold, the ties, slurs and tuplets that
-  join them, and chord symbols by root, kind, degrees, bass and tones. It holds the score to the schema of MusicXML 4.0 and says what is
+  join them, chord symbols by root, kind, degrees, bass and tones, and repeats, endings, jumps, tempo and
+  swing. It holds the score to the schema of MusicXML 4.0 and says what is
   wrong, where, and what was expected ([music](music.md)).
 - **Exact fractions.** `badger/fraction.h` holds thirds and sevenths without drift, and tells of
   overflow where it cannot.
