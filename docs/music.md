@@ -288,6 +288,19 @@ score's IDs, from the allocator it is given. It is thread-safe. Running out of m
 opening an `.mxl` archive, which ends the process when memory runs out
 ([#1003](https://github.com/bluesentinelsec/tenacious-badger/issues/1003)).
 
+## Speed and memory
+
+Reading takes about 10 microseconds a measure of a lead sheet, of eight notes and a chord symbol, and
+playing it about two more: a song is read in well under a millisecond, and 1,000 measures in about 10.
+A score keeps about four times the size of its file, in its arena, and what reading borrows besides is
+given back. `tb_bench musicxml` measures it.
+
+Finding a measure by its position is immediate, and finding a note, a chord, a passage or an event by
+time is a search by halves. None of them allocates.
+
+Damaged files are part of the tests: bytes and whole lines of scores are changed at random, and each
+is read or refused with a reason. Any number of threads may read scores, and one score, at once.
+
 ## The schema's tables
 
 The schema is not in the repository. `tools/generate_musicxml_tables.py` reads it and writes
