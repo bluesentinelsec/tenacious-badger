@@ -263,7 +263,7 @@ Each part knows only those it is built on.
 | GAME-07 | Doppler | Optional velocity-dependent pitch | High | Met: `spatial_audio.movement_bends_the_pitch_as_in_air` |
 | GAME-08 | Voice priority | Important sounds survive voice exhaustion | High | Met: `audio_mixer.important_sounds_keep_their_voices`, `audio.music_and_what_matters_outlast_a_crowd_of_sounds` |
 | GAME-09 | Pause/resume | Configurable category behavior | High | Met: `audio.a_pause_holds_everything_but_the_interface`, `audio.a_pause_does_not_click` |
-| GAME-10 | Scene transitions | Music can persist across scenes | High | Not met |
+| GAME-10 | Scene transitions | Music can persist across scenes | High | Met: `game_sound_test`: the music goes on through a door, with its time |
 | GAME-11 | Crossfading | Smooth transitions between tracks | High | Met: `audio.music_crossfades_to_the_next_track_over_seconds` |
 | GAME-12 | Streaming | Long music plays without full-file loading | High | Met: `audio.music_is_streamed_from_its_file_and_repeats`, `audio.music_is_fed_on_a_worker_when_given_a_scheduler` |
 | GAME-13 | Silent mode | Game audio progresses without a device | High | Met: `audio_device.without_a_device_it_runs_silent_and_says_so` |
@@ -322,6 +322,6 @@ Each uses the library as an outside project does.
 | Headless synthesizer | An instrument loaded, played and written to WAV | Met: `examples/headless_synth` |
 | Chiptune composer | Chip instruments and effects together, an arrangement saved and loaded | Met: `examples/chiptune` |
 | MusicXML player | A score played, rendered and written again | Met: `examples/score_player` |
-| Game sound | Places in space, music, priorities, volumes, crossfades, pause, a device that goes | Not met |
+| Game sound | Places in space, music, priorities, volumes, crossfades, pause, a device that goes | Met: `examples/game_sound` |
 | Instrument workshop | Parameters shown and edited, notes played, presets reloaded, WAV written | Not met |
 | One small synthesizer, three ways | From primitives, on the productivity layer, and with its oscillator and mixing replaced: the same music, about half the code, within 5% of the time | Not met |

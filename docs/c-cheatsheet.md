@@ -42,7 +42,7 @@ The runner opens one from a description; without the runner, a window system and
 - `tb_window_result tb_window_system_open(options, system, error)`: Connect to the system's windowing (`badger/window.h`)
 - `tb_window_result tb_window_create(system, options, window, error)`: Create a window and show it (`badger/window.h`)
 
-Examples that call `tb_app_run()`: [`isolation`](../examples/isolation), [`minimal_desktop`](../examples/minimal_desktop), [`minimal_game`](../examples/minimal_game), [`minimal_service`](../examples/minimal_service), [`module`](../examples/module), [`piano`](../examples/piano), [`ruby_desktop`](../examples/ruby_desktop).
+Examples that call `tb_app_run()`: [`game_sound`](../examples/game_sound), [`isolation`](../examples/isolation), [`minimal_desktop`](../examples/minimal_desktop), [`minimal_game`](../examples/minimal_game), [`minimal_service`](../examples/minimal_service), [`module`](../examples/module), [`piano`](../examples/piano), [`ruby_desktop`](../examples/ruby_desktop).
 
 ### 2. Load and display an image
 
@@ -62,7 +62,7 @@ Open the audio once, play by path, close.
 - `tb_audio_result tb_audio_play(audio, path, options, voice)`: Play a sound file in one call (`badger/audio.h`)
 - `void tb_audio_close(tb_audio *audio)`: Stop the device and release everything the facade opened (`badger/audio.h`)
 
-Examples that call `tb_audio_open()`: [`score_player`](../examples/score_player).
+Examples that call `tb_audio_open()`: [`game_sound`](../examples/game_sound), [`score_player`](../examples/score_player).
 
 ### 4. Read an action mapped from a key and a pad
 
@@ -71,7 +71,7 @@ Map once, then ask in each tick.
 - `tb_input_action tb_input_map_action(input, name, keys, key_count)`: Make an action that keys, mouse buttons and gamepad buttons drive (`badger/input.h`)
 - `bool tb_input_pressed(tb_input *input, size_t player, const char *name)`: Whether an action, by its name, went down in the last tick (`badger/input.h`)
 
-Examples that call `tb_input_map_action()`: [`minimal_game`](../examples/minimal_game).
+Examples that call `tb_input_map_action()`: [`game_sound`](../examples/game_sound), [`minimal_game`](../examples/minimal_game).
 
 ### 5. Run a ticking application
 
@@ -79,7 +79,7 @@ One description: its profile and its functions.
 
 - `int tb_app_run(const tb_app_desc *desc, tb_app_report *report)`: Run an application (`badger/app.h`)
 
-Examples that call `tb_app_run()`: [`isolation`](../examples/isolation), [`minimal_desktop`](../examples/minimal_desktop), [`minimal_game`](../examples/minimal_game), [`minimal_service`](../examples/minimal_service), [`module`](../examples/module), [`piano`](../examples/piano), [`ruby_desktop`](../examples/ruby_desktop).
+Examples that call `tb_app_run()`: [`game_sound`](../examples/game_sound), [`isolation`](../examples/isolation), [`minimal_desktop`](../examples/minimal_desktop), [`minimal_game`](../examples/minimal_game), [`minimal_service`](../examples/minimal_service), [`module`](../examples/module), [`piano`](../examples/piano), [`ruby_desktop`](../examples/ruby_desktop).
 
 ### 6. Make a GUI button
 
@@ -88,7 +88,7 @@ One declaration, in its parent's grid.
 - `tb_widget tb_button(tb_widget parent, const tb_button_desc *desc)`: Make a button (`badger/gui.h`)
 - `bool tb_grid(tb_widget widget, const tb_grid_options *options)`: Place a widget in its parent's grid (`badger/gui.h`)
 
-Examples that call `tb_button()`: [`minimal_desktop`](../examples/minimal_desktop), [`piano`](../examples/piano), [`window`](../examples/window).
+Examples that call `tb_button()`: [`game_sound`](../examples/game_sound), [`minimal_desktop`](../examples/minimal_desktop), [`piano`](../examples/piano), [`window`](../examples/window).
 
 ### 7. Save and load application state
 
@@ -129,7 +129,7 @@ The runner with the `console` profile; a request to stop is a primitive beside i
 - `tb_shutdown_result tb_shutdown_acquire(void)`: Begin to be told of requests to stop, in place of being ended by them (`badger/shutdown.h`)
 - `tb_shutdown_reason tb_shutdown_requested(void)`: Whether the program was asked to stop (`badger/shutdown.h`)
 
-Examples that call `tb_app_run()`: [`isolation`](../examples/isolation), [`minimal_desktop`](../examples/minimal_desktop), [`minimal_game`](../examples/minimal_game), [`minimal_service`](../examples/minimal_service), [`module`](../examples/module), [`piano`](../examples/piano), [`ruby_desktop`](../examples/ruby_desktop).
+Examples that call `tb_app_run()`: [`game_sound`](../examples/game_sound), [`isolation`](../examples/isolation), [`minimal_desktop`](../examples/minimal_desktop), [`minimal_game`](../examples/minimal_game), [`minimal_service`](../examples/minimal_service), [`module`](../examples/module), [`piano`](../examples/piano), [`ruby_desktop`](../examples/ruby_desktop).
 
 ## An application
 
