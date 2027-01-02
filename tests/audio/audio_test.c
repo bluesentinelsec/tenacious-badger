@@ -14,6 +14,7 @@
 #include "badger/vfs.h"
 #include "badger/wav.h"
 
+#include <math.h>
 #include <string.h>
 
 #define FILE_MOST 8
@@ -130,6 +131,7 @@ static tb_audio_result files_open(void *context, const char *path, tb_stream *st
 static tb_audio *open_offline(test_files *files, const tb_audio_options *more)
 {
     tb_audio_options options = more != NULL ? *more : TB_LITERAL(tb_audio_options) TB_ZERO;
+    options.no_smoothing = true; /* Changes are then exact from one frame to the next. */
     tb_audio *audio = NULL;
 
     options.offline = true;
@@ -412,6 +414,145 @@ TB_TEST(audio, a_category_is_a_bus_of_the_mixer_and_the_handle_is_the_mixers)
     /* Dropping down for one thing: the mixer holds the speech. */
     TB_TEST_EXPECT(tb_mixer_pause(mixer, voice, true));
     expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.3f, 0.4f), 2);
+    tb_audio_close(audio);
+    files_free(&files);
+}
+
+/* An offline facade in stereo, for sounds that have a side. */
+static tb_audio *open_stereo(test_files *files, size_t voices)
+{
+    const tb_audio_options options = {.format = {.sample_rate = RATE, .channels = 2},
+                                      .voice_limit = voices,
+                                      .offline = true,
+                                      .open_file = files_open,
+                                      .open_context = files,
+                                      .no_smoothing = true};
+    tb_audio *audio = NULL;
+    TB_TEST_REQUIRE_UINT(tb_audio_open(&options, &audio, NULL), ==, TB_AUDIO_OK);
+    return audio;
+}
+
+/* A sound stays where its source is, as it moves and as its listener does, until it ends. */
+TB_TEST(audio, a_sound_in_a_place_is_heard_from_there)
+{
+    test_files files = TB_ZERO;
+    const float ones[] = {1, 1, 1, 1, 1, 1, 1, 1};
+    tb_audio_play_options options = TB_AUDIO_PLAY_INIT;
+    tb_spatial_source source = TB_SPATIAL_SOURCE_INIT;
+    tb_spatial_listener listener = TB_SPATIAL_LISTENER_INIT;
+    tb_mixer_voice voice = {0};
+    float frame[2] = {0};
+
+    files_add_wav(&files, "torch.wav", ones, 8, NULL);
+    tb_audio *const audio = open_stereo(&files, 4);
+    options.loop = true;
+    source.curve = TB_SPATIAL_LINEAR;
+    source.far_distance = 11.0f;
+    source.position = TB_LITERAL(tb_vec3){-6.0f, 0.0f, 0.0f};
+    TB_TEST_REQUIRE_UINT(tb_audio_play_at(audio, "torch.wav", &options, &source, &voice), ==,
+                         TB_AUDIO_OK);
+    tb_audio_render(audio, frame, 1);
+    TB_TEST_EXPECT_FLOAT_NEAR(frame[0], 0.5f, 1e-5);
+    TB_TEST_EXPECT_FLOAT_NEAR(frame[1], 0.0f, 1e-5);
+    source.position = TB_LITERAL(tb_vec3){8.5f, 0.0f, 0.0f};
+    TB_TEST_EXPECT_UINT(tb_audio_move(audio, voice, &source), ==, TB_AUDIO_OK);
+    tb_audio_update(audio, 0.0);
+    tb_audio_render(audio, frame, 1);
+    TB_TEST_EXPECT_FLOAT_NEAR(frame[0], 0.0f, 1e-5);
+    TB_TEST_EXPECT_FLOAT_NEAR(frame[1], 0.25f, 1e-5);
+    /* The one who hears goes past it. */
+    listener.position = TB_LITERAL(tb_vec3){14.5f, 0.0f, 0.0f};
+    TB_TEST_EXPECT_UINT(tb_audio_set_listener(audio, &listener), ==, TB_AUDIO_OK);
+    tb_audio_update(audio, 0.0);
+    tb_audio_render(audio, frame, 1);
+    TB_TEST_EXPECT_FLOAT_NEAR(frame[0], 0.5f, 1e-5);
+    TB_TEST_EXPECT_FLOAT_NEAR(frame[1], 0.0f, 1e-5);
+    /* What is wrong is told, and nothing moves. */
+    source.near_distance = -1.0f;
+    TB_TEST_EXPECT_UINT(tb_audio_move(audio, voice, &source), ==, TB_AUDIO_INVALID);
+    TB_TEST_EXPECT_UINT(tb_audio_play_at(audio, "torch.wav", NULL, &source, NULL), ==,
+                        TB_AUDIO_INVALID);
+    listener.up = listener.forward;
+    TB_TEST_EXPECT_UINT(tb_audio_set_listener(audio, &listener), ==, TB_AUDIO_INVALID);
+    TB_TEST_EXPECT_UINT(tb_audio_stop(audio, voice, 0.0), ==, TB_AUDIO_OK);
+    tb_audio_render(audio, frame, 1);
+    TB_TEST_EXPECT_FLOAT(frame[0], ==, 0.0f);
+    tb_audio_update(audio, 0.0);
+    source.near_distance = 1.0f;
+    TB_TEST_EXPECT_UINT(tb_audio_move(audio, voice, &source), ==, TB_AUDIO_INVALID);
+    /* A sound of no place that takes the slot is not moved by what was there. */
+    TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "torch.wav", NULL, NULL), ==, TB_AUDIO_OK);
+    tb_audio_update(audio, 0.0);
+    tb_audio_render(audio, frame, 1);
+    TB_TEST_EXPECT_FLOAT(frame[0], ==, 1.0f);
+    tb_audio_close(audio);
+    files_free(&files);
+}
+
+/* Music and what matters keep their voices, however many sounds are played at once. */
+TB_TEST(audio, music_and_what_matters_outlast_a_crowd_of_sounds)
+{
+    test_files files = TB_ZERO;
+    tb_audio_play_options options = TB_AUDIO_PLAY_INIT;
+    tb_mixer_voice speech = {0};
+    tb_mixer_voice first = {0};
+
+    files_add_wav(&files, "line.wav", ramp, 10, NULL);
+    tb_audio *const audio = open_stereo(&files, 4);
+    tb_mixer *const mixer = tb_audio_get_mixer(audio);
+    options.loop = true;
+    TB_TEST_REQUIRE_UINT(tb_audio_play_music(audio, "line.wav", NULL), ==, TB_AUDIO_OK);
+    options.priority = 10;
+    TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "line.wav", &options, &speech), ==, TB_AUDIO_OK);
+    options.priority = 0;
+    TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "line.wav", &options, &first), ==, TB_AUDIO_OK);
+    for (int shot = 0; shot < 20; shot++)
+    {
+        TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "line.wav", &options, NULL), ==, TB_AUDIO_OK);
+    }
+    TB_TEST_EXPECT(tb_mixer_voice_active(mixer, tb_audio_music_voice(audio)));
+    TB_TEST_EXPECT(tb_mixer_voice_active(mixer, speech));
+    TB_TEST_EXPECT(!tb_mixer_voice_active(mixer, first));
+    options.priority = -5;
+    TB_TEST_EXPECT_UINT(tb_audio_play(audio, "line.wav", &options, NULL), ==, TB_AUDIO_BUSY);
+    tb_audio_close(audio);
+    files_free(&files);
+}
+
+/* A pause is a few milliseconds down and up, unless it is told to be a cut. */
+TB_TEST(audio, a_pause_does_not_click)
+{
+    test_files files = TB_ZERO;
+    const float ones[] = {1, 1, 1, 1, 1, 1, 1, 1};
+    const tb_audio_options options = {.format = {.sample_rate = RATE, .channels = 1},
+                                      .offline = true,
+                                      .open_file = files_open,
+                                      .open_context = &files};
+    tb_audio_play_options looped = TB_AUDIO_PLAY_INIT;
+    tb_audio *audio = NULL;
+    float last = 1.0f;
+
+    files_add_wav(&files, "hum.wav", ones, 8, NULL);
+    TB_TEST_REQUIRE_UINT(tb_audio_open(&options, &audio, NULL), ==, TB_AUDIO_OK);
+    looped.loop = true;
+    TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "hum.wav", &looped, NULL), ==, TB_AUDIO_OK);
+    tb_audio_render(audio, &last, 1);
+    for (size_t frame = 0; frame < 400; frame++)
+    {
+        float sample = 0.0f;
+        if (frame % 200 == 0)
+        {
+            tb_audio_set_paused(audio, frame == 0);
+        }
+        tb_audio_render(audio, &sample, 1);
+        TB_TEST_EXPECT_FLOAT(fabsf(sample - last), <=, 0.03f);
+        last = sample;
+        if (frame == 199)
+        {
+            TB_TEST_EXPECT_FLOAT(sample, ==, 0.0f);
+        }
+    }
+    TB_TEST_EXPECT_FLOAT(last, ==, 1.0f);
     tb_audio_close(audio);
     files_free(&files);
 }

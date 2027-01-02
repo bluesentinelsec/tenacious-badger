@@ -79,6 +79,7 @@ add_executable(tb_bench
     audio/dsp_bench.c
     audio/effect_bench.c
     audio/midi_bench.c
+    audio/mixer_bench.c
     audio/sequence_bench.c
     audio/sound_graph_bench.c
     audio/instrument_bench.c

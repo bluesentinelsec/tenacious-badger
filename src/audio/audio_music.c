@@ -437,7 +437,11 @@ tb_audio_result tb_audio_play_music(tb_audio *audio, const char *path,
     const tb_audio_music_options chosen =
         options != NULL ? *options : TB_LITERAL(tb_audio_music_options){0};
     const float gain = chosen.gain != 0.0f ? chosen.gain : 1.0f;
-    tb_mixer_play_desc desc = {.bus = TB_MIXER_MUSIC, .gain = gain, .pitch = 1.0f, .loop = false};
+    tb_mixer_play_desc desc = {.bus = TB_MIXER_MUSIC,
+                               .gain = gain,
+                               .pitch = 1.0f,
+                               .priority = TB_AUDIO_MUSIC_PRIORITY,
+                               .place = TB_MIXER_PLACE_INIT};
     tb_mixer_voice voice = {0};
     tb_audio_result result = TB_AUDIO_OK;
 

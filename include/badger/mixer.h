@@ -8,11 +8,14 @@
  * plays a file by its path, and streams music; tb_audio_get_mixer() gives
  * the mixer it stands on, so the two are used together.
  *
- * A voice plays one of two things. A **clip** is a sound decoded whole and
+ * A voice plays one of three things. A **clip** is a sound decoded whole and
  * converted once (tb_mixer_prepare_clip()), which any number of voices play.
  * A **stream** is a ring of frames that its caller feeds while one voice
  * plays it (tb_mixer_stream_create()): music read from its file a part at a
- * time, or sound a program makes as it runs.
+ * time. A **unit** is a function of the caller's, which writes sound as the
+ * mixer asks for it (tb_mixer_unit_create()): an instrument, with nothing
+ * queued between a key and its sound. A unit may also stand on a bus, and
+ * change what is mixed there.
  *
  * @par Threading
  * Externally synchronized on the control side: one producer plays voices and
@@ -57,6 +60,18 @@ typedef enum tb_mixer_bus
     TB_MIXER_BUS_COUNT  /**< Number of volume controls. */
 } tb_mixer_bus;
 
+/** @brief Where a voice is heard: what a listener's distance and direction make of it
+ * (badger/spatial_audio.h). It scales the voice's gain and pan, which stay as they are. */
+typedef struct tb_mixer_place
+{
+    float left;  /**< Gain of the first channel, 0 to 1. */
+    float right; /**< Gain of the second, 0 to 1. Channels past the second have the lesser. */
+    float pitch; /**< Scales the voice's pitch: 1 for none; above 0 and at most 16. */
+} tb_mixer_place;
+
+/** @brief Heard in full, from everywhere. */
+#define TB_MIXER_PLACE_INIT {1.0f, 1.0f, 1.0f}
+
 /** @brief Voice parameters. Initialize with TB_MIXER_PLAY_INIT. */
 typedef struct tb_mixer_play_desc
 {
@@ -66,10 +81,17 @@ typedef struct tb_mixer_play_desc
     float pitch;       /**< Source frames per output frame, greater than 0 and at most 16. */
     bool loop;         /**< Repeat a region, or the entire clip if it has no sampler loops. */
     size_t loop_index; /**< Sampler loop index, or zero for a clip with no sampler loops. */
+    /** The mixer's frame at which to begin, as tb_mixer_frame() counts them: two voices with the
+     * same one begin together. One that has gone by, as 0 has, is at once. A held voice waits that
+     * much longer. */
+    size_t start_frame;
+    /** What a voice is worth when none is free: one is taken only by a voice of as much or more. */
+    int priority;
+    tb_mixer_place place; /**< Where it is heard. */
 } tb_mixer_play_desc;
 
 /** @brief Play at original pitch and full gain, centered on the effects bus. */
-#define TB_MIXER_PLAY_INIT {TB_MIXER_EFFECTS, 1.0f, 0.0f, 1.0f, false, 0}
+#define TB_MIXER_PLAY_INIT {TB_MIXER_EFFECTS, 1.0f, 0.0f, 1.0f, false, 0, 0, 0, TB_MIXER_PLACE_INIT}
 
 /** @brief Create a mixer for an exact device format.
  * @param format Required, with a valid nonzero device rate and channel count.
@@ -81,7 +103,8 @@ typedef struct tb_mixer_play_desc
  * stream keep the allocator and go back to it when they are destroyed, which
  * may be after their mixer is. It is called by tb_mixer_create(),
  * tb_mixer_prepare_clip(), tb_mixer_stream_create() and the functions that
- * destroy what those made, on the threads that make those calls, and never by
+ * destroy what those made, and by the first play of a stream, which makes a
+ * table to convert rates with, on the threads that make those calls, and never by
  * tb_mixer_render(), which allocates nothing: it must be thread-safe only if
  * those calls are made from more than one thread, as a facade with a job
  * scheduler makes them (badger/audio.h). What its context points to outlives
@@ -107,10 +130,12 @@ TB_API tb_sound_result tb_mixer_prepare_clip(const tb_mixer *mixer, const tb_sou
  * @return True when released. False retains ownership and the caller can retry later.
  */
 TB_API bool tb_mixer_clip_destroy(tb_mixer_clip *clip);
-/** @brief Play a prepared clip. At the limit, replace the oldest voice.
+/** @brief Play a prepared clip. At the limit, replace the voice of the least priority, and the
+ * oldest of those.
  * @param mixer Required. @param clip Required clip prepared in the mixer's format.
  * @param desc Required playback parameters, copied on success.
- * @return A voice handle. A zero serial reports invalid parameters or a full command queue.
+ * @return A voice handle. A zero serial reports invalid parameters, a full command queue, or that
+ * every voice is worth more than this one.
  */
 TB_API tb_mixer_voice tb_mixer_play(tb_mixer *mixer, tb_mixer_clip *clip,
                                     const tb_mixer_play_desc *desc);
@@ -167,6 +192,24 @@ TB_API void tb_mixer_set_bus_paused(tb_mixer *mixer, tb_mixer_bus bus, bool paus
  * @par Threading Thread-safe.
  */
 TB_API bool tb_mixer_bus_paused(const tb_mixer *mixer, tb_mixer_bus bus);
+/** @brief Say how long a change takes that would otherwise be a click: a volume, a pan, a place,
+ * a pause. Fades that are given a length keep theirs.
+ * @param mixer Required. @param frames Output frames; 0, as a mixer begins, changes at once. While
+ * a voice is being held it plays on for so long.
+ */
+TB_API void tb_mixer_set_smoothing(tb_mixer *mixer, size_t frames);
+/** @brief Change where a voice is heard, at the next render block. It is not a command: the last
+ * place counts, and there is always room for one, however many voices move.
+ * @param mixer Required. @param voice Handle from this mixer. @param place Required.
+ * @return False for a stale voice, or a place out of range.
+ */
+TB_API bool tb_mixer_set_place(tb_mixer *mixer, tb_mixer_voice voice, const tb_mixer_place *place);
+/** @brief How many frames have been rendered since the mixer was made, held voices or not: the
+ * clock that tb_mixer_play_desc::start_frame is told by.
+ * @param mixer Required. @return Frames, up to the end of the last render.
+ * @par Threading Thread-safe.
+ */
+TB_API size_t tb_mixer_frame(const tb_mixer *mixer);
 /** @brief The rate and channels a mixer was created for.
  * @param mixer Required. @param[out] format Required.
  * @par Threading Thread-safe.
@@ -199,8 +242,9 @@ typedef struct tb_mixer_stream_status
 /** @brief Create a ring of frames for one feeder and one voice.
  *
  * The frames are 32-bit floats in the mixer's channels, at a rate of the
- * stream's own: the mixer converts the rate as it plays, by the linear
- * interpolation it uses for pitch, so a file is fed as it is decoded.
+ * stream's own: the mixer converts the rate as it plays, with a resampler
+ * (badger/resampler.h) up to four of its frames for one of the mixer's, and by linear
+ * interpolation past that. So a file is fed as it is decoded.
  * @param mixer Required; the stream plays on mixers of its channel count.
  * @param sample_rate Frames a second of what is written, within the device limits.
  * @param capacity_frames Frames the ring holds, at least 2: about a second
@@ -269,6 +313,49 @@ TB_API tb_mixer_voice tb_mixer_play_stream(tb_mixer *mixer, tb_mixer_stream *str
 TB_API tb_mixer_voice tb_mixer_crossfade_stream(tb_mixer *mixer, tb_mixer_voice old,
                                                 tb_mixer_stream *stream,
                                                 const tb_mixer_play_desc *desc, size_t frames);
+/* ---------------------------------------------------------------------------
+ * Units: a caller's own code in the mixer.
+ * ------------------------------------------------------------------------- */
+
+/** @brief Owned place of a caller's function in a mixer: a voice, or a bus. Release with
+ * tb_mixer_unit_destroy(). */
+typedef struct tb_mixer_unit tb_mixer_unit;
+
+/** @brief Make a unit of a function.
+ * @param mixer Required; where the unit's memory comes from. It works in mixers of its channels.
+ * @param render Required. It is called as an audio device's (#tb_audio_render_function), with at
+ * most #TB_MIXER_UNIT_MOST_FRAMES at a time, at the mixer's rate. As a voice it is given silence
+ * to write to. On a bus it is given the bus's sound to change. What it leaves that is not finite
+ * is silence.
+ * @param context Passed to it; NULL for nothing. Borrowed until the unit is destroyed.
+ * @return The caller's, never NULL. @par Errors Running out of memory ends the process.
+ */
+TB_API tb_mixer_unit *tb_mixer_unit_create(const tb_mixer *mixer, tb_audio_render_function *render,
+                                           void *context);
+/** @brief The most frames that a unit is asked for at a time. */
+#define TB_MIXER_UNIT_MOST_FRAMES 256
+/** @brief Release a unit that no voice and no bus has. Only then may its context go.
+ * @param unit Owned unit, or NULL.
+ * @return True when released. False retains ownership: stop its voice, or take it from its bus,
+ * let the mixer render, and try again.
+ */
+TB_API bool tb_mixer_unit_destroy(tb_mixer_unit *unit);
+/** @brief Play a unit on a voice, until it is stopped: it has no end of its own.
+ * @param mixer Required. @param unit Required, in use nowhere else.
+ * @param desc Required playback parameters, copied on success. `loop` is false, and both pitches
+ * are 1 and stay so.
+ * @return A voice handle. A zero serial as tb_mixer_play(), and for a unit in use.
+ */
+TB_API tb_mixer_voice tb_mixer_play_unit(tb_mixer *mixer, tb_mixer_unit *unit,
+                                         const tb_mixer_play_desc *desc);
+/** @brief Put a unit on a bus, before its volume, in place of the one there. The master's comes
+ * after every other bus, and before the output is clipped. It works while voices are held, so that
+ * an echo dies away.
+ * @param mixer Required. @param bus A gain group or the master.
+ * @param unit In use nowhere else; NULL for none.
+ * @return True if queued. False for a unit in use, or of other channels, or a full queue.
+ */
+TB_API bool tb_mixer_set_bus_unit(tb_mixer *mixer, tb_mixer_bus bus, tb_mixer_unit *unit);
 /** @brief Check whether a handle still denotes a queued or playing voice.
  * @param mixer Required. @param voice A handle from this mixer.
  * @return True until the voice ends or another play reserves its slot.

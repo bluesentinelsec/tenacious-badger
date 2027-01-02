@@ -47,6 +47,17 @@ Its workflows install the `badger` that `BADGER_VERSION` names, in
   opened on Windows, Linux and macOS, and opened again when it is plugged back in. Its messages
   become notes, bends and turns of any knob. Virtual ports do the same with no device, and Standard
   MIDI Files are read and written as sequences ([MIDI](midi.md)).
+- **Sounds have places.** `tb_audio_play_at`, `tb_audio_move` and `tb_audio_set_listener` keep a
+  sound where its source is, by distance, side and movement; `badger/spatial_audio.h` does the
+  arithmetic for any mixer ([audio](audio.md)).
+- **The mixer takes a program's own code**, as a voice that makes sound or on a bus that it changes
+  (`tb_mixer_unit`), begins voices at an exact frame, and keeps the voices that matter when there
+  are more sounds than voices (`priority`).
+- **Pauses, volumes and pans no longer click**, and streamed music at another rate than the device's
+  keeps its high tones. A steady voice costs a small part of what it did.
+- **What to write instead:** a `tb_mixer_play_desc` made by hand needs
+  `.place = TB_MIXER_PLACE_INIT`, as `TB_MIXER_PLAY_INIT` has it: without one it is refused. A program
+  that relies on the facade's changes being at once sets `tb_audio_options::no_smoothing`.
 - **Sound comes sooner on Windows when it is asked to.** `tb_audio_device_desc::period_frames` halves
   what is queued, and takes the shorter periods of drivers that have them
   ([audio](audio.md)).

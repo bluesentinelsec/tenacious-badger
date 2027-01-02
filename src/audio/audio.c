@@ -21,6 +21,7 @@
 #define TB_AUDIO_DEFAULT_VOICES ((size_t)64)
 #define TB_AUDIO_DEFAULT_CACHE_BYTES ((size_t)64 * 1024 * 1024)
 #define TB_AUDIO_DEFAULT_MUSIC_SECONDS 1.0
+#define TB_AUDIO_DEFAULT_SMOOTHING 0.005
 #define TB_AUDIO_MOST_MUSIC_SECONDS 60.0
 /* Frames a silent facade renders and discards at a time. */
 #define TB_AUDIO_SILENT_BLOCK ((size_t)1024)
@@ -311,6 +312,16 @@ tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
         }
         return TB_AUDIO_INVALID;
     }
+    opened->listener = TB_LITERAL(tb_spatial_listener) TB_SPATIAL_LISTENER_INIT;
+    opened->placed =
+        (tb_audio_placed *)tb_blocks_calloc(&blocks, opened->voice_limit, sizeof(*opened->placed));
+    if (!chosen.no_smoothing)
+    {
+        tb_mixer_set_smoothing(opened->mixer,
+                               tb_audio_frames_of(opened, chosen.smoothing_seconds > 0.0
+                                                              ? chosen.smoothing_seconds
+                                                              : TB_AUDIO_DEFAULT_SMOOTHING));
+    }
     if (opened->output == TB_AUDIO_OUTPUT_SILENT)
     {
         opened->scratch = (float *)tb_blocks_calloc(
@@ -353,6 +364,7 @@ void tb_audio_close(tb_audio *audio)
     tb_blocks_free(&audio->blocks, audio->sounds);
     tb_blocks_free(&audio->blocks, (void *)audio->decoders);
     tb_blocks_free(&audio->blocks, audio->scratch);
+    tb_blocks_free(&audio->blocks, audio->placed);
     /* The facade is itself a block of its memory: a copy outlives it. */
     const tb_blocks blocks = audio->blocks;
     tb_blocks_free(&blocks, audio);
@@ -592,8 +604,10 @@ static bool tb_audio_play_options_valid(const tb_audio_play_options *options)
            tb_audio_seconds_valid(options->fade_in_seconds);
 }
 
-tb_audio_result tb_audio_play(tb_audio *audio, const char *path,
-                              const tb_audio_play_options *options, tb_mixer_voice *voice)
+/* Play a sound, in a place or in none. */
+static tb_audio_result tb_audio_play_placed(tb_audio *audio, const char *path,
+                                            const tb_audio_play_options *options,
+                                            const tb_spatial_source *source, tb_mixer_voice *voice)
 {
     const tb_audio_play_options chosen =
         options != NULL ? *options : TB_LITERAL(tb_audio_play_options) TB_AUDIO_PLAY_INIT;
@@ -604,7 +618,8 @@ tb_audio_result tb_audio_play(tb_audio *audio, const char *path,
     {
         *voice = TB_LITERAL(tb_mixer_voice){0};
     }
-    if (!tb_audio_path_valid(path) || !tb_audio_play_options_valid(&chosen))
+    if (!tb_audio_path_valid(path) || !tb_audio_play_options_valid(&chosen) ||
+        (source != NULL && !tb_spatial_source_valid(source)))
     {
         return tb_audio_fail(audio, TB_AUDIO_INVALID, "%s",
                              "a path is required, and options within their ranges");
@@ -614,11 +629,16 @@ tb_audio_result tb_audio_play(tb_audio *audio, const char *path,
     {
         return result;
     }
-    const tb_mixer_play_desc desc = {.bus = tb_audio_bus(chosen.category),
-                                     .gain = chosen.gain,
-                                     .pan = chosen.pan,
-                                     .pitch = chosen.pitch,
-                                     .loop = chosen.loop};
+    const tb_mixer_play_desc desc = {
+        .bus = tb_audio_bus(chosen.category),
+        .gain = chosen.gain,
+        .pan = chosen.pan,
+        .pitch = chosen.pitch,
+        .loop = chosen.loop,
+        .start_frame = chosen.start_frame,
+        .priority = chosen.priority,
+        .place = source != NULL ? tb_spatial_place(&audio->listener, source, audio->format.channels)
+                                : TB_LITERAL(tb_mixer_place) TB_MIXER_PLACE_INIT};
     /* A fade in is a crossfade from no voice. */
     const tb_mixer_voice started =
         tb_mixer_crossfade(audio->mixer, TB_LITERAL(tb_mixer_voice){0}, sound->clip, &desc,
@@ -626,13 +646,82 @@ tb_audio_result tb_audio_play(tb_audio *audio, const char *path,
     tb_audio_settle_sound(audio, sound);
     if (started.serial == 0)
     {
-        return tb_audio_fail(audio, TB_AUDIO_BUSY, "%s: the mixer took no more commands", path);
+        return tb_audio_fail(audio, TB_AUDIO_BUSY,
+                             "%s: no voice is free for it, or the mixer took no more commands",
+                             path);
+    }
+    if (source != NULL)
+    {
+        audio->placed[started.slot] =
+            TB_LITERAL(tb_audio_placed){.serial = started.serial, .source = *source};
     }
     if (voice != NULL)
     {
         *voice = started;
     }
     return TB_AUDIO_OK;
+}
+
+tb_audio_result tb_audio_play(tb_audio *audio, const char *path,
+                              const tb_audio_play_options *options, tb_mixer_voice *voice)
+{
+    return tb_audio_play_placed(audio, path, options, NULL, voice);
+}
+
+tb_audio_result tb_audio_play_at(tb_audio *audio, const char *path,
+                                 const tb_audio_play_options *options,
+                                 const tb_spatial_source *source, tb_mixer_voice *voice)
+{
+    TB_ASSERT(source != NULL);
+    return tb_audio_play_placed(audio, path, options, source, voice);
+}
+
+tb_audio_result tb_audio_move(tb_audio *audio, tb_mixer_voice voice,
+                              const tb_spatial_source *source)
+{
+    TB_ASSERT(audio != NULL);
+    TB_ASSERT(source != NULL);
+    if (!tb_mixer_voice_active(audio->mixer, voice) || !tb_spatial_source_valid(source))
+    {
+        return tb_audio_fail(audio, TB_AUDIO_INVALID, "%s",
+                             "a sound that has ended, or a source that cannot be placed");
+    }
+    audio->placed[voice.slot] =
+        TB_LITERAL(tb_audio_placed){.serial = voice.serial, .source = *source};
+    return TB_AUDIO_OK;
+}
+
+tb_audio_result tb_audio_set_listener(tb_audio *audio, const tb_spatial_listener *listener)
+{
+    TB_ASSERT(audio != NULL);
+    TB_ASSERT(listener != NULL);
+    if (!tb_spatial_listener_valid(listener))
+    {
+        return tb_audio_fail(audio, TB_AUDIO_INVALID, "%s",
+                             "a listener needs two directions, forward and up, and finite numbers");
+    }
+    audio->listener = *listener;
+    return TB_AUDIO_OK;
+}
+
+/* Put every sound that has a place where it is heard now. */
+static void tb_audio_place_sounds(tb_audio *audio)
+{
+    for (size_t slot = 0; slot < audio->voice_limit; slot++)
+    {
+        tb_audio_placed *const placed = &audio->placed[slot];
+        const tb_mixer_voice voice = {slot, placed->serial};
+        if (placed->serial == 0)
+        {
+            continue;
+        }
+        const tb_mixer_place place =
+            tb_spatial_place(&audio->listener, &placed->source, audio->format.channels);
+        if (!tb_mixer_set_place(audio->mixer, voice, &place))
+        {
+            placed->serial = 0; /* It has ended. */
+        }
+    }
 }
 
 tb_audio_result tb_audio_stop(tb_audio *audio, tb_mixer_voice voice, double fade_seconds)
@@ -735,6 +824,7 @@ void tb_audio_update(tb_audio *audio, double seconds)
     {
         audio->device_lost = event.type == TB_AUDIO_DEVICE_EVENT_LOST;
     }
+    tb_audio_place_sounds(audio);
     tb_audio_music_update(audio, seconds);
     if (audio->output == TB_AUDIO_OUTPUT_SILENT)
     {

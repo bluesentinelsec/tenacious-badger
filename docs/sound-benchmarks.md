@@ -64,9 +64,9 @@ Each part knows only those it is built on.
 | RT-05 | Thread-safe commands | Game thread can schedule audio without data races | Critical | Not met |
 | RT-06 | Independent timing | Audio remains stable during variable game FPS | Critical | Not met |
 | RT-07 | Device recovery | Recover from supported device changes | High | Not met |
-| RT-08 | Sample-rate conversion | Correct playback across supported sample rates | High | Not met |
-| RT-09 | Voice management | Predictable voice allocation and stealing | High | Not met |
-| RT-10 | Streaming | Bounded-memory playback of long audio | High | Not met |
+| RT-08 | Sample-rate conversion | Correct playback across supported sample rates | High | Met: `audio_mixer_stream.a_stream_at_another_rate_is_the_same_sound`, `resampler` tests |
+| RT-09 | Voice management | Predictable voice allocation and stealing | High | Met: `audio_mixer.important_sounds_keep_their_voices`, `instrument` tests |
+| RT-10 | Streaming | Bounded-memory playback of long audio | High | Met: `audio.music_is_streamed_from_its_file_and_repeats` |
 | RT-11 | Silence optimization | Idle voices consume negligible processing time | High | Not met |
 | RT-12 | Deterministic offline mode | Repeated renders produce identical samples on the same build/platform | Critical | Not met |
 
@@ -133,48 +133,48 @@ Each part knows only those it is built on.
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| CHIP-01 | Platform-specific synthesis | Each family has its own generator model | High | Passed: eight types, each a generator of its own, `tests/instruments/chip_test.c` |
-| CHIP-02 | Unlimited modern polyphony | No mandatory historical channel limits | High | Passed: 64 notes, `tests/instruments/chip_test.c` |
-| CHIP-03 | Modern sample rates | Render at 44.1, 48, and 96 kHz | High | Passed: `tests/instruments/chip_test.c` |
-| CHIP-04 | Modern effects | Any chip instrument can use normal effects chains | High | Passed: `tests/instruments/chip_test.c` |
-| CHIP-05 | Parameter exposure | Chip-specific controls available through standard API | High | Passed: every control is a parameter of its type |
-| CHIP-06 | Preset portability | Definitions load on all supported platforms | High | Passed: `tests/instruments/chip_test.c`; CI runs it on the three platforms |
-| CHIP-07 | Determinism | Identical offline output on same build/platform | High | Passed: `tests/instruments/chip_test.c` |
-| CHIP-08 | Reference comparison | Compare characteristic waveforms against reference fixtures | High | Passed: steps, registers, duties, loudness, FM and waves beside what is documented, `tests/instruments/chip_test.c` |
+| CHIP-01 | Platform-specific synthesis | Each family has its own generator model | High | Met: eight types, each a generator of its own, `tests/instruments/chip_test.c` |
+| CHIP-02 | Unlimited modern polyphony | No mandatory historical channel limits | High | Met: 64 notes, `tests/instruments/chip_test.c` |
+| CHIP-03 | Modern sample rates | Render at 44.1, 48, and 96 kHz | High | Met: `tests/instruments/chip_test.c` |
+| CHIP-04 | Modern effects | Any chip instrument can use normal effects chains | High | Met: `tests/instruments/chip_test.c` |
+| CHIP-05 | Parameter exposure | Chip-specific controls available through standard API | High | Met: every control is a parameter of its type |
+| CHIP-06 | Preset portability | Definitions load on all supported platforms | High | Met: `tests/instruments/chip_test.c`; CI runs it on the three platforms |
+| CHIP-07 | Determinism | Identical offline output on same build/platform | High | Met: `tests/instruments/chip_test.c` |
+| CHIP-08 | Reference comparison | Compare characteristic waveforms against reference fixtures | High | Met: steps, registers, duties, loudness, FM and waves beside what is documented, `tests/instruments/chip_test.c` |
 | CHIP-09 | Mixed synthesis | Chip and acoustic instruments play together | High | Partial: both are layers of one preset, and inputs of one graph; the example programs are to come |
-| CHIP-10 | Independent registration | Adding a chip family requires no mixer changes | High | Passed: a file and a registration |
+| CHIP-10 | Independent registration | Adding a chip family requires no mixer changes | High | Met: a file and a registration |
 
 ## Effects
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| FX-01 | Compressor | Threshold, ratio, attack, release, makeup gain | High | Passed: `tests/effects/effect_test.c` |
-| FX-02 | Reverb | Size/decay, damping, wet/dry | High | Passed: `tests/effects/effect_test.c` |
-| FX-03 | Phaser | Rate, depth, feedback, stages | High | Passed: `tests/effects/effect_test.c` |
-| FX-04 | Flanger | Rate, depth, feedback, wet/dry | High | Passed: `tests/effects/effect_test.c` |
-| FX-05 | Chorus | Rate, depth, voices, wet/dry | High | Passed: `tests/effects/effect_test.c` |
-| FX-06 | Delay | Time, feedback, filtering, wet/dry | High | Passed: `tests/effects/effect_test.c` |
-| FX-07 | Distortion | Drive, tone, output level | High | Passed: `tests/effects/effect_test.c` |
-| FX-08 | Equalizer | Frequency, gain, bandwidth | High | Passed: `tests/effects/effect_test.c` |
-| FX-09 | Limiter | Threshold, release | High | Passed: `tests/effects/effect_test.c` |
+| FX-01 | Compressor | Threshold, ratio, attack, release, makeup gain | High | Met: `tests/effects/effect_test.c` |
+| FX-02 | Reverb | Size/decay, damping, wet/dry | High | Met: `tests/effects/effect_test.c` |
+| FX-03 | Phaser | Rate, depth, feedback, stages | High | Met: `tests/effects/effect_test.c` |
+| FX-04 | Flanger | Rate, depth, feedback, wet/dry | High | Met: `tests/effects/effect_test.c` |
+| FX-05 | Chorus | Rate, depth, voices, wet/dry | High | Met: `tests/effects/effect_test.c` |
+| FX-06 | Delay | Time, feedback, filtering, wet/dry | High | Met: `tests/effects/effect_test.c` |
+| FX-07 | Distortion | Drive, tone, output level | High | Met: `tests/effects/effect_test.c` |
+| FX-08 | Equalizer | Frequency, gain, bandwidth | High | Met: `tests/effects/effect_test.c` |
+| FX-09 | Limiter | Threshold, release | High | Met: `tests/effects/effect_test.c` |
 | FX-10 | Arpeggiator | Rate, note order, gate, octave range | High | Met: `event_processor.the_arpeggiator_plays_in_each_order`, `event_processor.blocks_change_nothing_of_an_arpeggio` |
 
 ## Routing
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| ROUTE-01 | Linear chains | Multiple effects execute in defined order | High | Passed: `tests/instruments/instrument_effect_test.c` |
-| ROUTE-02 | Parallel paths | Signals can split and recombine | High | Passed: `tests/effects/sound_graph_test.c` |
-| ROUTE-03 | Auxiliary buses | Multiple instruments share effects | High | Passed: `tests/effects/sound_graph_test.c` |
-| ROUTE-04 | Sidechains | Processor receives independent control signal | High | Passed: `tests/effects/sound_graph_test.c` |
-| ROUTE-05 | Master bus | All output routes through configurable master | High | Passed: every graph has the output `master`, `tests/effects/sound_graph_test.c` |
-| ROUTE-06 | Bypass | Effects can be disabled without losing configuration | High | Passed: bypass keeps every parameter, `tests/effects/effect_test.c` |
-| ROUTE-07 | Hot replacement | Effects graph can change safely during playback | High | Passed: `tests/effects/sound_graph_test.c`, and a preset's chain, `tests/instruments/instrument_effect_test.c` |
-| ROUTE-08 | Cycle detection | Invalid instantaneous feedback loops rejected | High | Passed: `tests/effects/sound_graph_test.c` |
-| ROUTE-09 | Latency reporting | Each processor reports processing latency | High | Passed: `tests/effects/effect_test.c` |
-| ROUTE-10 | Tail handling | Reverb and delay tails continue after source stops | High | Passed: `tests/effects/effect_test.c` |
+| ROUTE-01 | Linear chains | Multiple effects execute in defined order | High | Met: `tests/instruments/instrument_effect_test.c` |
+| ROUTE-02 | Parallel paths | Signals can split and recombine | High | Met: `tests/effects/sound_graph_test.c` |
+| ROUTE-03 | Auxiliary buses | Multiple instruments share effects | High | Met: `tests/effects/sound_graph_test.c` |
+| ROUTE-04 | Sidechains | Processor receives independent control signal | High | Met: `tests/effects/sound_graph_test.c` |
+| ROUTE-05 | Master bus | All output routes through configurable master | High | Met: every graph has the output `master`, `tests/effects/sound_graph_test.c` |
+| ROUTE-06 | Bypass | Effects can be disabled without losing configuration | High | Met: bypass keeps every parameter, `tests/effects/effect_test.c` |
+| ROUTE-07 | Hot replacement | Effects graph can change safely during playback | High | Met: `tests/effects/sound_graph_test.c`, and a preset's chain, `tests/instruments/instrument_effect_test.c` |
+| ROUTE-08 | Cycle detection | Invalid instantaneous feedback loops rejected | High | Met: `tests/effects/sound_graph_test.c` |
+| ROUTE-09 | Latency reporting | Each processor reports processing latency | High | Met: `tests/effects/effect_test.c` |
+| ROUTE-10 | Tail handling | Reverb and delay tails continue after source stops | High | Met: `tests/effects/effect_test.c` |
 | ROUTE-11 | Automation | Parameters change without clicks | High | Met: parameters move smoothly, and a sequence schedules them (`sequencer.a_slow_change_moves_in_steps_until_the_next`) |
-| ROUTE-12 | Graph serialization | Save/load preserves routing and parameters | High | Passed: `tests/effects/sound_graph_test.c` |
+| ROUTE-12 | Graph serialization | Save/load preserves routing and parameters | High | Met: `tests/effects/sound_graph_test.c` |
 
 ## Musical events and sequencing
 
@@ -254,22 +254,22 @@ Each part knows only those it is built on.
 
 | | Benchmark | What proves it | Priority | Stands |
 | --- | --- | --- | --- | --- |
-| GAME-01 | One-call playback | Play a sound with minimal setup | High | Not met |
-| GAME-02 | Sound categories | Music, SFX, UI, dialogue | High | Not met |
-| GAME-03 | Category volume | Independent controls | High | Not met |
-| GAME-04 | 3D spatialization | Listener-relative positioning | High | Not met |
-| GAME-05 | Distance attenuation | Configurable attenuation curves | High | Not met |
-| GAME-06 | Panning | Correct stereo placement | High | Not met |
-| GAME-07 | Doppler | Optional velocity-dependent pitch | High | Not met |
-| GAME-08 | Voice priority | Important sounds survive voice exhaustion | High | Not met |
-| GAME-09 | Pause/resume | Configurable category behavior | High | Not met |
+| GAME-01 | One-call playback | Play a sound with minimal setup | High | Met: `audio.plays_a_file_in_one_call_and_decodes_it_once` |
+| GAME-02 | Sound categories | Music, SFX, UI, dialogue | High | Met: `audio.a_category_is_a_bus_of_the_mixer_and_the_handle_is_the_mixers` |
+| GAME-03 | Category volume | Independent controls | High | Met: `audio.follows_the_settings_volumes_each_update_until_told_not_to` |
+| GAME-04 | 3D spatialization | Listener-relative positioning | High | Met: `spatial_audio.a_listener_that_turns_hears_the_world_turn`, `audio.a_sound_in_a_place_is_heard_from_there`; on two sides (#1026) |
+| GAME-05 | Distance attenuation | Configurable attenuation curves | High | Met: `spatial_audio.every_curve_goes_from_full_to_nothing` |
+| GAME-06 | Panning | Correct stereo placement | High | Met: `spatial_audio.a_sound_is_heard_on_the_side_it_is_on` |
+| GAME-07 | Doppler | Optional velocity-dependent pitch | High | Met: `spatial_audio.movement_bends_the_pitch_as_in_air` |
+| GAME-08 | Voice priority | Important sounds survive voice exhaustion | High | Met: `audio_mixer.important_sounds_keep_their_voices`, `audio.music_and_what_matters_outlast_a_crowd_of_sounds` |
+| GAME-09 | Pause/resume | Configurable category behavior | High | Met: `audio.a_pause_holds_everything_but_the_interface`, `audio.a_pause_does_not_click` |
 | GAME-10 | Scene transitions | Music can persist across scenes | High | Not met |
-| GAME-11 | Crossfading | Smooth transitions between tracks | High | Not met |
-| GAME-12 | Streaming | Long music plays without full-file loading | High | Not met |
-| GAME-13 | Silent mode | Game audio progresses without a device | High | Not met |
+| GAME-11 | Crossfading | Smooth transitions between tracks | High | Met: `audio.music_crossfades_to_the_next_track_over_seconds` |
+| GAME-12 | Streaming | Long music plays without full-file loading | High | Met: `audio.music_is_streamed_from_its_file_and_repeats`, `audio.music_is_fed_on_a_worker_when_given_a_scheduler` |
+| GAME-13 | Silent mode | Game audio progresses without a device | High | Met: `audio_device.without_a_device_it_runs_silent_and_says_so` |
 | GAME-14 | Device loss | Recover without crashing | High | Not met |
 | GAME-15 | Settings persistence | Audio preferences survive restart | High | Not met |
-| GAME-16 | Custom mixer | Replace default routing without abandoning facade | High | Not met |
+| GAME-16 | Custom mixer | Replace default routing without abandoning facade | High | Met: `audio_mixer_unit.a_bus_is_changed_by_the_unit_on_it` |
 
 ## Budgets
 
