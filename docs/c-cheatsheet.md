@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3644 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3648 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4405,6 +4405,11 @@ Instruments: kinds of synthesis in a registry, presets that are data, and instan
 ### `badger/instrument_catalog.h`
 
 The instruments that come with the engine: guitars, a bass, drums, keys, synthesizers and the chips of old machines.
+
+- `size_t tb_instrument_catalog_count(void)`: How many instruments the catalog has
+- `tb_instrument_catalog_entry tb_instrument_catalog_at(size_t index)`: An instrument of the catalog, by its number
+- `bool tb_instrument_catalog_find(const char *name, size_t *index)`: Find an instrument by its name
+- `tb_instrument_result tb_instrument_catalog_load(types, name, allocator, preset)`: Make a preset of an instrument of the catalog
 
 ### `badger/latency.h`
 
