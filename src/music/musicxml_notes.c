@@ -83,56 +83,17 @@ static bool tb_mx_reach(tb_mx_cursor *cursor, tb_fraction from, tb_fraction dura
  * A note.
  * ------------------------------------------------------------------------- */
 
-/* The elements of a note that are read here. */
-typedef enum tb_mx_field
-{
-    TB_MX_FIELD_GRACE,
-    TB_MX_FIELD_CUE,
-    TB_MX_FIELD_CHORD,
-    TB_MX_FIELD_PITCH,
-    TB_MX_FIELD_UNPITCHED,
-    TB_MX_FIELD_REST,
-    TB_MX_FIELD_DURATION,
-    TB_MX_FIELD_TIE,
-    TB_MX_FIELD_INSTRUMENT,
-    TB_MX_FIELD_VOICE,
-    TB_MX_FIELD_TYPE,
-    TB_MX_FIELD_DOT,
-    TB_MX_FIELD_ACCIDENTAL,
-    TB_MX_FIELD_TIME_MODIFICATION,
-    TB_MX_FIELD_NOTEHEAD,
-    TB_MX_FIELD_STAFF,
-    TB_MX_FIELD_NOTATIONS,
-    TB_MX_FIELD_COUNT
-} tb_mx_field;
-
-/* In the order the schema holds them to, by which each is sought only after the last. */
-static const char *const tb_mx_field_names[TB_MX_FIELD_COUNT] = {
-    "grace",    "cue",        "chord",    "pitch", "unpitched", "rest",       "duration",
-    "tie",      "instrument", "voice",    "type",  "dot",       "accidental", "time-modification",
-    "notehead", "staff",      "notations"};
-
-static const char *const tb_mx_type_names[] = {"1024th", "512th", "256th",  "128th",   "64th",
-                                               "32nd",   "16th",  "eighth", "quarter", "half",
-                                               "whole",  "breve", "long",   "maxima"};
-
-static tb_mx_field tb_mx_field_of(tb_text name, tb_mx_field from)
-{
-    for (size_t field = (size_t)from; field < TB_MX_FIELD_COUNT; field++)
-    {
-        if (tb_text_equal(name, tb_text_from_cstr(tb_mx_field_names[field])))
-        {
-            return (tb_mx_field)field;
-        }
-    }
-    return TB_MX_FIELD_COUNT;
-}
+static const tb_text tb_mx_type_names[] = {
+    TB_TEXT_INIT("1024th"),  TB_TEXT_INIT("512th"), TB_TEXT_INIT("256th"), TB_TEXT_INIT("128th"),
+    TB_TEXT_INIT("64th"),    TB_TEXT_INIT("32nd"),  TB_TEXT_INIT("16th"),  TB_TEXT_INIT("eighth"),
+    TB_TEXT_INIT("quarter"), TB_TEXT_INIT("half"),  TB_TEXT_INIT("whole"), TB_TEXT_INIT("breve"),
+    TB_TEXT_INIT("long"),    TB_TEXT_INIT("maxima")};
 
 tb_musicxml_note_type tb_mx_type_of(tb_text name)
 {
     for (size_t type = 0; type < sizeof(tb_mx_type_names) / sizeof(tb_mx_type_names[0]); type++)
     {
-        if (tb_text_equal(name, tb_text_from_cstr(tb_mx_type_names[type])))
+        if (tb_text_equal(name, tb_mx_type_names[type]))
         {
             return (tb_musicxml_note_type)(type + 1);
         }
@@ -148,12 +109,12 @@ static tb_musicxml_result tb_mx_read_pitch(const tb_mx_cursor *cursor, tb_xml_no
     for (tb_xml_node child = tb_xml_child(document, node, TB_TEXT("")); child != TB_XML_NO_NODE;
          child = tb_xml_next_named(document, child, TB_TEXT("")))
     {
-        const tb_text name = tb_xml_name(document, child);
-        if (tb_text_ends_with(name, TB_TEXT("step")))
+        const uint16_t element = cursor->elements[child];
+        if (element == TB_MX_E_STEP || element == TB_MX_E_DISPLAY_STEP)
         {
             note->step = tb_mx_trim(tb_xml_text(document, child)).bytes[0];
         }
-        else if (tb_text_ends_with(name, TB_TEXT("octave")))
+        else if (element == TB_MX_E_OCTAVE || element == TB_MX_E_DISPLAY_OCTAVE)
         {
             /* One digit, after zeros and a sign that change nothing. */
             const tb_text octave = tb_mx_trim(tb_xml_text(document, child));
@@ -203,65 +164,64 @@ tb_musicxml_result tb_mx_read_staff(const tb_mx_cursor *cursor, tb_xml_node node
 }
 
 static tb_musicxml_result tb_mx_read_field(const tb_mx_cursor *cursor, tb_mx_part *part,
-                                           tb_mx_field field, tb_xml_node node,
-                                           tb_musicxml_note *note)
+                                           tb_xml_node node, tb_musicxml_note *note)
 {
     const tb_xml_document *const document = cursor->document;
-    switch (field)
+    switch (cursor->elements[node])
     {
-    case TB_MX_FIELD_GRACE:
+    case TB_MX_E_GRACE:
         note->is_grace = true;
         break;
-    case TB_MX_FIELD_CUE:
+    case TB_MX_E_CUE:
         note->is_cue = true;
         break;
-    case TB_MX_FIELD_CHORD:
+    case TB_MX_E_CHORD:
         note->is_chord = true;
         break;
-    case TB_MX_FIELD_PITCH:
+    case TB_MX_E_PITCH:
         return tb_mx_read_pitch(cursor, node, note);
-    case TB_MX_FIELD_UNPITCHED:
+    case TB_MX_E_UNPITCHED:
         note->kind = TB_MUSICXML_UNPITCHED;
         return tb_mx_read_pitch(cursor, node, note);
-    case TB_MX_FIELD_REST:
+    case TB_MX_E_REST:
         note->kind = TB_MUSICXML_REST;
         note->is_measure_rest =
             tb_text_equal(tb_mx_attribute_of(document, node, TB_TEXT("measure")), TB_TEXT("yes"));
         return tb_mx_read_pitch(cursor, node, note);
-    case TB_MX_FIELD_DURATION:
+    case TB_MX_E_DURATION:
         return tb_mx_read_duration(cursor, node, &note->duration);
-    case TB_MX_FIELD_TIE:
+    case TB_MX_E_TIE:
         tb_mx_read_tie(document, node, note);
         break;
-    case TB_MX_FIELD_INSTRUMENT:
+    case TB_MX_E_INSTRUMENT:
         return tb_mx_read_instrument_of(cursor, part, node, note);
-    case TB_MX_FIELD_VOICE:
+    case TB_MX_E_VOICE:
         note->voice = tb_mx_trim(tb_xml_text(document, node));
         break;
-    case TB_MX_FIELD_TYPE:
+    case TB_MX_E_TYPE:
         note->type = tb_mx_type_of(tb_mx_trim(tb_xml_text(document, node)));
         break;
-    case TB_MX_FIELD_DOT:
+    case TB_MX_E_DOT:
         note->dots++;
         break;
-    case TB_MX_FIELD_ACCIDENTAL:
+    case TB_MX_E_ACCIDENTAL:
         note->accidental = tb_mx_trim(tb_xml_text(document, node));
         break;
-    case TB_MX_FIELD_TIME_MODIFICATION:
+    case TB_MX_E_TIME_MODIFICATION:
         return tb_mx_read_ratio(cursor, node, note);
-    case TB_MX_FIELD_NOTEHEAD:
+    case TB_MX_E_NOTEHEAD:
         note->notehead = tb_mx_trim(tb_xml_text(document, node));
         if (tb_text_equal(note->notehead, TB_TEXT("normal")))
         {
             note->notehead = TB_TEXT("");
         }
         break;
-    case TB_MX_FIELD_STAFF:
+    case TB_MX_E_STAFF:
         return tb_mx_read_staff(cursor, node, &note->staff);
-    case TB_MX_FIELD_NOTATIONS:
+    case TB_MX_E_NOTATIONS:
         tb_mx_read_notations(document, part, node, note);
         break;
-    case TB_MX_FIELD_COUNT:
+    default:
         break;
     }
     return TB_MUSICXML_OK;
@@ -303,7 +263,6 @@ static tb_musicxml_result tb_mx_read_note(tb_mx_cursor *cursor, tb_mx_part *part
                                           tb_musicxml_note *note)
 {
     const tb_fraction zero = TB_FRACTION_ZERO;
-    tb_mx_field from = TB_MX_FIELD_GRACE;
     note->node = node;
     note->alter = zero;
     note->sounding = zero;
@@ -320,13 +279,11 @@ static tb_musicxml_result tb_mx_read_note(tb_mx_cursor *cursor, tb_mx_part *part
     for (tb_xml_node child = tb_xml_child(cursor->document, node, TB_TEXT(""));
          child != TB_XML_NO_NODE; child = tb_xml_next_named(cursor->document, child, TB_TEXT("")))
     {
-        const tb_mx_field field = tb_mx_field_of(tb_xml_name(cursor->document, child), from);
-        const tb_musicxml_result result = tb_mx_read_field(cursor, part, field, child, note);
+        const tb_musicxml_result result = tb_mx_read_field(cursor, part, child, note);
         if (result != TB_MUSICXML_OK)
         {
             return result;
         }
-        from = field == TB_MX_FIELD_COUNT ? from : field;
     }
     if (note->instrument == TB_MUSICXML_NO_INSTRUMENT && part->instrument_count == 1)
     {
@@ -395,42 +352,37 @@ static tb_musicxml_result tb_mx_read_measure(tb_mx_cursor *cursor, tb_mx_part *p
     for (tb_xml_node node = tb_xml_child(document, part->measures[index], TB_TEXT(""));
          node != TB_XML_NO_NODE; node = tb_xml_next_named(document, node, TB_TEXT("")))
     {
-        const tb_text name = tb_xml_name(document, node);
         tb_musicxml_result result = TB_MUSICXML_OK;
-        if (tb_text_equal(name, TB_TEXT("note")))
+        switch (cursor->elements[node])
         {
-            tb_musicxml_note *const note = &notes[read];
+        case TB_MX_E_NOTE:
             /* Room was made for as many as there are. */
             TB_ASSERT(notes != NULL);
-            result = tb_mx_read_note(cursor, part, node, note);
-            note->measure = index;
+            result = tb_mx_read_note(cursor, part, node, &notes[read]);
+            notes[read].measure = index;
             is_sorted = is_sorted && (read == 0 || tb_fraction_compare(notes[read - 1].offset,
-                                                                       note->offset) <= 0);
+                                                                       notes[read].offset) <= 0);
             read++;
-        }
-        else if (tb_text_equal(name, TB_TEXT("backup")))
-        {
+            break;
+        case TB_MX_E_BACKUP:
             result = tb_mx_move_cursor(cursor, node, true);
-        }
-        else if (tb_text_equal(name, TB_TEXT("forward")))
-        {
+            break;
+        case TB_MX_E_FORWARD:
             result = tb_mx_move_cursor(cursor, node, false);
-        }
-        else if (tb_text_equal(name, TB_TEXT("attributes")))
-        {
+            break;
+        case TB_MX_E_ATTRIBUTES:
             result = tb_mx_read_attributes(cursor, part, node, index);
             if (result == TB_MUSICXML_OK)
             {
                 result = tb_mx_read_marks(cursor, part, node, index);
             }
-        }
-        else if (tb_text_equal(name, TB_TEXT("harmony")))
-        {
+            break;
+        case TB_MX_E_HARMONY:
             result = tb_mx_read_harmony(cursor, part, node, index);
-        }
-        else
-        {
+            break;
+        default:
             result = tb_mx_read_marks(cursor, part, node, index);
+            break;
         }
         if (result != TB_MUSICXML_OK)
         {
@@ -449,29 +401,49 @@ static tb_musicxml_result tb_mx_read_measure(tb_mx_cursor *cursor, tb_mx_part *p
  * A part, and the score.
  * ------------------------------------------------------------------------- */
 
-static bool tb_mx_make_notes(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena)
+/* Count what the music of a part has, in one walk over its measures. */
+static void tb_mx_count_part(const tb_musicxml_score *score, tb_mx_part *part, tb_mx_counts *counts)
 {
-    const tb_text name = TB_TEXT("note");
-    size_t count = 0;
     for (size_t index = 0; index < score->measure_count; index++)
     {
-        for (tb_xml_node node = tb_xml_child(score->document, part->measures[index], name);
-             node != TB_XML_NO_NODE; node = tb_xml_next_named(score->document, node, name))
+        for (tb_xml_node node = tb_xml_child(score->document, part->measures[index], TB_TEXT(""));
+             node != TB_XML_NO_NODE; node = tb_xml_next_named(score->document, node, TB_TEXT("")))
         {
-            count++;
+            switch (score->elements[node])
+            {
+            case TB_MX_E_NOTE:
+                counts->notes++;
+                break;
+            case TB_MX_E_HARMONY:
+                tb_mx_count_harmony(score, node, counts);
+                break;
+            case TB_MX_E_ATTRIBUTES:
+                tb_mx_count_attributes(score, node, counts);
+                tb_mx_count_marks(score, part, node);
+                break;
+            default:
+                tb_mx_count_marks(score, part, node);
+                break;
+            }
         }
     }
+}
+
+static bool tb_mx_make_notes(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena)
+{
+    tb_mx_counts counts = TB_ZERO;
+    tb_mx_count_part(score, part, &counts);
     part->first_notes = (size_t *)tb_arena_try_calloc(arena, score->measure_count + 1,
                                                       sizeof(size_t), TB_ALIGN_OF(size_t));
-    if (count > 0)
+    if (counts.notes > 0)
     {
         part->notes = (tb_musicxml_note *)tb_arena_try_calloc(
-            arena, count, sizeof(tb_musicxml_note), TB_ALIGN_OF(tb_musicxml_note));
+            arena, counts.notes, sizeof(tb_musicxml_note), TB_ALIGN_OF(tb_musicxml_note));
     }
-    part->note_count = count;
-    return part->first_notes != NULL && (count == 0 || part->notes != NULL) &&
-           tb_mx_make_attributes(score, part, arena) && tb_mx_make_chords(score, part, arena) &&
-           tb_mx_make_marks(score, part, arena);
+    part->note_count = counts.notes;
+    return part->first_notes != NULL && (counts.notes == 0 || part->notes != NULL) &&
+           tb_mx_make_attributes(&counts, part, arena) && tb_mx_make_chords(&counts, part, arena) &&
+           tb_mx_make_marks(part, arena);
 }
 
 static tb_musicxml_result tb_mx_read_part(tb_musicxml_score *score, tb_mx_part *part,
@@ -483,6 +455,7 @@ static tb_musicxml_result tb_mx_read_part(tb_musicxml_score *score, tb_mx_part *
     cursor.quarter.numerator = 1;
     cursor.quarter.denominator = 1;
     cursor.document = score->document;
+    cursor.elements = score->elements;
     cursor.error = error;
     if (!tb_mx_make_notes(score, part, arena))
     {

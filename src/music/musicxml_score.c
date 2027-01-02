@@ -342,30 +342,21 @@ static void tb_mx_read_info(tb_musicxml_score *score)
  * Reading.
  * ------------------------------------------------------------------------- */
 
-/* Read a score from XML into an arena, which a failure leaves with a part of it. */
-static tb_musicxml_result tb_mx_read_xml(const void *bytes, size_t length, size_t max_length,
-                                         const tb_allocator *allocator, tb_arena *arena,
-                                         const tb_musicxml_score **score, tb_musicxml_error *error)
+/* Read a score from a document that holds to the schema. */
+static tb_musicxml_result tb_mx_read_document(const tb_xml_document *document,
+                                              const uint16_t *elements, tb_arena *arena,
+                                              const tb_musicxml_score **score,
+                                              tb_musicxml_error *error)
 {
-    const tb_xml_document *document = NULL;
-    tb_musicxml_score *read = NULL;
-    tb_musicxml_result result = tb_mx_parse(bytes, length, max_length, arena, &document, error);
-    if (result != TB_MUSICXML_OK)
-    {
-        return result;
-    }
-    result = tb_musicxml_validate(document, allocator, error);
-    if (result != TB_MUSICXML_OK)
-    {
-        return result;
-    }
-    read = (tb_musicxml_score *)tb_arena_try_calloc(arena, 1, sizeof(tb_musicxml_score),
-                                                    TB_ALIGN_OF(tb_musicxml_score));
+    tb_musicxml_result result = TB_MUSICXML_OK;
+    tb_musicxml_score *const read = (tb_musicxml_score *)tb_arena_try_calloc(
+        arena, 1, sizeof(tb_musicxml_score), TB_ALIGN_OF(tb_musicxml_score));
     if (read == NULL)
     {
         return tb_mx_fail_memory_of(error);
     }
     read->document = document;
+    read->elements = elements;
     tb_mx_read_info(read);
     result = tb_mx_list_parts(read, arena, error);
     if (result != TB_MUSICXML_OK)
@@ -378,10 +369,41 @@ static tb_musicxml_result tb_mx_read_xml(const void *bytes, size_t length, size_
     {
         result = tb_mx_read_notes(read, arena, error);
     }
+    read->elements = NULL;
     if (result == TB_MUSICXML_OK)
     {
         *score = read;
     }
+    return result;
+}
+
+/* Read a score from XML into an arena, which a failure leaves with a part of it. */
+static tb_musicxml_result tb_mx_read_xml(const void *bytes, size_t length, size_t max_length,
+                                         const tb_allocator *allocator, tb_arena *arena,
+                                         const tb_musicxml_score **score, tb_musicxml_error *error)
+{
+    const tb_xml_document *document = NULL;
+    uint16_t *elements = NULL;
+    size_t count = 0;
+    tb_musicxml_result result = tb_mx_parse(bytes, length, max_length, arena, &document, error);
+    if (result != TB_MUSICXML_OK)
+    {
+        return result;
+    }
+    /* Nodes are numbered from 1. */
+    count = tb_xml_node_count(document) + 1;
+    elements = (uint16_t *)tb_allocator_try_calloc(allocator, count, sizeof(uint16_t),
+                                                   TB_ALIGN_OF(uint16_t));
+    if (elements == NULL)
+    {
+        return tb_mx_fail_memory_of(error);
+    }
+    result = tb_mx_check(document, allocator, elements, error);
+    if (result == TB_MUSICXML_OK)
+    {
+        result = tb_mx_read_document(document, elements, arena, score, error);
+    }
+    tb_allocator_free_array(allocator, elements, count, sizeof(uint16_t), TB_ALIGN_OF(uint16_t));
     return result;
 }
 

@@ -72,32 +72,25 @@ static tb_musicxml_chord_kind tb_mx_chord_kind_of(tb_text name)
  * ------------------------------------------------------------------------- */
 
 /* Whether an element begins a chord of a stack. */
-static bool tb_mx_begins_chord(tb_text name)
+static bool tb_mx_begins_chord(uint16_t element)
 {
-    return tb_text_equal(name, TB_TEXT("root")) || tb_text_equal(name, TB_TEXT("numeral")) ||
-           tb_text_equal(name, TB_TEXT("function"));
+    return element == TB_MX_E_ROOT || element == TB_MX_E_NUMERAL || element == TB_MX_E_FUNCTION;
 }
 
-bool tb_mx_make_chords(const tb_musicxml_score *score, tb_mx_part *part, tb_arena *arena)
+void tb_mx_count_harmony(const tb_musicxml_score *score, tb_xml_node node, tb_mx_counts *counts)
 {
-    const tb_xml_document *const document = score->document;
-    const tb_text harmony = TB_TEXT("harmony");
-    size_t chords = 0;
-    size_t degrees = 0;
-    for (size_t index = 0; index < score->measure_count; index++)
+    for (tb_xml_node child = tb_xml_child(score->document, node, TB_TEXT(""));
+         child != TB_XML_NO_NODE; child = tb_xml_next_named(score->document, child, TB_TEXT("")))
     {
-        for (tb_xml_node node = tb_xml_child(document, part->measures[index], harmony);
-             node != TB_XML_NO_NODE; node = tb_xml_next_named(document, node, harmony))
-        {
-            for (tb_xml_node child = tb_xml_child(document, node, TB_TEXT(""));
-                 child != TB_XML_NO_NODE; child = tb_xml_next_named(document, child, TB_TEXT("")))
-            {
-                const tb_text name = tb_xml_name(document, child);
-                chords += tb_mx_begins_chord(name) ? 1 : 0;
-                degrees += tb_text_equal(name, TB_TEXT("degree")) ? 1 : 0;
-            }
-        }
+        counts->chords += tb_mx_begins_chord(score->elements[child]) ? 1 : 0;
+        counts->degrees += score->elements[child] == TB_MX_E_DEGREE ? 1 : 0;
     }
+}
+
+bool tb_mx_make_chords(const tb_mx_counts *counts, tb_mx_part *part, tb_arena *arena)
+{
+    const size_t chords = counts->chords;
+    const size_t degrees = counts->degrees;
     if (chords == 0)
     {
         return true;
@@ -328,7 +321,7 @@ static tb_musicxml_result tb_mx_read_chord(const tb_mx_cursor *cursor, tb_mx_par
     result = tb_mx_read_root(cursor, node, chord);
     for (tb_xml_node child = tb_xml_next_named(document, node, TB_TEXT(""));
          result == TB_MUSICXML_OK && child != TB_XML_NO_NODE &&
-         !tb_mx_begins_chord(tb_xml_name(document, child));
+         !tb_mx_begins_chord(cursor->elements[child]);
          child = tb_xml_next_named(document, child, TB_TEXT("")))
     {
         const tb_text name = tb_xml_name(document, child);
@@ -398,7 +391,7 @@ tb_musicxml_result tb_mx_read_harmony(const tb_mx_cursor *cursor, tb_mx_part *pa
          result == TB_MUSICXML_OK && child != TB_XML_NO_NODE;
          child = tb_xml_next_named(document, child, TB_TEXT("")))
     {
-        if (tb_mx_begins_chord(tb_xml_name(document, child)))
+        if (tb_mx_begins_chord(cursor->elements[child]))
         {
             tb_musicxml_chord *const chord =
                 (tb_musicxml_chord *)part->chords.items + part->chords.count;

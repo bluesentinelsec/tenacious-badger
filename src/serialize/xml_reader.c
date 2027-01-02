@@ -130,6 +130,8 @@ typedef struct tb_xml_ascii_set
 
 /* Letters, digits and `_:-.`: what goes on with a name. */
 static const tb_xml_ascii_set tb_xml_name_bytes = {{0x07FF600000000000ull, 0x07FFFFFE87FFFFFEull}};
+/* Letters, `_` and `:`: what a name begins with. */
+static const tb_xml_ascii_set tb_xml_first_bytes = {{0x0400000000000000ull, 0x07FFFFFE87FFFFFEull}};
 /* What text may hold and nothing need be done for: not `<`, `&`, `]` or a carriage return. */
 static const tb_xml_ascii_set tb_xml_text_bytes = {{0xEFFFFFBF00000600ull, 0xFFFFFFFFDFFFFFFFull}};
 /* The same for a value: not `<`, `&`, a quote of either kind, or a tab or line end. */
@@ -156,16 +158,34 @@ static bool tb_xml_is_space(char byte)
     return byte == ' ' || byte == '\t' || byte == '\n' || byte == '\r';
 }
 
+size_t tb_xml_pass_spaces(tb_text text, size_t at)
+{
+    static const uint64_t spaces = 0x2020202020202020ull;
+    uint64_t word = spaces;
+    while (text.length - at >= sizeof(word))
+    {
+        memcpy(&word, text.bytes + at, sizeof(word));
+        if (word != spaces)
+        {
+            break;
+        }
+        at += sizeof(word);
+    }
+    while (at < text.length && text.bytes[at] == ' ')
+    {
+        at++;
+    }
+    return at;
+}
+
 bool tb_xml_is_blank(tb_text text)
 {
-    for (size_t index = 0; index < text.length; index++)
+    size_t at = 0;
+    while (at < text.length && tb_xml_is_space(text.bytes[at]))
     {
-        if (!tb_xml_is_space(text.bytes[index]))
-        {
-            return false;
-        }
+        at = tb_xml_pass_spaces(text, at + 1);
     }
-    return true;
+    return at == text.length;
 }
 
 /* Production 2, Char. */
@@ -251,6 +271,14 @@ static size_t tb_xml_skip_space(const tb_xml_reader *reader, size_t at)
 static tb_text tb_xml_scan_name(const tb_xml_reader *reader, size_t at)
 {
     size_t end = at;
+    if (at < reader->text.length && tb_xml_has(&tb_xml_first_bytes, reader->text.bytes[at]))
+    {
+        end = tb_xml_pass(&tb_xml_name_bytes, reader->text, at + 1);
+        if (end < reader->text.length && (unsigned char)reader->text.bytes[end] < 0x80)
+        {
+            return tb_text_sub(reader->text, at, end);
+        }
+    }
     while (end < reader->text.length)
     {
         const unsigned char byte = (unsigned char)reader->text.bytes[end];
@@ -570,11 +598,16 @@ static tb_xml_result tb_xml_scan_attributes(tb_xml_reader *reader, size_t *at, t
     for (;;)
     {
         const size_t start = tb_xml_skip_space(reader, *at);
-        const tb_text name = tb_xml_scan_name(reader, start);
+        tb_text name = TB_ZERO;
         tb_text value = TB_ZERO;
         bool escaped = false;
-        size_t next = start + name.length;
+        size_t next = start;
         tb_xml_result result = TB_XML_OK;
+        if (start < reader->text.length && reader->text.bytes[start] != '>')
+        {
+            name = tb_xml_scan_name(reader, start);
+            next += name.length;
+        }
         if (name.length == 0)
         {
             *at = start;
@@ -975,8 +1008,23 @@ static tb_xml_result tb_xml_read_start(tb_xml_reader *reader, tb_xml_token *toke
 static tb_xml_result tb_xml_read_end(tb_xml_reader *reader, tb_xml_token *token)
 {
     const size_t start = reader->position + 2;
-    const tb_text name = tb_xml_scan_name(reader, start);
-    size_t at = start + name.length;
+    const tb_text text = reader->text;
+    tb_text name = TB_ZERO;
+    size_t at = start;
+    if (reader->depth > 0)
+    {
+        /* Nearly always it is the name of the element open, and a `>`. */
+        const tb_text open = reader->open[reader->depth - 1];
+        if (text.length - start > open.length && text.bytes[start + open.length] == '>' &&
+            memcmp(text.bytes + start, open.bytes, open.length) == 0)
+        {
+            tb_xml_close_element(reader, token);
+            reader->position = start + open.length + 1;
+            return TB_XML_OK;
+        }
+    }
+    name = tb_xml_scan_name(reader, start);
+    at += name.length;
     if (reader->depth == 0)
     {
         return tb_xml_malformed(reader, reader->position, "an end tag without its start", name);
@@ -1003,6 +1051,10 @@ static tb_xml_result tb_xml_read_text(tb_xml_reader *reader, tb_xml_token *token
     const tb_text text = reader->text;
     const size_t start = reader->position;
     size_t at = start;
+    if (text.bytes[at] == '\n')
+    {
+        at = tb_xml_pass_spaces(text, at + 1);
+    }
     for (;;)
     {
         char byte = '\0';
@@ -1214,18 +1266,24 @@ static tb_xml_result tb_xml_next_inside(tb_xml_reader *reader, tb_xml_token *tok
     return tb_xml_read_text(reader, token);
 }
 
+tb_xml_result tb_xml_read_event(tb_xml_reader *reader, tb_xml_token *token)
+{
+    if (reader->error.result != TB_XML_OK)
+    {
+        return reader->error.result;
+    }
+    memset(token, 0, sizeof(*token));
+    token->offset = reader->position;
+    return reader->place == TB_XML_IN_ROOT ? tb_xml_next_inside(reader, token)
+                                           : tb_xml_next_beside(reader, token);
+}
+
 tb_xml_result tb_xml_reader_next(tb_xml_reader *reader, tb_xml_token *token)
 {
     tb_xml_token next = TB_ZERO;
     tb_xml_result result = TB_XML_OK;
     TB_ASSERT(reader != NULL && token != NULL);
-    if (reader->error.result != TB_XML_OK)
-    {
-        return reader->error.result;
-    }
-    next.offset = reader->position;
-    result = reader->place == TB_XML_IN_ROOT ? tb_xml_next_inside(reader, &next)
-                                             : tb_xml_next_beside(reader, &next);
+    result = tb_xml_read_event(reader, &next);
     if (result == TB_XML_OK)
     {
         *token = next;

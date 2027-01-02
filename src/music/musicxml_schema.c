@@ -10,6 +10,8 @@
 #define TB_MX_XLINK TB_TEXT("http://www.w3.org/1999/xlink")
 #define TB_MX_XSI TB_TEXT("http://www.w3.org/2001/XMLSchema-instance")
 #define TB_MX_FIRST_NAMES 64
+/* Moves that are remembered, a power of two. */
+#define TB_MX_MEMORIES 1024
 
 /* An element that is open. */
 typedef struct tb_mx_frame
@@ -41,6 +43,10 @@ typedef struct tb_mx_checker
     const tb_allocator *allocator;
     tb_mx_names ids;
     tb_mx_names references;
+    uint16_t *elements; /* For each node, which element it is; or NULL. */
+    /* The moves that were last made, each where its state and its name lead. Files say the same
+     * things again and again, and a move that is remembered is not searched for. */
+    uint16_t moves[TB_MX_MEMORIES];
     tb_musicxml_error error;
 } tb_mx_checker;
 
@@ -448,6 +454,28 @@ static const tb_mx_move *tb_mx_find_move(const tb_mx_state *state, tb_text name)
     return NULL;
 }
 
+/* Find a move among those remembered, and else by halves. */
+static const tb_mx_move *tb_mx_recall_move(tb_mx_checker *checker, size_t state, tb_text name)
+{
+    const tb_mx_state *const from = &tb_mx_states[state];
+    /* No name is empty. */
+    const size_t mixed = state * 31 + name.length * 7 + (size_t)(unsigned char)name.bytes[0] +
+                         (size_t)(unsigned char)name.bytes[name.length - 1] * 5;
+    uint16_t *const memory = &checker->moves[mixed & (TB_MX_MEMORIES - 1)];
+    const tb_mx_move *move = &tb_mx_moves[*memory];
+    if (*memory >= from->first_move && *memory - from->first_move < from->move_count &&
+        tb_text_equal(tb_mx_elements[move->element], name))
+    {
+        return move;
+    }
+    move = tb_mx_find_move(from, name);
+    if (move != NULL)
+    {
+        *memory = (uint16_t)(move - tb_mx_moves);
+    }
+    return move;
+}
+
 static tb_musicxml_result tb_mx_fail_child(tb_mx_checker *checker, const tb_mx_frame *frame,
                                            tb_xml_node child)
 {
@@ -574,12 +602,16 @@ static tb_musicxml_result tb_mx_walk(tb_mx_checker *checker, tb_xml_node root, s
         else if (kind == TB_XML_ELEMENT)
         {
             const tb_mx_move *const move =
-                tb_mx_find_move(&tb_mx_states[frame->state], tb_xml_name(checker->document, child));
+                tb_mx_recall_move(checker, frame->state, tb_xml_name(checker->document, child));
             if (move == NULL)
             {
                 return tb_mx_fail_child(checker, frame, child);
             }
             frame->state = frame->type->first_state + (size_t)move->next;
+            if (checker->elements != NULL)
+            {
+                checker->elements[child] = move->element;
+            }
             /* The schema's own nesting is the bound: no type holds itself. */
             TB_ASSERT(depth < TB_MX_MAX_DEPTH);
             result = tb_mx_enter(checker, &frames[depth], child, move->type);
@@ -641,8 +673,8 @@ static tb_musicxml_result tb_mx_check_score(tb_mx_checker *checker)
     return result == TB_MUSICXML_OK ? tb_mx_check_names(checker) : result;
 }
 
-tb_musicxml_result tb_musicxml_validate(const tb_xml_document *document,
-                                        const tb_allocator *allocator, tb_musicxml_error *error)
+tb_musicxml_result tb_mx_check(const tb_xml_document *document, const tb_allocator *allocator,
+                               uint16_t *elements, tb_musicxml_error *error)
 {
     const tb_allocator memory = tb_allocator_resolve(allocator);
     tb_mx_checker checker = TB_ZERO;
@@ -650,6 +682,7 @@ tb_musicxml_result tb_musicxml_validate(const tb_xml_document *document,
     TB_ASSERT(document != NULL);
     checker.document = document;
     checker.allocator = &memory;
+    checker.elements = elements;
     checker.error.reason = "";
     result = tb_mx_check_score(&checker);
     tb_mx_release_names(&checker, &checker.ids);
@@ -659,6 +692,12 @@ tb_musicxml_result tb_musicxml_validate(const tb_xml_document *document,
         *error = checker.error;
     }
     return result;
+}
+
+tb_musicxml_result tb_musicxml_validate(const tb_xml_document *document,
+                                        const tb_allocator *allocator, tb_musicxml_error *error)
+{
+    return tb_mx_check(document, allocator, NULL, error);
 }
 
 const char *tb_musicxml_result_name(tb_musicxml_result result)
