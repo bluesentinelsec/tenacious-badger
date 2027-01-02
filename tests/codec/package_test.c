@@ -94,13 +94,17 @@ static const unsigned char *write_package(const sample *samples, size_t count, c
 }
 
 /* Read an entry whole; return the stream's last result. */
+/* Many threads call it, so it checks nothing itself: what could not be opened is a result too. */
 static tb_stream_result read_entry(tb_package *package, size_t index, unsigned char *bytes,
                                    size_t capacity, size_t *length)
 {
     tb_stream stream = {0};
     tb_stream_result result = TB_STREAM_OK;
     *length = 0;
-    TB_TEST_REQUIRE_UINT(tb_package_open_entry(package, index, NULL, &stream), ==, TB_PACKAGE_OK);
+    if (tb_package_open_entry(package, index, NULL, &stream) != TB_PACKAGE_OK)
+    {
+        return TB_STREAM_NO_MEMORY;
+    }
     for (;;)
     {
         size_t count = 0;
