@@ -7,12 +7,14 @@
 #include "badger/deflate.h"
 #include "badger/font.h"
 #include "badger/fs.h"
+#include "badger/instrument.h"
 #include "badger/json.h"
 #include "badger/library.h"
 #include "badger/log.h"
 #include "badger/musicxml.h"
 #include "badger/package.h"
 #include "badger/path.h"
+#include "badger/sound_effect.h"
 #include "badger/str.h"
 #include "badger/stream.h"
 #include "badger/system.h"
@@ -42,9 +44,19 @@ static const char *name_of_deflate(int result)
     return tb_deflate_result_name((tb_deflate_result)result);
 }
 
+static const char *name_of_instrument(int result)
+{
+    return tb_instrument_result_name((tb_instrument_result)result);
+}
+
 static const char *name_of_json(int result)
 {
     return tb_json_result_name((tb_json_result)result);
+}
+
+static const char *name_of_effect(int result)
+{
+    return tb_effect_result_name((tb_effect_result)result);
 }
 
 static const char *name_of_font(int result)
@@ -128,8 +140,10 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"base64", name_of_base64, TB_BASE64_BUFFER_TOO_SMALL},
         {"cli", name_of_cli, TB_CLI_ERROR},
         {"deflate", name_of_deflate, TB_DEFLATE_UNSUPPORTED},
+        {"effect", name_of_effect, TB_EFFECT_NOT_FOUND},
         {"font", name_of_font, TB_FONT_TOO_LARGE},
         {"fs", name_of_fs, TB_FS_END},
+        {"instrument", name_of_instrument, TB_INSTRUMENT_OUTPUT_FAILED},
         {"json", name_of_json, TB_JSON_OUTPUT_FAILED},
         {"library", name_of_library, TB_LIBRARY_NO_MEMORY},
         {"log", name_of_log, TB_LOG_OS_ERROR},

@@ -1312,7 +1312,11 @@ Tests and agents may run on the author's real devices.
 | Layer (of a preset) | A type, its parameters, and the notes and velocities it answers to |
 | Articulation | How a note is played: normal, muted, ghosted, joined, slid to, a harmonic |
 | Choke group | Layers of which a note of one silences the others', as a hi-hat that closes |
-| Tick (of an instrument) | The 32 frames in which its parameters hold still |
+| Tick (of an instrument or an effect) | The 32 frames in which its parameters hold still |
+| Effect | What changes a sound: a type, a table of functions and of parameters in a registry (`tb_effect_type`), and one of it at work (`tb_effect`) |
+| Key (of an effect) | Another sound that an effect listens to instead of the one it changes: a side chain |
+| Latency (of an effect) | How many frames late what leaves it is, which it reports |
+| Tail | How long an effect sounds after what enters it ends |
 
 ## Open Questions
 

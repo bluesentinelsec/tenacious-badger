@@ -60,7 +60,7 @@ typedef enum tb_instrument_result
     TB_INSTRUMENT_OUTPUT_FAILED /**< A stream refused what was written. */
 } tb_instrument_result;
 
-/** @brief The name of a result. @param result One. @return As `"ok"`, `"invalid"`; static, never
+/** @brief The name of a result. @param result One. @return As `"ok"`, `"not found"`; static, never
  * NULL. */
 TB_API const char *tb_instrument_result_name(tb_instrument_result result);
 
